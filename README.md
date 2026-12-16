@@ -10,7 +10,13 @@ A small "dynamic island" with eyes for Windows 11. Mimi hangs from the top of th
 
 Built with Tauri 2, TypeScript (Vite, Bun) and Rust.
 
-## Run
+## Download
+
+Get `Mimi_x.y.z_x64-setup.exe` from [Releases](https://github.com/saltycookie0001-glitch/mimi/releases/latest) and run it. Mimi starts with Windows by default; turn this off in the tray menu ("Start with Windows").
+
+The installer is not code-signed, so Windows SmartScreen may say "Windows protected your PC". Click **More info**, then **Run anyway**. Each release lists the file's SHA-256, so you can check the download with `Get-FileHash`.
+
+## Run from source
 
 ```
 bun install

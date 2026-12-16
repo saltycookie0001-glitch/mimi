@@ -87,6 +87,27 @@ fn spawn_cursor_loop(app: AppHandle, win: WebviewWindow) {
     });
 }
 
+/// "Start with Windows" is on by default (owner request 2026-12-16): turned on once, at the first
+/// start of an installed Mimi. A later "off" in the tray stays off (the marker file remembers).
+/// Each start refreshes the entry, so it points at this Mimi.exe after an update or a move.
+/// Dev builds never register themselves: Windows must not start target\debug\mimi.exe.
+fn autostart_default(app: &AppHandle) {
+    if cfg!(debug_assertions) {
+        return;
+    }
+    let al = app.autolaunch();
+    let Ok(dir) = app.path().app_config_dir() else { return };
+    let mark = dir.join("autostart-default-done");
+    if !mark.exists() {
+        if al.enable().is_ok() {
+            let _ = std::fs::create_dir_all(&dir);
+            let _ = std::fs::write(&mark, "");
+        }
+    } else if al.is_enabled().unwrap_or(false) {
+        let _ = al.enable();
+    }
+}
+
 fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     let enabled = app.autolaunch().is_enabled().unwrap_or(false);
     let auto = CheckMenuItem::with_id(app, "autostart", "Start with Windows", true, enabled, None::<&str>)?;
@@ -180,7 +201,8 @@ pub fn run() {
             status::spawn(app.handle().clone());
             media::spawn(app.handle().clone(), rx);
             sleep::spawn(app.handle().clone(), sleep_tx);
-            build_tray(app.handle())?;
+            autostart_default(app.handle());
+            build_tray(app.handle())?; // after autostart_default: the tick shows the real state
             register_hotkey(app.handle());
             Ok(())
         })
