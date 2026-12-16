@@ -2,6 +2,7 @@
 // Up next / Playlists / Devices. Basic play/pause/skip stays on the Windows media session.
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { t, te, tp, type Key } from "./i18n";
 
 type Status = { configured: boolean; connected: boolean };
 type Img = { url: string }[] | undefined;
@@ -39,7 +40,9 @@ function say(text: string) {
   clearTimeout(msgTimer);
   msgTimer = window.setTimeout(() => (msg.textContent = ""), 3500);
 }
-const fail = (e: unknown) => say(String(e).slice(0, 80));
+const fail = (e: unknown) => say(te(e).slice(0, 80));
+// Spotify names its device types in English; these are the common ones.
+const DEVICE: Record<string, Key> = { Computer: "sp.dev_computer", Smartphone: "sp.dev_phone", Speaker: "sp.dev_speaker", Tablet: "sp.dev_tablet", TV: "sp.dev_tv" };
 
 /** Extra card height the Spotify parts need, for main.ts to size Mimi. */
 export function extraHeight() {
@@ -132,7 +135,7 @@ const artists = (t: any) => ((t?.artists ?? (t?.show ? [t.show] : [])) as any[])
 
 async function loadTab() {
   const want = ++loadSeq;
-  list.replaceChildren(Object.assign(document.createElement("div"), { className: "empty", textContent: "Loading…" }));
+  list.replaceChildren(Object.assign(document.createElement("div"), { className: "empty", textContent: t("sp.loading") }));
   try {
     const rows: HTMLElement[] = [];
     if (tab === "queue") {
@@ -143,27 +146,29 @@ async function loadTab() {
       for (const p of r?.items ?? []) {
         if (!p?.uri) continue;
         const n = p.items?.total ?? p.tracks?.total;
-        rows.push(item(p.name, n != null ? `${n} songs` : "Playlist", p.images, () =>
-          api("PUT", "/me/player/play", { context_uri: p.uri }).then(() => say(`Playing ${p.name}`), fail)));
+        rows.push(item(p.name, n != null ? tp("sp.songs", n) : t("sp.playlist"), p.images, () =>
+          api("PUT", "/me/player/play", { context_uri: p.uri }).then(() => say(t("sp.playing", { name: p.name })), fail)));
       }
     } else {
       const r = await api("GET", "/me/player/devices");
       for (const d of r?.devices ?? []) {
         if (!d?.id) continue;
-        rows.push(item(d.name, d.is_active ? "Playing here" : d.type, undefined, () =>
-          api("PUT", "/me/player", { device_ids: [d.id], play: true }).then(() => { say(`Moved to ${d.name}`); loadTab(); }, fail), d.is_active));
+        rows.push(item(d.name, d.is_active ? t("sp.playing_here") : d.type in DEVICE ? t(DEVICE[d.type]) : d.type, undefined, () =>
+          api("PUT", "/me/player", { device_ids: [d.id], play: true }).then(() => { say(t("sp.moved", { name: d.name })); loadTab(); }, fail), d.is_active));
       }
     }
     if (want !== loadSeq) return;
-    list.replaceChildren(...(rows.length ? rows : [Object.assign(document.createElement("div"), { className: "empty", textContent: "Nothing here." })]));
+    list.replaceChildren(...(rows.length ? rows : [Object.assign(document.createElement("div"), { className: "empty", textContent: t("sp.nothing") })]));
   } catch (e) {
-    if (want === loadSeq) list.replaceChildren(Object.assign(document.createElement("div"), { className: "empty", textContent: String(e).slice(0, 80) }));
+    if (want === loadSeq) list.replaceChildren(Object.assign(document.createElement("div"), { className: "empty", textContent: te(e).slice(0, 80) }));
   }
 }
 
 // ---- buttons ----
 like.innerHTML = ICON.heart; shuffle.innerHTML = ICON.shuffle; repeat.innerHTML = ICON.repeat;
-more.innerHTML = ICON.list + "<span>Up next</span>";
+const paintMore = () => { more.innerHTML = ICON.list + "<span></span>"; more.querySelector("span")!.textContent = t("card.up_next"); };
+paintMore();
+window.addEventListener("mimi-lang", () => { paintMore(); if (open && status.connected) void loadTab(); });
 
 /** Shows the new value at once, sends it, and puts the old value back only if this was the last click. */
 function optimistic<K extends "liked" | "shuffle" | "repeat">(key: K, value: (typeof player)[K], send: () => Promise<unknown>, ok?: string) {
@@ -172,9 +177,9 @@ function optimistic<K extends "liked" | "shuffle" | "repeat">(key: K, value: (ty
   send().then(() => ok && say(ok), (e) => { if (seq === clickSeq) { player[key] = prev; paint(); } fail(e); });
 }
 like.addEventListener("click", () => {
-  if (!player.uri) return say("No song to like.");
+  if (!player.uri) return say(t("sp.no_like"));
   const on = !player.liked;
-  optimistic("liked", on, () => api(on ? "PUT" : "DELETE", `/me/library?uris=${enc(player.uri)}`), on ? "Added to Liked Songs" : "Removed from Liked Songs");
+  optimistic("liked", on, () => api(on ? "PUT" : "DELETE", `/me/library?uris=${enc(player.uri)}`), on ? t("sp.liked_add") : t("sp.liked_del"));
 });
 shuffle.addEventListener("click", () => {
   const on = !player.shuffle;
@@ -190,8 +195,8 @@ for (const b of panel.querySelectorAll<HTMLButtonElement>("[data-tab]")) {
   b.addEventListener("click", () => { tab = b.dataset.tab as Tab; paint(); loadTab(); });
 }
 connectBtn.addEventListener("click", () => {
-  say("Finish the login in your browser…");
-  invoke("spotify_login").then(() => say("Spotify connected!"), fail);
+  say(t("sp.finish_login"));
+  invoke("spotify_login").then(() => say(t("sp.connected")), fail);
 });
 
 listen<Status>("spotify-status", ({ payload }) => { status = payload; paint(); refreshSoon(0); });

@@ -1,0 +1,31 @@
+/* Home header (home-fit.ts): title, then one compact cluster per kind. The title yields first. */
+.stat[hidden], .stat:empty, #home-update:empty { display: none; }
+.home-top { gap: 5px; }
+.home-top > * { margin: 0 !important; }
+.home-top #home-title { flex: 1 1 auto; transition: opacity .15s; }
+.home-top.tight #home-title { display: none; }
+.home-top.tight #home-update { margin-left: auto !important; }
+/* one pill for internet, headphones and weather */
+.stats { display: flex; align-items: center; gap: 2px; height: 24px; padding: 0 3px; border-radius: 12px; background: #ffffff10; flex-shrink: 0; }
+.stats:not(:has(> :not([hidden]))) { display: none; }
+.stats .stat { background: none; min-width: 20px; padding: 0 4px; }
+.stats .stat.bad { background: #FF4D5E22; }
+.stats .stat.hp { padding: 0 4px 0 3px; }
+/* focus chip and its stop button share one pill */
+.grp { display: flex; gap: 2px; flex-shrink: 0; }
+.grp #home-focus.on { border-radius: 12px 4px 4px 12px; }
+.grp #home-focus-x { border-radius: 4px 12px 12px 4px; min-width: 22px; }
+#home-update { max-width: 120px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; display: block; line-height: 24px; }
+/* Notices: long text slides (alarm.ts), never clips at the start */
+#n-text { text-align: left; }
+#n-text.marq { text-overflow: clip; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 16px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 16px), transparent); }
+#n-text .mq { display: inline-block; }
+#n-text.marq .mq { animation: nmarq var(--dur, 6s) ease-in-out infinite alternate; }
+@keyframes nmarq { 0%, 20% { transform: translateX(0); } 80%, 100% { transform: translateX(var(--shift, 0)); } }
+@media (prefers-reduced-motion: reduce) { #n-text.marq .mq { animation: none; } }
+/* Music card: tighter shortcut buttons so the song title keeps its room */
+#card > .row:first-child { gap: 6px; }
+#card .conv-open, #card .spot-open, #c-alarm { width: 26px; height: 26px; }
+/* Settings list: the one column never grows past the list (long Russian lines cut with an ellipsis instead of scrolling sideways) */
+.st-list { grid-template-columns: minmax(0, 1fr); }
+#st-lang .chip { padding: 0 8px; }

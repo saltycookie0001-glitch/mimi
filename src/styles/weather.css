@@ -1,0 +1,18 @@
+/* Weather chip (weather.ts) and the Settings parts with an open field (weather-settings.ts, ask-settings.ts) */
+#home-wx[hidden] { display: none; }
+#home-wx { gap: 4px; }
+.st-row.st-edit { display: grid; align-items: stretch; gap: 6px; min-height: 0; padding: 4px 4px 8px 6px; }
+.st-row.st-edit[hidden] { display: none; }
+.st-line { display: flex; align-items: center; gap: 6px; }
+.st-line small, .st-edit small { min-height: 14px; }
+.st-in { flex: 1; min-width: 0; height: 32px; border: 0; border-radius: 12px; padding: 0 12px; outline: none; background: #ffffff12;
+  color: var(--txt); font: 700 12px Nunito, sans-serif; user-select: text; }
+.st-in:focus { box-shadow: 0 0 0 2px var(--accent); }
+.st-res { display: flex; flex-wrap: wrap; gap: 4px; }
+.st-res:empty { display: none; }
+.st-res .chip { max-width: 100%; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; display: block; line-height: 24px; color: var(--txt); }
+/* The list scrolls when there are many rows: a thin bar (the older rule hid it) */
+.st-list { scrollbar-width: auto; }
+.st-list::-webkit-scrollbar { width: 4px; }
+.st-list::-webkit-scrollbar-button { display: none; }
+.st-list::-webkit-scrollbar-thumb { background: #ffffff2e; border-radius: 2px; }

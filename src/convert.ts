@@ -2,6 +2,8 @@
 // (converts in Rust with the converting-files skill) and hands back the new file as a ticket.
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import * as sounds from "./sounds";
+import { t as tr, te, tp, type Key } from "./i18n";
 
 type Phase = "" | "pick" | "chew" | "ticket";
 export type ConvMode = "gulp" | "convert" | "chew" | "ticket";
@@ -28,6 +30,37 @@ const PIC_IN = ["png", "jpg", "jpeg", "webp", "bmp", "gif", "tif", "tiff", "ico"
 const LABEL: Record<string, string> = { pandoc: "Pandoc", libreoffice: "LibreOffice", imagemagick: "ImageMagick", ffmpeg: "FFmpeg" };
 const SAME: Record<string, string> = { jpeg: "jpg", htm: "html", markdown: "md", tif: "tiff" };
 const TILE_ROW = 58, SHOWN = 5;
+// The short "what is it for" words under each format; the brand names (Word, Excel, Apple...) stay as they are.
+const WHAT: Record<string, Key> = {
+  "to share": "conv.w_share",
+  "plain text": "conv.w_plain_text",
+  "notes": "conv.w_notes",
+  "web page": "conv.w_web_page",
+  "rich text": "conv.w_rich_text",
+  "e-book": "conv.w_ebook",
+  "plain table": "conv.w_plain_table",
+  "sharp": "conv.w_sharp",
+  "small photo": "conv.w_small_photo",
+  "web, tiny": "conv.w_web_tiny",
+  "document": "conv.w_document",
+  "smallest": "conv.w_smallest",
+  "icon": "conv.w_icon",
+  "old web": "conv.w_old_web",
+  "raw": "conv.w_raw",
+  "print": "conv.w_print",
+  "video": "conv.w_video",
+  "plays anywhere": "conv.w_anywhere",
+  "no loss, big": "conv.w_lossless_big",
+  "no loss": "conv.w_lossless",
+  "open": "conv.w_open",
+  "tiny voice": "conv.w_voice",
+  "animation": "conv.w_animation",
+  "just the sound": "conv.w_sound_only",
+  "web": "conv.w_web",
+  "keep all": "conv.w_keep_all",
+  "one picture": "conv.w_one_picture",
+};
+const what = (s: string) => (s in WHAT ? tr(WHAT[s]) : s);
 
 const $ = <T extends HTMLElement>(s: string) => document.querySelector(s) as T;
 const mimi = $("#mimi"), title = $("#cv-title"), fileEl = $("#cv-file"), tiles = $("#cv-tiles"), drop = $("#cv-drop");
@@ -35,14 +68,14 @@ const chewText = $("#chew-text"), ticket = $("#ticket");
 const tkIc = $("#tk-ic"), tkName = $("#tk-name"), tkSub = $("#tk-sub"), tkOpen = $("#tk-open"), tkFolder = $("#tk-folder");
 
 let phase: Phase = "", gulping = false, file = "", more = false;
-let result = { name: "", ext: "", sub: "", ok: true };
+let result = { name: "", ext: "", bytes: 0, err: "", ok: true }; // texts are made when painted, so they follow the language
 let tools: string[] | null = null, setup = "", setupErr = "";
 let ticketTimer = 0, gulpTimer = 0, hooks = { layout: () => {}, open: () => {}, canEat: () => true };
 
 const base = (p: string) => p.split(/[\\/]/).pop() || p;
 const extOf = (p: string) => { const m = /\.([^.\\/]+)$/.exec(p); return m ? m[1].toLowerCase() : ""; };
 const norm = (e: string) => SAME[e] ?? e;
-const size = (b: number) => (b < 1024 ? `${b} B` : b < 1048576 ? `${Math.round(b / 1024)} KB` : `${(b / 1048576).toFixed(1)} MB`);
+const size = (b: number) => (b < 1024 ? tr("conv.b", { n: b }) : b < 1048576 ? tr("conv.kb", { n: Math.round(b / 1024) }) : tr("conv.mb", { n: (b / 1048576).toFixed(1) }));
 
 /** The formats this file can become; the last one picked for this type comes first. */
 function targets(src: string): [string, string][] {
@@ -73,12 +106,12 @@ function checkTools() {
 }
 async function install(names: string[]) {
   if (setup) return;
-  setup = "Starting…"; setupErr = "";
+  setup = tr("conv.starting"); setupErr = "";
   paint();
   try {
     tools = (await invoke<{ have: string[] }>("convert_install", { tools: names })).have;
   } catch (e) {
-    setupErr = String(e).slice(0, 80);
+    setupErr = te(e).slice(0, 80);
   }
   setup = "";
   paint(); hooks.layout();
@@ -115,40 +148,40 @@ export function overTicket(x: number, y: number) {
 
 function paint() {
   const src = extOf(file), list = file ? targets(src) : [];
-  title.textContent = !file ? "Feed me a file" : list.length ? "What should it become?" : "I can't eat this one";
-  fileEl.textContent = file ? base(file) : "Drop a file on me, or browse";
+  title.textContent = !file ? tr("conv.feed_me") : list.length ? tr("conv.what_become") : tr("conv.cant_eat");
+  fileEl.textContent = file ? base(file) : tr("conv.drop_hint");
   drop.style.display = file ? "none" : "";
   drop.classList.toggle("hot", gulping);
-  drop.textContent = gulping ? "Yum! Let go" : "Drop it on me";
+  drop.textContent = gulping ? tr("conv.yum") : tr("conv.drop_it");
   if (setup) title.textContent = setup;
   else if (setupErr) title.textContent = setupErr;
   const miss = list.length ? missing(src) : [];
   if (miss.length) {
     // First use on this PC: one tile installs what this file type needs (free, once).
-    title.textContent = "I need a few tools first";
-    const what = miss.map((t) => LABEL[t]).join(", ");
-    const b = tile(setup ? "Installing…" : "Install", setup || setupErr || `${what} · free, one time`, () => install(miss));
+    title.textContent = tr("conv.need_tools");
+    const names = miss.map((x) => LABEL[x]).join(", ");
+    const b = tile(setup ? tr("conv.installing") : tr("conv.install"), setup || setupErr || tr("conv.free_once", { what: names }), () => install(miss));
     b.disabled = !!setup;
     b.classList.add("wide");
     tiles.replaceChildren(b);
     return paintRest();
   }
   const shown = more || list.length <= SHOWN + 1 ? list : list.slice(0, SHOWN);
-  tiles.replaceChildren(...shown.map(([t, what]) => {
-    const m = missingFor(src, t);
-    return m.length ? tile(t.toUpperCase(), `needs ${m.map((x) => LABEL[x]).join(", ")}`, () => void installThen(m, t)) : tile(t.toUpperCase(), what, () => go(t));
+  tiles.replaceChildren(...shown.map(([ext, why]) => {
+    const m = missingFor(src, ext);
+    return m.length ? tile(ext.toUpperCase(), tr("conv.needs", { what: m.map((x) => LABEL[x]).join(", ") }), () => void installThen(m, ext)) : tile(ext.toUpperCase(), what(why), () => go(ext));
   }));
-  if (shown.length < list.length) tiles.append(tile("More", `${list.length - SHOWN} other types`, () => { more = true; paint(); hooks.layout(); }));
+  if (shown.length < list.length) tiles.append(tile(tr("conv.more"), tp("conv.more_types", list.length - SHOWN), () => { more = true; paint(); hooks.layout(); }));
   paintRest();
 }
 function paintRest() {
-  chewText.textContent = phase === "chew" ? `chewing ${base(file)}…` : "";
+  chewText.textContent = phase === "chew" ? tr("conv.chewing", { name: base(file) }) : "";
   mimi.classList.toggle("chewing", phase === "chew");
   ticket.classList.toggle("on", phase === "ticket");
   ticket.classList.toggle("bad", !result.ok);
   tkIc.textContent = result.ok ? result.ext.toUpperCase() : "!";
-  tkName.textContent = result.name;
-  tkSub.textContent = result.sub;
+  tkName.textContent = result.ok ? result.name : tr("conv.failed");
+  tkSub.textContent = result.ok ? tr("conv.next_to", { size: size(result.bytes) }) : result.err;
   tkOpen.style.display = tkFolder.style.display = result.ok ? "" : "none";
 }
 function tile(big: string, small: string, onClick: () => void) {
@@ -175,11 +208,12 @@ async function go(target: string) {
   paint(); hooks.layout();
   try {
     const [out, bytes] = await invoke<[string, number]>("convert_file", { input: from, target });
-    result = { name: base(out), ext: target, sub: `${size(bytes)} · next to the original`, ok: true };
+    result = { name: base(out), ext: target, bytes, err: "", ok: true };
   } catch (e) {
-    result = { name: "Couldn't convert it", ext: "", sub: String(e).slice(0, 90), ok: false };
+    result = { name: "", ext: "", bytes: 0, err: te(e).slice(0, 90), ok: false };
   }
   phase = "ticket"; file = "";
+  sounds.play(result.ok ? "done" : "error");
   paint(); hooks.layout();
   armTicket(20000);
 }
@@ -193,6 +227,7 @@ function hideTicket() {
 
 export function init(h: typeof hooks) {
   hooks = h;
+  window.addEventListener("mimi-lang", paint);
   paint();
   checkTools();
   void listen<{ name: string; n: number; total: number }>("conv-setup", ({ payload: p }) => {

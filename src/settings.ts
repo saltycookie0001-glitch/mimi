@@ -2,6 +2,9 @@
 // place. Rust (settings.rs) keeps it in step with the tray menu through the "settings" event.
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import * as prefs from "./prefs";
+import { t, tp, te, getPref, type Pref } from "./i18n";
+import { choose } from "./i18n/boot";
 
 type Settings = { voice: boolean; autostart: boolean; version: string };
 type Cal = { connected: boolean; ok: boolean; events: number; error: string };
@@ -14,7 +17,7 @@ const calIn = $<HTMLInputElement>("#st-cal-in"), calSave = $<HTMLButtonElement>(
 const upState = $("#st-up-state"), upBtn = $<HTMLButtonElement>("#st-up");
 
 let on = false, editing = false, spotOn = false, cal: Cal = { connected: false, ok: false, events: 0, error: "" };
-let version = "", pending: string | null = null, upBusy = false, upErr = "", connecting = false;
+let version = "", pending: string | null = null, upBusy = false, upFail = "", upMsg: "" | "ok" | "offline" = "", upStep: "" | "update" | "check" = "", connecting = false;
 let hooks = { layout: () => {}, open: () => {} };
 
 export const active = () => on;
@@ -22,12 +25,15 @@ export function setActive(v: boolean) {
   if (on === v) return hooks.layout(); // e.g. the tray asks again while an alarm covers the panel
   on = v;
   if (v) hooks.open();
-  else editing = false;
+  else { editing = false; for (const p of parts) p.reset(); }
   paint();
   hooks.layout();
 }
-/** Panel height: 5 rows, plus the address field while it is open. */
-export const height = () => 280 + (editing ? 42 : 0);
+/** Panel height: header, one row each, the address field while it is open. The 380 px window is the limit: then the list scrolls. */
+export const height = () => Math.min(376, 70 + 38 * (document.querySelectorAll(".st-row:not([data-sub])").length + (editing ? 1 : 0)) + parts.reduce((n, p) => n + p.height(), 0));
+/** A Settings row with its own open field (weather, Ask Mimi): its extra height, and what to do when Settings closes. */
+export const addPart = (p: { height: () => number; reset: () => void }) => { parts.push(p); };
+const parts: { height: () => number; reset: () => void }[] = [];
 
 function apply(s: Settings) {
   voice.checked = s.voice;
@@ -38,16 +44,17 @@ function apply(s: Settings) {
 
 function paint() {
   ver.textContent = version ? `Mimi ${version}` : "";
-  spState.textContent = spotOn ? "Connected" : "Not connected";
-  spBtn.textContent = spotOn ? "Disconnect" : "Connect";
-  calState.textContent = connecting ? "Connecting…" : !cal.connected ? "Not connected" : cal.ok ? `Connected · ${cal.events} meeting${cal.events === 1 ? "" : "s"} soon` : cal.error ? "Connected · offline, retrying" : "Connected";
-  calBtn.textContent = editing ? "Cancel" : cal.connected ? "Change" : "Connect";
+  spState.textContent = spotOn ? t("set.connected") : t("set.not_connected");
+  spBtn.textContent = spotOn ? t("set.disconnect") : t("alarm.connect");
+  calState.textContent = connecting ? t("set.connecting") : !cal.connected ? t("set.not_connected") : cal.ok ? tp("set.cal_soon", cal.events) : cal.error ? t("set.cal_retry") : t("set.connected");
+  calBtn.textContent = editing ? t("set.cancel") : cal.connected ? t("set.change") : t("alarm.connect");
   calEdit.style.display = editing ? "" : "none";
-  calSave.textContent = cal.connected && !calIn.value.trim() ? "Disconnect" : "Save";
+  calSave.textContent = cal.connected && !calIn.value.trim() ? t("set.disconnect") : t("set.save");
   if (!upBusy) {
-    upState.textContent = upErr || (pending ? `Version ${pending} is ready` : upState.dataset.msg || "Checks by itself every 6 hours");
-    upBtn.textContent = pending ? "Install" : "Check";
-  }
+    upState.textContent = upFail ? t("set.up_failed", { why: upFail }) : pending ? t("set.up_ready", { v: pending }) : upMsg === "ok" ? t("set.up_to_date", { v: version }) : upMsg === "offline" ? t("set.no_github") : t("set.up_auto");
+    upBtn.textContent = pending ? t("set.install") : t("set.check");
+  } else upState.textContent = upStep === "update" ? t("set.updating") : t("set.checking");
+  for (const b of document.querySelectorAll<HTMLElement>("#st-lang button")) b.setAttribute("aria-pressed", String(b.dataset.lang === getPref()));
 }
 
 function setSwitch(key: string, el: HTMLInputElement) {
@@ -58,19 +65,19 @@ function setSwitch(key: string, el: HTMLInputElement) {
 
 async function update() {
   if (upBusy) return;
-  upBusy = true; upBtn.disabled = true; upErr = "";
+  upBusy = true; upBtn.disabled = true; upFail = "";
   try {
     if (pending) {
-      upState.textContent = "Updating… Mimi restarts by herself";
+      upStep = "update"; paint();
       await invoke("update_install"); // success restarts the app
     } else {
-      upState.textContent = "Checking…";
+      upStep = "check"; paint();
       pending = await invoke<string | null>("update_check");
-      upState.dataset.msg = pending ? "" : `Mimi ${version} is up to date`;
+      upMsg = pending ? "" : "ok";
     }
   } catch (e) {
-    if (pending) upErr = `Update failed: ${String(e).slice(0, 60)}`;
-    else upState.dataset.msg = "Could not reach GitHub. Try later.";
+    if (pending) upFail = te(e).slice(0, 60);
+    else upMsg = "offline";
   }
   upBusy = false; upBtn.disabled = false;
   paint();
@@ -86,7 +93,7 @@ function saveCal() {
     calIn.value = ""; editing = false;
     if (!url) cal = { connected: false, ok: false, events: 0, error: "" };
     paint(); hooks.layout();
-  }, (e) => { connecting = false; paint(); calState.textContent = String(e).slice(0, 70); });
+  }, (e) => { connecting = false; paint(); calState.textContent = te(e).slice(0, 70); });
 }
 
 export function init(h: typeof hooks) {
@@ -94,10 +101,22 @@ export function init(h: typeof hooks) {
   $("#st-back").addEventListener("click", () => setActive(false));
   setSwitch("voice", voice);
   setSwitch("autostart", auto);
+  // Language: Auto / English / Русский. The words change at once (i18n/boot.ts repaints and says "mimi-lang").
+  for (const b of document.querySelectorAll<HTMLButtonElement>("#st-lang button")) b.addEventListener("click", () => { choose(b.dataset.lang as Pref); paint(); });
+  window.addEventListener("mimi-lang", paint);
+  // Page-only switches (data-pref): kept in localStorage; other modules hear "mimi-pref".
+  for (const sw of document.querySelectorAll<HTMLInputElement>("input[data-pref]")) {
+    const key = sw.dataset.pref!;
+    sw.checked = prefs.getBool(key, sw.dataset.def !== "0");
+    sw.addEventListener("change", () => {
+      prefs.setBool(key, sw.checked);
+      window.dispatchEvent(new CustomEvent("mimi-pref", { detail: { key, on: sw.checked } }));
+    });
+  }
   // Connect asks Rust to log in; with no Spotify app yet, Rust opens the setup panel instead.
   spBtn.addEventListener("click", () => {
     if (spotOn) invoke("spotify_logout").catch(() => {});
-    else { spState.textContent = "Finish in your browser…"; invoke("spotify_login").catch(() => paint()); }
+    else { spState.textContent = t("set.finish_browser"); invoke("spotify_login").catch(() => paint()); }
   });
   calBtn.addEventListener("click", () => {
     editing = !editing;

@@ -9,11 +9,15 @@
   <body>
     <div id="anchor">
       <div id="mimi">
+        <canvas id="fx" aria-hidden="true"></canvas>
         <div id="lights"></div>
         <div class="face-wrap">
           <div class="face"><div class="eye"></div><div class="eye"></div></div>
+          <i class="shades"></i>
           <span class="zz">z</span>
           <span class="mouth"></span>
+          <i class="deco"></i>
+          <i class="crown"></i>
         </div>
 
         <!-- compact: something is playing -->
@@ -25,17 +29,19 @@
         <!-- hover with no music: next alarm, opens the alarm panel -->
         <!-- main menu: the owner picks a section (Music, Spotify, Convert, Alarm) -->
         <div id="home" class="panel">
-          <div class="row home-top"><span class="t1 grow">What shall we do?</span><button id="home-update" class="chip wide"></button><span id="home-net" class="stat"></span><span id="home-hp" class="stat"></span><button id="home-set" class="chip" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div>
+          <div class="row home-top"><span id="home-title" class="t1 grow" data-i18n="home.what_shall_we_do">What shall we do?</span><button id="home-update" class="chip wide"></button><span class="stats"><span id="home-net" class="stat" hidden></span><span id="home-hp" class="stat hp" hidden></span><span id="home-wx" class="stat wx" hidden></span></span><span class="grp"><button id="home-focus" class="chip" aria-label="Focus timer" data-i18n-aria="home.focus_timer_aria"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 1.5M9.5 2.5h5"/></svg><span></span></button><button id="home-focus-x" class="chip" aria-label="Stop focus" hidden data-i18n-aria="home.stop_focus_aria">✕</button></span><button id="home-pick" class="chip" aria-label="Pick a colour" data-i18n-aria="home.pick_colour_aria"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m2 22 1-1h3l9-9"/><path d="M3 21v-3l9-9"/><path d="m15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3l.4.4Z"/></svg></button><button id="home-set" class="chip" aria-label="Settings" data-i18n-aria="common.settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div>
           <div class="menu">
-            <button id="m-music" class="mtile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg><b>Music</b><small>now playing</small></button>
-            <button id="m-spot" class="mtile"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#1ED760"/><path d="M7 9.6c3.4-1 7-.7 10 1M7.6 12.8c2.9-.8 5.7-.5 8.2.9M8.2 15.8c2.3-.6 4.5-.4 6.4.7" stroke="#0b0b0f" stroke-width="1.7" fill="none" stroke-linecap="round"/></svg><b>Spotify</b><small>your player</small></button>
-            <button class="mtile conv-open"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg><b>Convert</b><small>any file</small></button>
-            <button id="home-alarm" class="mtile"><i>⏰</i><b>Alarm</b><small id="home-next">Add alarm</small></button>
+            <button id="m-music" class="mtile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg><b data-i18n="home.music">Music</b><small id="m-music-sub" data-i18n="home.now_playing">now playing</small></button>
+            <button id="m-spot" class="mtile"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#1ED760"/><path d="M7 9.6c3.4-1 7-.7 10 1M7.6 12.8c2.9-.8 5.7-.5 8.2.9M8.2 15.8c2.3-.6 4.5-.4 6.4.7" stroke="#0b0b0f" stroke-width="1.7" fill="none" stroke-linecap="round"/></svg><b data-i18n="home.spotify">Spotify</b><small data-i18n="home.your_player">your player</small></button>
+            <button class="mtile conv-open"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg><b data-i18n="home.convert">Convert</b><small data-i18n="home.any_file">any file</small></button>
+            <button id="home-alarm" class="mtile"><i>⏰</i><b data-i18n="home.alarm">Alarm</b><small id="home-next" data-i18n="home.add_alarm">Add alarm</small></button>
+            <button id="m-ask" class="mtile" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg><b data-i18n="home.ask">Ask</b><small data-i18n="home.anything">anything</small></button>
+            <button id="m-shelf" class="mtile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="14" rx="3"/><circle cx="9" cy="8.5" r="1.5"/><path d="M4 15l5-4 4 3 3-2 4 3M3 21h18"/></svg><b data-i18n="home.shelf">Shelf</b><small id="m-shelf-n" data-i18n="home.empty">empty</small></button>
           </div>
         </div>
 
         <!-- 10 / 2 minute warning -->
-        <div id="notice" class="panel"><span id="n-text" class="t1"></span></div>
+        <div id="notice" class="panel"><i id="n-sw" hidden></i><span id="n-text" class="t1 grow"></span><button id="n-action" class="chip wide" hidden></button></div>
 
         <!-- the alarm rings -->
         <div id="ring" class="panel">
@@ -43,41 +49,42 @@
             <div id="r-title" class="t1"></div>
             <div id="r-sub" class="t2"></div>
           </div>
-          <button id="r-snooze" class="chip wide">Snooze 2 min</button>
-          <button id="r-go" class="go">I'm going!</button>
+          <button id="r-join" class="chip wide" hidden data-i18n="ring.join">Join</button>
+          <button id="r-snooze" class="chip wide" data-i18n="ring.snooze_2_min">Snooze 2 min</button>
+          <button id="r-go" class="go" data-i18n="ring.i_m_going">I'm going!</button>
         </div>
 
         <!-- alarm panel -->
         <div id="alarms" class="panel">
           <div class="row">
             <input id="al-input" type="text" maxlength="120" spellcheck="false" autocomplete="off"
-              placeholder="Name it · or type: in 25 min Tea" />
+              placeholder="Name it · or type: in 25 min Tea" data-i18n-ph="alarm.name_it_or_type_ph" />
           </div>
           <!-- time drums: roll the mouse wheel over Day, Hour, Minute (alarm-wheels.ts) -->
           <div id="al-wheels" class="row">
-            <div class="al-col"><span class="al-cap">Day</span><div class="drum day" data-unit="d"><button class="near" aria-label="Day back"></button><b class="cur"></b><button class="near" aria-label="Day forward"></button></div></div>
-            <div class="al-col"><span class="al-cap">Hour</span><div class="drum" data-unit="h"><button class="near" aria-label="Hour back"></button><b class="cur"></b><button class="near" aria-label="Hour forward"></button></div></div>
+            <div class="al-col"><span class="al-cap" data-i18n="alarm.day">Day</span><div class="drum day" data-unit="d"><button class="near" aria-label="Day back" data-i18n-aria="alarm.day_back_aria"></button><b class="cur"></b><button class="near" aria-label="Day forward" data-i18n-aria="alarm.day_forward_aria"></button></div></div>
+            <div class="al-col"><span class="al-cap" data-i18n="alarm.hour">Hour</span><div class="drum" data-unit="h"><button class="near" aria-label="Hour back" data-i18n-aria="alarm.hour_back_aria"></button><b class="cur"></b><button class="near" aria-label="Hour forward" data-i18n-aria="alarm.hour_forward_aria"></button></div></div>
             <span class="al-colon">:</span>
-            <div class="al-col"><span class="al-cap">Minute</span><div class="drum" data-unit="m"><button class="near" aria-label="Minute back"></button><b class="cur"></b><button class="near" aria-label="Minute forward"></button></div></div>
+            <div class="al-col"><span class="al-cap" data-i18n="alarm.minute">Minute</span><div class="drum" data-unit="m"><button class="near" aria-label="Minute back" data-i18n-aria="alarm.minute_back_aria"></button><b class="cur"></b><button class="near" aria-label="Minute forward" data-i18n-aria="alarm.minute_forward_aria"></button></div></div>
             <div class="al-rep">
-              <button class="chip wide" data-rep="Once">Once</button>
-              <button class="chip wide" data-rep="Daily">Daily</button>
-              <button class="chip wide" data-rep="Weekdays">Weekdays</button>
+              <button class="chip wide" data-rep="Once" data-i18n="alarm.once">Once</button>
+              <button class="chip wide" data-rep="Daily" data-i18n="alarm.daily">Daily</button>
+              <button class="chip wide" data-rep="Weekdays" data-i18n="alarm.weekdays">Weekdays</button>
             </div>
           </div>
           <div class="row al-quick">
-            <button class="chip wide" data-min="5">+5 min</button>
-            <button class="chip wide" data-min="25">+25 min</button>
+            <button class="chip wide" data-min="5" data-i18n="alarm.5_min">+5 min</button>
+            <button class="chip wide" data-min="25" data-i18n="alarm.25_min">+25 min</button>
             <button class="chip wide" data-min="60">+1 h</button>
             <span id="al-msg" class="t2 grow"></span>
             <span id="al-in" class="t2"></span>
-            <button id="al-add" class="chip wide al-set">Set</button>
+            <button id="al-add" class="chip wide al-set" data-i18n="alarm.set">Set</button>
           </div>
           <div id="al-list"></div>
           <div class="row al-cal">
             <span id="al-cal-state" class="t2"></span>
-            <input id="al-cal-input" type="text" spellcheck="false" autocomplete="off" placeholder="Paste the secret iCal address" />
-            <button id="al-cal-save" class="chip wide">Connect</button>
+            <input id="al-cal-input" type="text" spellcheck="false" autocomplete="off" placeholder="Paste the secret iCal address" data-i18n-ph="alarm.paste_the_secret_ical_ph" />
+            <button id="al-cal-save" class="chip wide" data-i18n="alarm.connect">Connect</button>
           </div>
         </div>
 
@@ -89,35 +96,35 @@
               <div id="c-title" class="t1"></div>
               <div id="c-sub" class="t2"></div>
             </div>
-            <button class="btn conv-open" aria-label="Convert a file"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg></button>
-            <button class="btn spot-open" aria-label="Spotify"></button>
-            <button class="btn" id="c-alarm" aria-label="Alarms">⏰</button>
-            <button class="btn" data-act="prev" aria-label="Previous"></button>
-            <button class="btn main" data-act="toggle" aria-label="Play or pause"></button>
-            <button class="btn" data-act="next" aria-label="Next"></button>
+            <button class="btn conv-open" aria-label="Convert a file" data-i18n-aria="card.convert_a_file_aria"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg></button>
+            <button class="btn spot-open" aria-label="Spotify" data-i18n-aria="home.spotify"></button>
+            <button class="btn" id="c-alarm" aria-label="Alarms" data-i18n-aria="card.alarms_aria">⏰</button>
+            <button class="btn" data-act="prev" aria-label="Previous" data-i18n-aria="common.previous"></button>
+            <button class="btn main" data-act="toggle" aria-label="Play or pause" data-i18n-aria="common.play_pause"></button>
+            <button class="btn" data-act="next" aria-label="Next" data-i18n-aria="common.next"></button>
           </div>
           <div class="row times">
             <span id="c-pos">0:00</span>
             <div id="wave" class="wave"></div>
             <span id="c-dur">0:00</span>
             <span id="c-hp" class="stat hp"></span>
-            <button id="c-sleep" aria-label="Sleep timer">☾</button>
+            <button id="c-sleep" aria-label="Sleep timer" data-i18n-aria="card.sleep_timer_aria">☾</button>
           </div>
           <div id="lyric" class="lyric"></div>
           <!-- Spotify Web API extras (shown only for Spotify) -->
           <div id="sp-row" class="row sp-row">
-            <button id="sp-like" class="chip" aria-label="Like"></button>
-            <button id="sp-shuffle" class="chip" aria-label="Shuffle"></button>
-            <button id="sp-repeat" class="chip" aria-label="Repeat"></button>
+            <button id="sp-like" class="chip" aria-label="Like" data-i18n-aria="card.like_aria"></button>
+            <button id="sp-shuffle" class="chip" aria-label="Shuffle" data-i18n-aria="card.shuffle_aria"></button>
+            <button id="sp-repeat" class="chip" aria-label="Repeat" data-i18n-aria="card.repeat_aria"></button>
             <span id="sp-msg" class="t2 grow"></span>
-            <button id="sp-connect" class="chip wide">Connect Spotify</button>
-            <button id="sp-more" class="chip wide" aria-label="Up next, playlists and devices"></button>
+            <button id="sp-connect" class="chip wide" data-i18n="card.connect_spotify">Connect Spotify</button>
+            <button id="sp-more" class="chip wide" aria-label="Up next, playlists and devices" data-i18n-aria="card.up_next_playlists_and_aria"></button>
           </div>
           <div id="sp-panel">
             <div class="tabs">
-              <button data-tab="queue">Up next</button>
-              <button data-tab="playlists">Playlists</button>
-              <button data-tab="devices">Devices</button>
+              <button data-tab="queue" data-i18n="card.up_next">Up next</button>
+              <button data-tab="playlists" data-i18n="card.playlists">Playlists</button>
+              <button data-tab="devices" data-i18n="card.devices">Devices</button>
             </div>
             <div id="sp-list"></div>
           </div>
@@ -125,7 +132,7 @@
 
         <!-- file converter: pick what a dropped file becomes (convert.ts) -->
         <div id="conv" class="panel">
-          <div class="row"><button id="cv-back" class="btn" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><span id="cv-title" class="t1 grow"></span><button id="cv-browse" class="chip wide">Browse…</button></div>
+          <div class="row"><button id="cv-back" class="btn" aria-label="Back" data-i18n-aria="common.back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><span id="cv-title" class="t1 grow"></span><button id="cv-browse" class="chip wide" data-i18n="conv.browse">Browse…</button></div>
           <div id="cv-file" class="t2"></div>
           <div id="cv-drop"></div>
           <div id="cv-tiles"></div>
@@ -133,30 +140,80 @@
         <!-- converting: small island, the bar under it sweeps -->
         <div id="chew" class="panel"><span id="chew-text" class="t1"></span></div>
         <i id="chew-bar"></i>
+        <i id="focus-bar"></i>
 
         <!-- Spotify mod: the owner's Spotify player through the Web API (Premium) -->
         <!-- Settings: the tray switches, Spotify, Google Calendar and updates in one place (settings.ts) -->
         <div id="settings" class="panel">
-          <div class="row"><button id="st-back" class="btn" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><span class="t1 grow">Settings</span><span id="st-ver" class="t2"></span></div>
+          <div class="row"><button id="st-back" class="btn" aria-label="Back" data-i18n-aria="common.back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><span class="t1 grow" data-i18n="common.settings">Settings</span><span id="st-ver" class="t2"></span></div>
           <div class="st-list">
-            <label class="st-row"><span class="grow">Greeting voice<small>Mimi says hello when Windows starts</small></span><input id="st-voice" type="checkbox" class="sw" /></label>
-            <label class="st-row"><span class="grow">Start with Windows<small>Mimi opens when you sign in</small></span><input id="st-auto" type="checkbox" class="sw" /></label>
-            <div class="st-row"><span class="grow">Spotify<small id="st-sp-state"></small></span><button id="st-sp" class="chip wide"></button></div>
-            <div class="st-row"><span class="grow">Google Calendar<small id="st-cal-state"></small></span><button id="st-cal" class="chip wide"></button></div>
-            <div id="st-cal-edit" class="st-row"><input id="st-cal-in" type="text" spellcheck="false" autocomplete="off" placeholder="Paste the secret iCal address" /><button id="st-cal-save" class="chip wide">Save</button></div>
-            <div class="st-row"><span class="grow">Updates<small id="st-up-state"></small></span><button id="st-up" class="chip wide">Check</button></div>
+            <label class="st-row"><span class="grow"><span data-i18n="set.greeting_voice">Greeting voice</span><small data-i18n="set.mimi_says_hello_when">Mimi says hello when Windows starts</small></span><input id="st-voice" type="checkbox" class="sw" /></label>
+            <label class="st-row"><span class="grow"><span data-i18n="set.start_with_windows">Start with Windows</span><small data-i18n="set.mimi_opens_when_you">Mimi opens when you sign in</small></span><input id="st-auto" type="checkbox" class="sw" /></label>
+            <div class="st-row"><span class="grow"><span data-i18n="set.language">Language</span><small data-i18n="set.language_sub">Auto follows Windows</small></span><div id="st-lang" class="swatches"><button class="chip wide" data-lang="auto" data-i18n="set.lang_auto">Auto</button><button class="chip wide" data-lang="en" lang="en">English</button><button class="chip wide" data-lang="ru" lang="ru">Русский</button></div></div>
+            <label class="st-row"><span class="grow"><span data-i18n="set.screenshot_shelf">Screenshot shelf</span><small data-i18n="set.keeps_snips_from_win">Keeps screenshots (Win+Shift+S, Win+PrtScn) for 14 days</small></span><input type="checkbox" class="sw" data-pref="shelf" data-def="1" /></label>
+            <label class="st-row"><span class="grow"><span data-i18n="set.pc_moods">PC moods</span><small data-i18n="set.tired_when_the_pc">Tired when the PC is busy or it is late</small></span><input type="checkbox" class="sw" data-pref="pcmoods" data-def="1" /></label>
+            <label class="st-row"><span class="grow"><span data-i18n="set.daily_hello_and_music">Daily hello and music stats</span><small data-i18n="set.stays_on_this_pc">Stays on this PC</small></span><input type="checkbox" class="sw" data-pref="daily" data-def="1" /></label>
+            <label class="st-row"><span class="grow"><span data-i18n="set.small_sounds">Small sounds</span><small data-i18n="set.soft_clicks_and_chirps">Soft clicks and chirps; alarms are not affected</small></span><input type="checkbox" class="sw" data-pref="sounds" data-def="0" /></label>
+            <label class="st-row"><span class="grow"><span data-i18n="set.wake_up_yawn">Wake-up yawn</span><small data-i18n="set.mimi_yawns_when_you">Mimi yawns when you come back after a while</small></span><input type="checkbox" class="sw" data-pref="yawn" data-def="1" /></label>
+            <label class="st-row"><span class="grow"><span data-i18n="set.weather_effects">Weather effects</span><small data-i18n="set.rain_and_snow_drift">Rain and snow drift over Mimi</small></span><input type="checkbox" class="sw" data-pref="wfx" data-def="1" /></label>
+            <label class="st-row"><span class="grow"><span data-i18n="set.eyes_notice_new_windows">Eyes notice new windows</span><small data-i18n="set.she_glances_at_a">She glances at a window that opens</small></span><input type="checkbox" class="sw" data-pref="glance" data-def="1" /></label>
+            <label class="st-row"><span class="grow"><span data-i18n="set.seasonal_looks">Seasonal looks</span><small data-i18n="set.a_tiny_hat_flower">A tiny hat, flower, shades or leaf</small></span><input type="checkbox" class="sw" data-pref="seasons" data-def="1" /></label>
+            <div class="st-row"><span class="grow"><span data-i18n="set.birthday">Birthday</span><small data-i18n="set.party_hat_and_confetti">Party hat and confetti that day</small></span><div class="step"><button id="st-bd-mb" class="chip" aria-label="Month back" data-i18n-aria="set.month_back_aria">‹</button><b id="st-bd-m"></b><button id="st-bd-mf" class="chip" aria-label="Month forward" data-i18n-aria="set.month_forward_aria">›</button></div><div id="st-bd-day" class="step"><button id="st-bd-db" class="chip" aria-label="Day back" data-i18n-aria="alarm.day_back_aria">‹</button><b id="st-bd-d"></b><button id="st-bd-df" class="chip" aria-label="Day forward" data-i18n-aria="alarm.day_forward_aria">›</button></div><button id="st-bd-x" class="chip" aria-label="Clear birthday" hidden data-i18n-aria="set.clear_birthday_aria">✕</button></div>
+            <div class="st-row"><span class="grow"><span data-i18n="set.focus_length">Focus length</span><small data-i18n="set.start_it_from_the">Start it from the clock chip on the menu</small></span><div id="st-fo-len" class="swatches"></div></div>
+            <div class="st-row"><span class="grow"><span data-i18n="set.focus_streak">Focus streak</span><small id="st-fo-streak"></small></span><button id="st-fo-reset" class="chip wide" hidden data-i18n="set.reset">Reset</button></div>
+            <div class="st-row"><span class="grow"><span data-i18n="set.eye_colour">Eye colour</span><small data-i18n="set.mint_follows_mimi_s">Mint follows Mimi's mood</small></span><div id="st-eyes" class="swatches"></div></div>
+            <label class="st-row"><span class="grow"><span data-i18n="set.break_reminder">Break reminder</span><small data-i18n="set.every_20_min_look">Every 20 min: look far away for 20 s</small></span><input type="checkbox" class="sw" data-pref="breaks" data-def="1" /></label>
+            <div class="st-row"><span class="grow"><span data-i18n="home.spotify">Spotify</span><small id="st-sp-state"></small></span><button id="st-sp" class="chip wide"></button></div>
+            <div class="st-row"><span class="grow"><span data-i18n="set.google_calendar">Google Calendar</span><small id="st-cal-state"></small></span><button id="st-cal" class="chip wide"></button></div>
+            <div id="st-cal-edit" class="st-row" data-sub><input id="st-cal-in" type="text" spellcheck="false" autocomplete="off" placeholder="Paste the secret iCal address" data-i18n-ph="alarm.paste_the_secret_ical_ph" /><button id="st-cal-save" class="chip wide" data-i18n="set.save">Save</button></div>
+            <div class="st-row"><span class="grow"><span data-i18n="set.weather">Weather</span><small id="st-wx-state"></small></span><button id="st-wx" class="chip wide" data-i18n="alarm.set">Set</button></div>
+            <div id="st-wx-edit" class="st-row st-edit" data-sub hidden>
+              <div class="st-line"><input id="st-wx-in" class="st-in" type="text" maxlength="60" spellcheck="false" autocomplete="off" placeholder="City name" data-i18n-ph="set.city_name_ph" /><button id="st-wx-go" class="chip wide" data-i18n="set.search">Search</button></div>
+              <div id="st-wx-res" class="st-res"></div>
+              <div class="st-line"><small id="st-wx-msg" class="grow"></small><button id="st-wx-me" class="chip wide" data-i18n="set.use_my_location">Use my location</button><button id="st-wx-off" class="chip wide" data-i18n="set.off">Off</button></div>
+              <small data-i18n="set.only_the_place_you">Only the place you pick goes to Open-Meteo.com (free weather data).</small>
+            </div>
+            <div class="st-row"><span class="grow"><span data-i18n="set.ask_mimi">Ask Mimi</span><small id="st-ak-state"></small></span><button id="st-ak" class="chip wide" data-i18n="set.set_up">Set up</button></div>
+            <div id="st-ak-edit" class="st-row st-edit" data-sub hidden>
+              <input id="st-ak-base" class="st-in" type="text" maxlength="200" spellcheck="false" autocomplete="off" placeholder="Address, for example https://api.openai.com/v1" data-i18n-ph="set.address_for_example_https_ph" />
+              <input id="st-ak-model" class="st-in" type="text" maxlength="100" spellcheck="false" autocomplete="off" placeholder="Model name" data-i18n-ph="set.model_name_ph" />
+              <input id="st-ak-key" class="st-in" type="password" maxlength="400" spellcheck="false" autocomplete="new-password" placeholder="API key (optional for this PC)" data-i18n-ph="set.api_key_optional_for_ph" />
+              <label id="st-ak-ok-row" class="st-line" hidden><input id="st-ak-ok" type="checkbox" class="sw" /><small id="st-ak-ok-t" class="grow"></small></label>
+              <div class="st-line"><small id="st-ak-msg" class="grow"></small><button id="st-ak-key-x" class="chip wide" hidden data-i18n="set.remove_key">Remove key</button><button id="st-ak-reset" class="chip wide" data-i18n="set.reset">Reset</button><button id="st-ak-save" class="chip wide" data-i18n="set.save">Save</button></div>
+              <small data-i18n="set.the_key_stays_in">The key stays in Windows Credential Manager, never in a Mimi file.</small>
+            </div>
+            <div class="st-row"><span class="grow"><span data-i18n="set.tour">Tour</span><small data-i18n="set.three_quick_tips">Three quick tips</small></span><button id="st-tour" class="chip wide" data-i18n="set.show_again">Show again</button></div>
+            <div class="st-row"><span class="grow"><span data-i18n="set.updates">Updates</span><small id="st-up-state"></small></span><button id="st-up" class="chip wide" data-i18n="set.check">Check</button></div>
           </div>
         </div>
         <!-- Spotify setup: each user makes a free Spotify app and pastes its Client ID -->
         <div id="sp-setup" class="panel">
-          <div class="row"><button id="ss-back" class="btn" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><span class="t1 grow">Connect Spotify</span><span class="t2">needs Premium</span></div>
+          <div class="row"><button id="ss-back" class="btn" aria-label="Back" data-i18n-aria="common.back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><span class="t1 grow" data-i18n="card.connect_spotify">Connect Spotify</span><span class="t2" data-i18n="ssu.needs_premium">needs Premium</span></div>
           <ol class="ss-steps">
-            <li><span class="grow">Make a free app in Spotify for Developers</span><button id="ss-dash" class="chip wide">Open</button></li>
-            <li><span class="grow">Redirect URI <code id="ss-uri">http://127.0.0.1:43821/callback</code></span><button id="ss-copy" class="chip wide">Copy</button></li>
-            <li><span class="grow">Tick Web API, save, and paste the Client ID</span></li>
+            <li><span class="grow" data-i18n="ssu.make_a_free_app">Make a free app in Spotify for Developers</span><button id="ss-dash" class="chip wide" data-i18n="ssu.open">Open</button></li>
+            <li><span class="grow"><span data-i18n="ssu.redirect_uri">Redirect URI</span> <code id="ss-uri">http://127.0.0.1:43821/callback</code></span><button id="ss-copy" class="chip wide" data-i18n="ssu.copy">Copy</button></li>
+            <li><span class="grow" data-i18n="ssu.tick_web_api_save">Tick Web API, save, and paste the Client ID</span></li>
           </ol>
-          <div class="row"><input id="ss-id" placeholder="Paste Client ID" maxlength="40" spellcheck="false" autocomplete="off" /><button id="ss-go" class="chip wide">Connect</button></div>
+          <div class="row"><input id="ss-id" placeholder="Paste Client ID" maxlength="40" spellcheck="false" autocomplete="off" data-i18n-ph="ssu.paste_client_id_ph" /><button id="ss-go" class="chip wide" data-i18n="alarm.connect">Connect</button></div>
           <div id="ss-msg" class="t2"></div>
+        </div>
+        <!-- first-start tour: three tips (tour.ts) -->
+        <div id="tour" class="panel">
+          <div id="t-text" class="t1"></div>
+          <div class="row tour-bar"><span id="t-dots"></span><button id="t-skip" class="chip wide" data-i18n="tour.skip">Skip</button><button id="t-next" class="chip wide" data-i18n="common.next">Next</button></div>
+        </div>
+        <!-- Ask Mimi: one short question (ask.ts) -->
+        <div id="ask" class="panel">
+          <div class="row"><button id="ak-back" class="btn" aria-label="Back" data-i18n-aria="common.back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><input id="ak-in" class="st-in" type="text" maxlength="600" spellcheck="false" autocomplete="off" placeholder="Ask me anything short" data-i18n-ph="ask.ask_me_anything_short_ph" /><button id="ak-send" class="chip wide" data-i18n="home.ask">Ask</button></div>
+          <div id="ak-out" aria-live="polite" hidden></div>
+          <div id="ak-bar" class="row" hidden><span id="ak-host" class="t2 grow"></span><button id="ak-copy" class="chip wide" data-i18n="ssu.copy">Copy</button><button id="ak-clear" class="chip" aria-label="Clear" data-i18n-aria="common.clear">✕</button></div>
+        </div>
+        <!-- screenshot shelf: Win+Shift+S snips (shelf.ts) -->
+        <div id="shelf" class="panel">
+          <div class="row"><button id="sh-back" class="btn" aria-label="Back" data-i18n-aria="common.back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><span class="t1" data-i18n="home.shelf">Shelf</span><span id="sh-msg" class="t2 grow"></span><button id="sh-fix" class="chip wide" hidden data-i18n="shelf.fix">Fix</button></div>
+          <div class="row"><input id="sh-note" type="text" maxlength="300" spellcheck="false" autocomplete="off" placeholder="Type a note and press Enter" data-i18n-ph="shelf.type_a_note_and_ph" /></div>
+          <div id="sh-items"></div>
+          <div id="sh-notes" hidden></div>
         </div>
         <div id="spot" class="panel">
           <div class="row">
@@ -165,11 +222,11 @@
               <div id="s-title" class="t1"></div>
               <div id="s-sub" class="t2"></div>
             </div>
-            <button class="btn conv-open" aria-label="Convert a file"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg></button>
-            <button class="btn spot-open" aria-label="Back to the music card"></button>
-            <button class="btn" data-sp="prev" aria-label="Previous"></button>
-            <button class="btn main" data-sp="toggle" aria-label="Play or pause"></button>
-            <button class="btn" data-sp="next" aria-label="Next"></button>
+            <button class="btn conv-open" aria-label="Convert a file" data-i18n-aria="card.convert_a_file_aria"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg></button>
+            <button class="btn spot-open" aria-label="Back to the music card" data-i18n-aria="spot.back_to_the_music_aria"></button>
+            <button class="btn" data-sp="prev" aria-label="Previous" data-i18n-aria="common.previous"></button>
+            <button class="btn main" data-sp="toggle" aria-label="Play or pause" data-i18n-aria="common.play_pause"></button>
+            <button class="btn" data-sp="next" aria-label="Next" data-i18n-aria="common.next"></button>
           </div>
           <div class="row times">
             <span id="s-pos">0:00</span>
@@ -182,7 +239,7 @@
       <!-- the converted file hangs under Mimi like a ticket -->
       <div id="ticket" aria-live="polite">
         <div class="row"><span id="tk-ic"></span><div class="grow"><div id="tk-name" class="t1"></div><div id="tk-sub" class="t2"></div></div></div>
-        <div class="row tk-btns"><button id="tk-open">Open</button><button id="tk-folder">Folder</button><button id="tk-close" aria-label="Close">✕</button></div>
+        <div class="row tk-btns"><button id="tk-open" data-i18n="ssu.open">Open</button><button id="tk-folder" data-i18n="spot.folder">Folder</button><button id="tk-close" aria-label="Close" data-i18n-aria="spot.close_aria">✕</button></div>
       </div>
     </div>
   </body>

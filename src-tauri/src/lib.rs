@@ -1,20 +1,42 @@
+// Dev-only test hooks read an environment variable. Release builds drop the call and its name
+// (cargo build --features testhooks keeps them for CDP checks).
+#[cfg(any(debug_assertions, feature = "testhooks"))]
+macro_rules! hook { ($n:literal) => { std::env::var($n).ok() }; }
+#[cfg(not(any(debug_assertions, feature = "testhooks")))]
+macro_rules! hook { ($n:literal) => { None::<String> }; }
+
+mod activity;
 mod alarms;
+mod ask;
 mod audio;
+mod breaks;
 mod calendar;
+mod focus;
+mod lang;
 mod lyrics;
 mod media;
+mod meeting;
+mod pcstate;
+mod pick;
+mod quicknote;
 mod convert;
 mod greeting;
 mod settings;
+mod shelf;
 mod updater;
+mod weather;
 #[cfg(windows)]
 mod convert_setup;
 #[cfg(windows)]
 mod drop;
 mod sleep;
 mod spotify;
+mod stats;
 mod status;
 mod system;
+mod tour;
+mod whatsnew;
+mod winwatch;
 
 use serde::Serialize;
 use std::{sync::mpsc, thread, time::Duration};
@@ -27,24 +49,39 @@ use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
 /// Ctrl+Alt+M tucks Mimi away or brings it back (the page owns the tuck state).
-/// If another program already owns the keys, Mimi runs without the hotkey.
+/// Ctrl+Alt+N opens the quick note field (quicknote.rs).
+/// Ctrl+Alt+C starts the colour picker (pick.rs; Enter and Esc are taken only while it runs).
+/// If another program already owns the keys, Mimi runs without that hotkey.
 fn register_hotkey(app: &AppHandle) {
-    let keys = Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyM);
+    let ctrl_alt = Some(Modifiers::CONTROL | Modifiers::ALT);
+    let (tuck, note, color) = (Shortcut::new(ctrl_alt, Code::KeyM), Shortcut::new(ctrl_alt, Code::KeyN), Shortcut::new(ctrl_alt, Code::KeyC));
+    let (enter, esc) = pick::keys();
     let plugin = tauri_plugin_global_shortcut::Builder::new()
         .with_handler(move |app, sc, ev| {
-            if *sc == keys && ev.state() == ShortcutState::Pressed {
+            if ev.state() != ShortcutState::Pressed {
+                return;
+            }
+            if *sc == tuck {
                 let _ = app.emit("hotkey-tuck", ());
+            } else if *sc == note {
+                quicknote::hotkey(app);
+            } else if *sc == color {
+                pick::hotkey(app);
+            } else if *sc == enter || *sc == esc {
+                pick::pressed(*sc == enter);
             }
         })
         .build();
     // ponytail: the error only goes to stderr, which a release build does not show.
     // Upgrade: show it in the future Settings panel.
-    let res = app
-        .plugin(plugin)
-        .map_err(|e| e.to_string())
-        .and_then(|_| app.global_shortcut().register(keys).map_err(|e| e.to_string()));
-    if let Err(e) = res {
-        eprintln!("mimi: Ctrl+Alt+M hotkey not available: {e}");
+    if let Err(e) = app.plugin(plugin) {
+        eprintln!("mimi: hotkeys not available: {e}");
+        return;
+    }
+    for (keys, name) in [(tuck, "M"), (note, "N"), (color, "C")] {
+        if let Err(e) = app.global_shortcut().register(keys) {
+            eprintln!("mimi: Ctrl+Alt+{name} hotkey not available: {e}");
+        }
     }
 }
 
@@ -115,13 +152,14 @@ fn autostart_default(app: &AppHandle) {
 
 fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     let enabled = app.autolaunch().is_enabled().unwrap_or(false);
-    let auto = CheckMenuItem::with_id(app, "autostart", "Start with Windows", true, enabled, None::<&str>)?;
-    let sp_label = |on: bool| if on { "Disconnect Spotify" } else { "Connect Spotify" };
+    use lang::tr;
+    let auto = CheckMenuItem::with_id(app, "autostart", tr("Start with Windows", "Запуск с Windows"), true, enabled, None::<&str>)?;
+    let sp_label = |on: bool| if on { tr("Disconnect Spotify", "Отключить Spotify") } else { tr("Connect Spotify", "Подключить Spotify") };
     let sp_item = MenuItem::with_id(app, "spotify", sp_label(spotify::is_connected(app)), true, None::<&str>)?;
-    let voice = CheckMenuItem::with_id(app, "voice", "Greeting voice", true, greeting::enabled(app), None::<&str>)?;
-    let upd = MenuItem::with_id(app, "update", "Check for updates", true, None::<&str>)?;
-    let set = MenuItem::with_id(app, "settings", "Settings…", true, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", "Quit Mimi", true, None::<&str>)?;
+    let voice = CheckMenuItem::with_id(app, "voice", tr("Greeting voice", "Голосовое приветствие"), true, greeting::enabled(app), None::<&str>)?;
+    let upd = MenuItem::with_id(app, "update", tr("Check for updates", "Проверить обновления"), true, None::<&str>)?;
+    let set = MenuItem::with_id(app, "settings", tr("Settings…", "Настройки…"), true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", tr("Quit Mimi", "Выйти из Mimi"), true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&set, &auto, &voice, &sp_item, &upd, &quit])?;
     // A change in the Settings panel ticks the tray items too.
     let (v2, a2) = (voice.clone(), auto.clone());
@@ -131,9 +169,22 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
         let _ = a2.set_checked(p.contains("\"autostart\":true"));
     });
     let item = sp_item.clone();
+    let sp_on = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(spotify::is_connected(app)));
+    let flag = sp_on.clone();
     app.listen("spotify-status", move |ev| {
         let on = ev.payload().contains("\"connected\":true");
+        flag.store(on, std::sync::atomic::Ordering::Relaxed);
         let _ = item.set_text(sp_label(on));
+    });
+    // A new language relabels the menu.
+    let (m_set, m_auto, m_voice, m_sp, m_upd, m_quit) = (set.clone(), auto.clone(), voice.clone(), sp_item.clone(), upd.clone(), quit.clone());
+    app.listen("lang-changed", move |_| {
+        let _ = m_set.set_text(tr("Settings…", "Настройки…"));
+        let _ = m_auto.set_text(tr("Start with Windows", "Запуск с Windows"));
+        let _ = m_voice.set_text(tr("Greeting voice", "Голосовое приветствие"));
+        let _ = m_sp.set_text(sp_label(sp_on.load(std::sync::atomic::Ordering::Relaxed)));
+        let _ = m_upd.set_text(tr("Check for updates", "Проверить обновления"));
+        let _ = m_quit.set_text(tr("Quit Mimi", "Выйти из Mimi"));
     });
     let mut tray = TrayIconBuilder::with_id("mimi").tooltip("Mimi").menu(&menu);
     if let Some(icon) = app.default_window_icon() {
@@ -150,12 +201,12 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
         }
         "update" => {
             let (app, upd) = (app.clone(), upd.clone());
-            let _ = upd.set_text("Checking…");
+            let _ = upd.set_text(tr("Checking…", "Проверяю…"));
             tauri::async_runtime::spawn(async move {
                 let text = match updater::check(&app).await {
-                    Ok(Some(v)) => format!("Update {v} ready: open Mimi"),
-                    Ok(None) => format!("Mimi {} is up to date", app.package_info().version),
-                    Err(_) => "Update check failed: try later".into(),
+                    Ok(Some(v)) => if lang::ru() { format!("Обновление {v} готово: открой Mimi") } else { format!("Update {v} ready: open Mimi") },
+                    Ok(None) => if lang::ru() { format!("Mimi {} — это последняя версия", app.package_info().version) } else { format!("Mimi {} is up to date", app.package_info().version) },
+                    Err(_) => tr("Update check failed: try later", "Не удалось проверить: попробуй позже").into(),
                 };
                 let _ = upd.set_text(text);
             });
@@ -201,8 +252,11 @@ pub fn run() {
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec![greeting::AUTOSTART_ARG])))
         .manage(MediaTx(tx))
         .manage(spotify::Spotify::default())
+        .manage(shelf::Shelf::default())
         .invoke_handler(tauri::generate_handler![
             media_control,
+            lang::lang_os,
+            lang::lang_set,
             audio::volume_step,
             lyrics::lyrics,
             alarms::alarms_list,
@@ -212,6 +266,38 @@ pub fn run() {
             alarms::alarm_snooze,
             calendar::calendar_set,
             calendar::calendar_status,
+            meeting::meeting_join,
+            pick::pick_start,
+            pick::pick_cancel,
+            breaks::breaks_enable,
+            breaks::breaks_taken,
+            pcstate::pc_now,
+            pcstate::pc_enable,
+            activity::yawn_enable,
+            winwatch::winwatch_enable,
+            focus::focus_status,
+            focus::focus_start,
+            focus::focus_stop,
+            focus::focus_reset,
+            stats::stats_brief,
+            stats::stats_recap,
+            stats::stats_today,
+            stats::stats_ack,
+            ask::ask,
+            ask::ask_status,
+            ask::ask_config,
+            ask::ask_set,
+            ask::ask_key_clear,
+            ask::ask_reset,
+            weather::weather_now,
+            weather::weather_place,
+            weather::weather_set,
+            weather::weather_clear,
+            weather::geo::weather_search,
+            weather::geo::weather_locate,
+            tour::tour_due,
+            tour::tour_done,
+            whatsnew::whats_new,
             spotify::spotify_status,
             status::status_now,
             sleep::sleep_timer_set,
@@ -230,6 +316,18 @@ pub fn run() {
             convert::convert_file,
             convert::convert_browse,
             convert::convert_open,
+            shelf::shelf_list,
+            shelf::shelf_delete,
+            shelf::shelf_pin,
+            shelf::shelf_convert,
+            shelf::shelf_open,
+            shelf::shelf_drag,
+            shelf::shelf_enable,
+            shelf::notes::shelf_add_note,
+            quicknote::note_release,
+            shelf::ocr::shelf_ocr,
+            shelf::ocr::shelf_ocr_fix,
+            shelf::clip::clipboard_write,
             #[cfg(windows)]
             convert_setup::convert_tools,
             #[cfg(windows)]
@@ -248,12 +346,25 @@ pub fn run() {
             alarms::spawn(app.handle());
             calendar::spawn(app.handle());
             status::spawn(app.handle().clone());
+            tour::spawn(app.handle()); // before the page asks, and before the greeting writes its marker
+            whatsnew::spawn(app.handle());
+            weather::spawn(app.handle());
+            ask::spawn(app.handle());
+            shelf::spawn(app.handle().clone());
+            breaks::spawn(app.handle().clone());
+            pcstate::spawn(app.handle().clone());
+            stats::spawn(app.handle());
+            focus::spawn(app.handle());
+            activity::spawn_return(app.handle().clone());
             media::spawn(app.handle().clone(), rx);
             sleep::spawn(app.handle().clone(), sleep_tx);
             autostart_default(app.handle());
+            lang::load(app.handle());
             build_tray(app.handle())?;
             updater::spawn(app.handle()); // after autostart_default: the tick shows the real state
             register_hotkey(app.handle());
+            quicknote::spawn_test(app.handle());
+            pick::spawn_test(app.handle());
             Ok(())
         })
         .run(tauri::generate_context!())

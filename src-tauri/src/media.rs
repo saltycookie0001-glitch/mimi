@@ -99,6 +99,7 @@ pub fn spawn(app: AppHandle, rx: Receiver<String>) {
                 m.art = art.clone();
             }
             if now != last {
+                crate::stats::feed(&now);
                 let _ = app.emit("media", &now);
                 last = now;
             }

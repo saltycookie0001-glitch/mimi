@@ -4,9 +4,27 @@
 use std::{thread, time::Duration};
 use tauri::WebviewWindow;
 
+/// Mimi's window handle, for `fullscreen_now` (other threads cannot reach the window).
+#[cfg(windows)]
+static OWN: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+
+/// True while a full-screen app, game or presentation covers Mimi's monitor.
+#[cfg(windows)]
+pub fn fullscreen_now() -> bool {
+    OWN.get().is_some_and(|&own| is_fullscreen(own))
+}
+
+#[cfg(not(windows))]
+pub fn fullscreen_now() -> bool {
+    false
+}
+
 #[cfg(windows)]
 pub fn spawn_fullscreen_watch(win: WebviewWindow) {
     use windows::Win32::{Foundation::HWND, UI::WindowsAndMessaging::IsWindowVisible};
+    if let Ok(h) = win.hwnd() {
+        let _ = OWN.set(h.0 as usize);
+    }
     thread::spawn(move || loop {
         thread::sleep(Duration::from_millis(500));
         let own = win.hwnd().map(|h| h.0 as usize).unwrap_or(0);

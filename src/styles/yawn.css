@@ -1,0 +1,10 @@
+/* Wake-up yawn (yawn.ts): eyes squeeze shut, a small mouth opens under them */
+.m-yawn .mouth { display: block; position: absolute; left: 50%; top: 11px; margin: 0; width: 14px; height: 3px; opacity: 0; transform: translateX(-50%);
+  border-radius: 3px 3px 9px 9px; animation: yawn-mouth 1.8s ease-in-out both; }
+@keyframes yawn-mouth { 0%, 12% { opacity: 0; height: 3px; } 35%, 68% { opacity: 1; height: 10px; } 100% { opacity: 0; height: 3px; } }
+.m-yawn .eye { animation: yawn-eyes 1.8s ease-in-out both; }
+@keyframes yawn-eyes { 0% { transform: scaleY(1); } 14%, 72% { transform: scaleY(.1); } 100% { transform: scaleY(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .m-yawn .eye { animation: none; transform: scaleY(.1); }
+  .m-yawn .mouth { animation: none; opacity: 1; height: 10px; }
+}

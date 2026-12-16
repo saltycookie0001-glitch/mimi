@@ -1,0 +1,11 @@
+/* PC moods (pcmood.ts): strained when the CPU is busy, tired when the RAM is full */
+.m-strained .eye { height: 6px; width: 13px; border-radius: 3px; transform: rotate(9deg); }
+.m-strained .eye:last-child { transform: rotate(-9deg); }
+.m-tired .eye { height: 7px; border-radius: 3px 3px 9px 9px; }
+.m-tired .face { animation: tired 5s ease-in-out infinite; }
+@keyframes tired { 0%, 86%, 100% { opacity: 1; } 92% { opacity: .55; } }
+@media (prefers-reduced-motion: no-preference) {
+  .m-strained .face-wrap { animation: shiver 1.2s ease-in-out infinite; }
+  @keyframes shiver { 0%, 100% { translate: 0 0; } 25% { translate: -1px 0; } 75% { translate: 1px 0; } }
+}
+@media (prefers-reduced-motion: reduce) { .m-tired .face { animation: none; } }

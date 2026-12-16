@@ -1,0 +1,4 @@
+/* Break reminder (breaktime.ts): the eyes blink slowly while the owner looks away */
+@keyframes slowblink { 0%, 38%, 62%, 100% { transform: scaleY(1); } 50% { transform: scaleY(.12); } }
+.m-slowblink .eye { animation: slowblink 2.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .m-slowblink .eye { animation: none; height: 6px; } }

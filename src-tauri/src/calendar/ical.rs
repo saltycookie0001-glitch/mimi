@@ -61,6 +61,24 @@ fn parse_when(v: &str, params: &str) -> Option<When> {
     Some(When { naive, zone })
 }
 
+/// iCal text escapes: \n \, \; \\ (a newline stays a newline so a link ends there).
+fn unescape(v: &str) -> String {
+    let mut out = String::with_capacity(v.len());
+    let mut it = v.chars();
+    while let Some(c) = it.next() {
+        if c != '\\' {
+            out.push(c);
+            continue;
+        }
+        match it.next() {
+            Some('n' | 'N') => out.push('\n'),
+            Some(o) => out.push(o),
+            None => {}
+        }
+    }
+    out
+}
+
 fn unfold(text: &str) -> Vec<String> {
     let mut out: Vec<String> = vec![];
     for line in text.lines() {
@@ -78,6 +96,9 @@ fn unfold(text: &str) -> Vec<String> {
 struct Event {
     uid: String,
     summary: String,
+    /// Texts that may hold a video-call link, in the order meeting::find_meeting_link searches them:
+    /// X-GOOGLE-CONFERENCE, X-MICROSOFT-SKYPETEAMSMEETINGURL, LOCATION, URL, DESCRIPTION.
+    link_texts: [String; 5],
     start: Option<When>,
     rrule: String,
     exdates: Vec<i64>,
@@ -90,7 +111,7 @@ fn parse(text: &str) -> Vec<Event> {
     let mut cur: Option<Event> = None;
     for line in unfold(text) {
         if line == "BEGIN:VEVENT" {
-            cur = Some(Event { uid: String::new(), summary: String::new(), start: None, rrule: String::new(), exdates: vec![], recurrence_id: None, cancelled: false });
+            cur = Some(Event { uid: String::new(), summary: String::new(), link_texts: Default::default(), start: None, rrule: String::new(), exdates: vec![], recurrence_id: None, cancelled: false });
             continue;
         }
         if line == "END:VEVENT" {
@@ -104,6 +125,11 @@ fn parse(text: &str) -> Vec<Event> {
         match name {
             "UID" => e.uid = val.to_string(),
             "SUMMARY" => e.summary = val.replace("\\,", ",").replace("\\;", ";").replace("\\n", " ").replace("\\N", " ").replace("\\\\", "\\"),
+            "X-GOOGLE-CONFERENCE" => e.link_texts[0] = unescape(val),
+            "X-MICROSOFT-SKYPETEAMSMEETINGURL" => e.link_texts[1] = unescape(val),
+            "LOCATION" => e.link_texts[2] = unescape(val),
+            "URL" => e.link_texts[3] = unescape(val),
+            "DESCRIPTION" => e.link_texts[4] = unescape(val),
             "DTSTART" => e.start = parse_when(val, params),
             "RRULE" => e.rrule = val.to_string(),
             "EXDATE" => e.exdates.extend(val.split(',').filter_map(ms)),
@@ -201,8 +227,17 @@ fn occurrences(start: When, rrule: &str, from: i64, to: i64) -> Vec<i64> {
     out
 }
 
-/// (id, title, start ms) for every meeting from 1 hour ago to 2 days ahead.
-pub(super) fn upcoming(text: &str) -> Vec<(String, String, i64)> {
+/// A meeting from the calendar: id, title, start (Unix ms) and its video-call link ("" if none).
+#[derive(Clone, Debug, PartialEq)]
+pub struct CalEvent {
+    pub id: String,
+    pub title: String,
+    pub at: i64,
+    pub link: String,
+}
+
+/// Every meeting from 1 hour ago to 2 days ahead.
+pub(super) fn upcoming(text: &str) -> Vec<CalEvent> {
     let now = Utc::now().timestamp_millis();
     let (from, to) = (now - 3_600_000, now + 2 * 86_400_000);
     let events = parse(text);
@@ -220,7 +255,9 @@ pub(super) fn upcoming(text: &str) -> Vec<(String, String, i64)> {
                 continue;
             }
             let title = if e.summary.trim().is_empty() { "Meeting".to_string() } else { e.summary.chars().take(80).collect() };
-            out.push((format!("cal:{}:{}", e.uid, ms / 60_000), title, ms));
+            let texts: Vec<&str> = e.link_texts.iter().map(String::as_str).collect();
+            let link = crate::meeting::find_meeting_link(&texts).unwrap_or_default();
+            out.push(CalEvent { id: format!("cal:{}:{}", e.uid, ms / 60_000), title, at: ms, link });
         }
     }
     out
@@ -258,6 +295,23 @@ mod tests {
         assert_eq!(fmt(&occurrences(at("20261225T100000"), "FREQ=MONTHLY;BYDAY=-1FR", from, to)), ["Fri 29 10:00"]);
         // A weekly series from 2015 still works.
         assert_eq!(occurrences(at("20150105T090000"), "FREQ=WEEKLY", from, to).len(), 4);
+    }
+
+    #[test]
+    fn finds_the_meeting_link_in_google_and_zoom_events() {
+        let soon = (Utc::now() + chrono::Duration::minutes(30)).format("%Y%m%dT%H%M%SZ").to_string();
+        let ics = format!(
+            "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:g1\r\nSUMMARY:Sync\r\nDTSTART:{soon}\r\nDESCRIPTION:Join: <a href=\"https://meet.google.com/abc-defg-hij\">link</a>\\n\r\n more\r\nEND:VEVENT\r\n\
+             BEGIN:VEVENT\r\nUID:z1\r\nSUMMARY:Zoom call\r\nDTSTART:{soon}\r\nLOCATION:https://us02web.zoom.us/j/84352341234?pwd=abc\r\nEND:VEVENT\r\n\
+             BEGIN:VEVENT\r\nUID:n1\r\nSUMMARY:Room\r\nDTSTART:{soon}\r\nLOCATION:Room 4B\r\nEND:VEVENT\r\n\
+             BEGIN:VEVENT\r\nUID:e1\r\nSUMMARY:Evil\r\nDTSTART:{soon}\r\nLOCATION:https://evil.example/zoom.us\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+        );
+        let ev = upcoming(&ics);
+        let link = |t: &str| ev.iter().find(|e| e.title == t).map(|e| e.link.clone());
+        assert_eq!(link("Sync").as_deref(), Some("https://meet.google.com/abc-defg-hij"));
+        assert_eq!(link("Zoom call").as_deref(), Some("https://us02web.zoom.us/j/84352341234?pwd=abc"));
+        assert_eq!(link("Room").as_deref(), Some(""));
+        assert_eq!(link("Evil").as_deref(), Some(""));
     }
 
     #[test]

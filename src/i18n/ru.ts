@@ -1,0 +1,9 @@
+// Russian. Typed against the English keys: a missing key is a compile error.
+import type { en } from "./en";
+import { ruHtml } from "./ru/html";
+import { ruCore } from "./ru/core";
+import { ruA } from "./ru/a";
+import { ruB } from "./ru/b";
+import { ruC } from "./ru/c";
+
+export const ru: Record<keyof typeof en, string> = { ...ruHtml, ...ruCore, ...ruA, ...ruB, ...ruC };

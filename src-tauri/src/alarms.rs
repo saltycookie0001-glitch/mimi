@@ -2,6 +2,7 @@
 //! while the webview is hidden or throttled). Stages: "soon" (10 min), "near" (2 min), "ring".
 
 use crate::audio::{self, AudioCmd};
+use crate::calendar::CalEvent;
 use chrono::{Datelike, Local, TimeZone};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -12,6 +13,8 @@ use tauri::{AppHandle, Emitter, Manager};
 
 const SOON_MS: i64 = 10 * 60_000;
 const NEAR_MS: i64 = 2 * 60_000;
+/// A meeting with a link gets a "Join" notice this long before it starts.
+const JOIN_MS: i64 = 60_000;
 /// After a long sleep of the PC, an alarm still rings if it is at most this late.
 const LATE_MS: i64 = 60 * 60_000;
 
@@ -36,6 +39,12 @@ pub struct Alarm {
     /// The planned time before a snooze, so a repeating alarm keeps its own time.
     #[serde(default)]
     pub planned: Option<i64>,
+    /// Video-call link of a calendar meeting ("" = none). Checked again by meeting.rs before it opens.
+    #[serde(default)]
+    pub link: String,
+    /// The "Join" notice (1 minute before) was already sent.
+    #[serde(default)]
+    pub joined: bool,
 }
 
 #[derive(Default, Serialize, Deserialize)]
@@ -53,6 +62,12 @@ static APP: OnceLock<AppHandle> = OnceLock::new();
 /// The store; a panic elsewhere must never stop all alarms, so a poisoned lock is still used.
 fn store() -> MutexGuard<'static, Store> {
     STORE.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// True when an alarm rings in at most `within_ms` (a warning or a ring is on screen).
+pub fn due_within(within_ms: i64) -> bool {
+    let now = now_ms();
+    store().alarms.iter().any(|a| a.at - now <= within_ms)
 }
 
 pub fn now_ms() -> i64 {
@@ -150,6 +165,11 @@ pub fn spawn(app: &AppHandle) {
     });
 }
 
+/// True once, in the last minute before a calendar meeting that has a link.
+fn join_due(left: i64, has_link: bool, joined: bool) -> bool {
+    has_link && !joined && left > 0 && left <= JOIN_MS
+}
+
 fn tick(app: &AppHandle) {
     let mut s = store();
     let now = now_ms();
@@ -159,6 +179,11 @@ fn tick(app: &AppHandle) {
     while i < s.alarms.len() {
         let a = &mut s.alarms[i];
         let left = a.at - now;
+        if join_due(left, !a.link.is_empty() && a.source == "calendar", a.joined) {
+            a.joined = true;
+            events.push(("join", a.clone()));
+            dirty = true;
+        }
         let stage = if left <= 0 { 3 } else if left <= NEAR_MS { 2 } else if left <= SOON_MS { 1 } else { 0 };
         if stage > a.stage {
             if stage == 3 && left < -LATE_MS {
@@ -186,14 +211,19 @@ fn tick(app: &AppHandle) {
     }
 }
 
-/// Replaces the calendar alarms with fresh events (id, title, start ms) from the calendar.
-pub fn set_calendar(events: Vec<(String, String, i64)>) {
+/// The video-call link of an alarm (for meeting_join).
+pub fn link_of(id: &str) -> Option<String> {
+    store().alarms.iter().find(|a| a.id == id && a.source == "calendar").map(|a| a.link.clone()).filter(|l| !l.is_empty())
+}
+
+/// Replaces the calendar alarms with fresh events from the calendar.
+pub fn set_calendar(events: Vec<CalEvent>) {
     let mut s = store();
-    let ids: Vec<&String> = events.iter().map(|e| &e.0).collect();
+    let ids: Vec<&String> = events.iter().map(|e| &e.id).collect();
     s.dismissed.retain(|d| ids.contains(&d));
     // Keep a calendar alarm that rings or is snoozed, even when its event left the window.
     s.alarms.retain(|a| a.source != "calendar" || a.stage == 3 || a.planned.is_some() || ids.contains(&&a.id));
-    for (id, label, at) in &events {
+    for CalEvent { id, title: label, at, link } in &events {
         if s.dismissed.contains(id) || at - now_ms() < -LATE_MS {
             continue;
         }
@@ -203,8 +233,10 @@ pub fn set_calendar(events: Vec<(String, String, i64)>) {
                 if a.at != *at && a.planned.is_none() {
                     a.at = *at;
                     a.stage = 0;
+                    a.joined = false; // moved meeting: offer Join again
                 }
                 a.label = label.clone();
+                a.link = link.clone();
             }
             None => s.alarms.push(Alarm {
                 id: id.clone(),
@@ -214,6 +246,8 @@ pub fn set_calendar(events: Vec<(String, String, i64)>) {
                 source: "calendar".into(),
                 stage: 0,
                 planned: None,
+                link: link.clone(),
+                joined: false,
             }),
         }
     }
@@ -236,7 +270,7 @@ pub fn alarm_add(label: String, at: i64, days: Vec<u8>) -> Result<Alarm, String>
     let mut rnd = [0u8; 6];
     let _ = getrandom::fill(&mut rnd);
     let id = format!("m{}", rnd.iter().map(|b| format!("{b:02x}")).collect::<String>());
-    let alarm = Alarm { id, label: if label.is_empty() { "Alarm".into() } else { label }, at, days, source: "manual".into(), stage: 0, planned: None };
+    let alarm = Alarm { id, label: if label.is_empty() { "Alarm".into() } else { label }, at, days, source: "manual".into(), stage: 0, planned: None, link: String::new(), joined: false };
     let mut s = store();
     s.alarms.push(alarm.clone());
     s.alarms.sort_by_key(|a| a.at);
@@ -274,6 +308,30 @@ pub fn alarm_snooze(id: String, minutes: u32) {
         a.planned.get_or_insert(a.at);
         a.at = now_ms() + minutes.clamp(1, 30) as i64 * 60_000;
         a.stage = 2; // ring again directly, without the 10/2-minute warnings
+        a.joined = false; // the second ring offers Join again
         changed(&s);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn join_offer_comes_once_in_the_last_minute() {
+        assert!(join_due(59_000, true, false));
+        assert!(join_due(1, true, false));
+        assert!(!join_due(61_000, true, false)); // too early
+        assert!(!join_due(0, true, false)); // already started: only the ring
+        assert!(!join_due(-5_000, true, false));
+        assert!(!join_due(30_000, true, true)); // already sent
+        assert!(!join_due(30_000, false, false)); // no link
+    }
+
+    #[test]
+    fn old_alarms_file_without_link_fields_loads() {
+        let old = r#"{"alarms":[{"id":"a","label":"x","at":5,"days":[],"source":"calendar","stage":0,"planned":null}],"dismissed":[]}"#;
+        let s: Store = serde_json::from_str(old).unwrap();
+        assert!(s.alarms[0].link.is_empty() && !s.alarms[0].joined);
     }
 }

@@ -1,0 +1,3 @@
+/* Weather and confetti canvas (fx.ts): under all the content, clipped to the island's round shape */
+#mimi { isolation: isolate; }
+#fx { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }

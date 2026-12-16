@@ -1,5 +1,6 @@
 // Pet Mimi: a click on Mimi, or stroking it (moving the mouse left and right over it),
 // makes it happy: smiling eyes, a little squish and floating hearts.
+import * as sounds from "./sounds";
 
 const $ = <T extends HTMLElement>(s: string) => document.querySelector(s) as T;
 const anchor = $("#anchor"), mimi = $("#mimi");
@@ -14,6 +15,7 @@ export const petting = () => performance.now() < petUntil;
 /** `hearts`: false when Mimi is still changing size (the hearts would land in the wrong place). */
 export function pet(hearts = true) {
   const again = petting();
+  if (hearts) sounds.play("pet");
   petUntil = performance.now() + 1800;
   mimi.animate(
     [{ transform: "scale(1,1)" }, { transform: "scale(1.08,.86)" }, { transform: "scale(.96,1.06)" }, { transform: "scale(1,1)" }],

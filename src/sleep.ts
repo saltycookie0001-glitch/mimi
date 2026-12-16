@@ -2,6 +2,7 @@
 // off -> 15 -> 30 -> 60 min -> off. Rust keeps the time and pauses the music.
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { t } from "./i18n";
 
 const STEPS = [15, 30, 60];
 const btn = document.querySelector("#c-sleep") as HTMLButtonElement;
@@ -15,7 +16,7 @@ function show() {
   const left = minutesLeft();
   btn.classList.toggle("on", left > 0);
   btn.textContent = left > 0 ? `☾${left}` : "☾";
-  btn.title = left > 0 ? `Music pauses in ${left} min. Click for more time or off.` : "Sleep timer: pause the music later";
+  btn.title = left > 0 ? t("sleep.pauses_in", { n: left }) : t("sleep.off_tip");
 }
 
 function set(ms: number) {
@@ -35,6 +36,7 @@ export function init() {
   listen<number>("sleep-timer", ({ payload }) => set(payload));
   // Events sent before a page reload are lost: ask Rust for the time now.
   invoke<number>("sleep_timer_now").then(set, () => {});
+  window.addEventListener("mimi-lang", show);
   setInterval(show, 5_000);
   show();
 }

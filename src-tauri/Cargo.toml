@@ -1,6 +1,6 @@
 [package]
 name = "mimi"
-version = "0.2.6"
+version = "0.2.7"
 description = "Mimi, a Dynamic Island with eyes for Windows"
 authors = ["Mimi contributors"]
 edition = "2024"
@@ -13,6 +13,10 @@ edition = "2024"
 # This seems to be only an issue on Windows, see https://github.com/rust-lang/cargo/issues/8519
 name = "mimi_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
+
+[features]
+# Keeps the MIMI_* environment test hooks in a release build (CDP checks). Never ship with it.
+testhooks = []
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
@@ -38,9 +42,9 @@ pdf-writer = "0.16"
 miniz_oxide = "0.8" # already in the tree through png; packs the picture inside a PDF
 
 [target.'cfg(windows)'.dependencies]
-windows = { version = "0.101", features = ["Media_Control", "Foundation", "Storage_Streams", "Win32_System_WinRT", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_Variant", "Win32_Media_Audio", "Win32_Media_Audio_Endpoints", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "Win32_Graphics_Gdi", "Win32_Devices_DeviceAndDriverInstallation", "Win32_Devices_Properties", "Networking_Connectivity"] }
+windows = { version = "0.101", features = ["Media_Control", "Foundation", "Storage_Streams", "Win32_System_WinRT", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_Variant", "Win32_Media_Audio", "Win32_Media_Audio_Endpoints", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "Win32_Graphics_Gdi", "Win32_Devices_DeviceAndDriverInstallation", "Win32_Devices_Properties", "Networking_Connectivity", "Media_Ocr", "Devices_Geolocation", "Graphics_Imaging", "Globalization", "Foundation_Collections"] }
 # The same windows version wry uses (already compiled): Mimi's own file-drop target (src/drop.rs).
-w62 = { package = "windows", version = "0.62", features = ["Win32_Foundation", "Win32_System_Com", "Win32_System_Ole", "Win32_System_Registry", "Win32_System_SystemServices", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+w62 = { package = "windows", version = "0.62", features = ["Win32_Foundation", "Win32_System_Com", "Win32_System_Ole", "Win32_System_Registry", "Win32_System_SystemServices", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "Win32_System_DataExchange", "Win32_System_Memory", "Win32_Storage_FileSystem", "Win32_System_Threading", "Win32_UI_Input_KeyboardAndMouse", "Win32_System_SystemInformation", "Win32_Security_Credentials", "Win32_UI_Accessibility", "Win32_Graphics_Dwm", "Win32_Globalization"] }
 windows-core = "0.62"
 
 

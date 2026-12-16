@@ -1,0 +1,17 @@
+/* Ask Mimi: panel (ask.ts), menu tile, Settings fields (ask-settings.ts) */
+#m-ask[hidden], #ak-out[hidden], #ak-bar[hidden], #st-ak-ok-row[hidden], #st-ak-key-x[hidden] { display: none; }
+#ask .row { gap: 8px; }
+#ak-out { margin-top: 10px; padding-right: 4px; overflow-y: auto; font: 700 12.5px/17px Nunito, sans-serif; color: var(--txt);
+  white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; scrollbar-width: auto; }
+#ak-out::-webkit-scrollbar { width: 4px; }
+#ak-out::-webkit-scrollbar-thumb { background: #ffffff2e; border-radius: 2px; }
+#ak-out.bad { color: #FF8A8A; }
+#ak-bar { margin-top: 8px; }
+.dots { display: inline-flex; align-items: center; gap: 6px; height: 17px; }
+.dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); animation: dot 1.8s ease-in-out infinite; }
+.dots i:nth-child(2) { animation-delay: .3s; } .dots i:nth-child(3) { animation-delay: .6s; }
+@keyframes dot { 0%, 100% { opacity: .2; transform: scale(.8); } 50% { opacity: 1; transform: scale(1); } }
+#ak-send { background: var(--accent); color: var(--ink); }
+#ak-send:disabled { opacity: .5; cursor: default; }
+#st-ak-ok-row { cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { .dots i { animation: none; opacity: .7; } }

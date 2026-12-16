@@ -1,0 +1,31 @@
+import type { enCore } from "../en/core";
+
+// Russian adds .few/.many plural forms that English does not have, so extra keys are allowed.
+export const ruCore: Record<keyof typeof enCore, string> & Record<string, string> = {
+  "home.connect": "подключить",
+  "set.connected": "Подключено",
+  "set.not_connected": "Не подключено",
+  "set.connecting": "Подключаю…",
+  "set.disconnect": "Отключить",
+  "set.cancel": "Отмена",
+  "set.change": "Изменить",
+  "set.cal_soon.one": "Подключено · скоро {n} встреча",
+  "set.cal_soon.other": "Подключено · скоро {n} встречи",
+  "set.cal_soon.few": "Подключено · скоро {n} встречи",
+  "set.cal_soon.many": "Подключено · скоро {n} встреч",
+  "set.cal_retry": "Подключено · нет связи, пробую снова",
+  "set.up_ready": "Версия {v} готова",
+  "set.up_auto": "Проверяет сама каждые 6 часов",
+  "set.install": "Установить",
+  "set.updating": "Обновляю… Mimi перезапустится сама",
+  "set.checking": "Проверяю…",
+  "set.up_to_date": "Mimi {v}: это последняя версия",
+  "set.no_github": "Нет связи с GitHub. Попробуй позже.",
+  "set.up_failed": "Не удалось обновить: {why}",
+  "set.finish_browser": "Закончи вход в браузере…",
+  "upd.update": "Обновить",
+  "upd.to": "Обновить до {v}",
+  "upd.progress": "Обновляю… {n}%",
+  "upd.updating": "Обновляю…",
+  "upd.retry": "Не удалось: ещё раз",
+};

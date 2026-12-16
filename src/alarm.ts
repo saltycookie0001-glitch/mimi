@@ -2,17 +2,23 @@
 // and the siren (police lights + a wailing sound made with Web Audio, no sound file).
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { parseAlarm } from "./alarm-parse";
+import { dayLabel, parseAlarm, weekday } from "./alarm-parse";
+import { lang, locale, t, te, tp } from "./i18n";
 import * as wheels from "./alarm-wheels";
+import * as join from "./join";
 
-export type Alarm = { id: string; label: string; at: number; days: number[]; source: string; stage: number };
+export type Alarm = { id: string; label: string; at: number; days: number[]; source: string; stage: number; link?: string };
 type Cal = { connected: boolean; ok: boolean; events: number; error: string };
-type Notice = { text: string; stage: "soon" | "near" | "go"; until: number };
+export type NoticeStage = "soon" | "near" | "go";
+/** A chip button and/or a colour dot on the notice (used by Join, and later features). */
+export type NoticeExtra = { action?: { label: string; run: () => void }; swatch?: string };
+type Notice = { text: string; stage: NoticeStage; until: number; action?: NoticeExtra["action"] };
 
 const $ = <T extends HTMLElement>(s: string) => document.querySelector(s) as T;
 const input = $<HTMLInputElement>("#al-input"), list = $("#al-list"), msg = $("#al-msg");
 const calState = $("#al-cal-state"), calInput = $<HTMLInputElement>("#al-cal-input"), calBtn = $("#al-cal-save");
 const homeNext = $("#home-next"), nText = $("#n-text"), rTitle = $("#r-title"), rSub = $("#r-sub");
+const nAction = $<HTMLButtonElement>("#n-action"), nSw = $("#n-sw"), rJoin = $<HTMLButtonElement>("#r-join");
 
 let alarms: Alarm[] = [];
 let ringing: Alarm | null = null;
@@ -36,15 +42,14 @@ const LIST_ROWS = 3;
 export function init(layout: () => void) { onLayout = layout; }
 
 // ---- time labels ----
-const clock = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-const NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+// English keeps the PC's own clock style (12 or 24 h); Russian always shows 24 h.
+const clock = (ms: number) => new Date(ms).toLocaleTimeString(lang() === "ru" ? locale() : [], { hour: "2-digit", minute: "2-digit" });
 function when(a: Alarm) {
-  if (a.days.length === 7) return "Every day";
-  if (a.days.length === 5 && [1, 2, 3, 4, 5].every((d) => a.days.includes(d))) return "Weekdays";
-  if (a.days.length) return a.days.map((d) => NAMES[d]).join(", ");
+  if (a.days.length === 7) return t("alarm.every_day");
+  if (a.days.length === 5 && [1, 2, 3, 4, 5].every((d) => a.days.includes(d))) return t("alarm.weekdays");
+  if (a.days.length) return a.days.map(weekday).join(", ");
   const d = new Date(a.at), today = new Date();
-  const days = Math.round((new Date(d).setHours(0, 0, 0, 0) - today.setHours(0, 0, 0, 0)) / 864e5);
-  return days === 0 ? "Today" : days === 1 ? "Tomorrow" : NAMES[d.getDay()] + " " + d.getDate();
+  return dayLabel(d, Math.round((new Date(d).setHours(0, 0, 0, 0) - today.setHours(0, 0, 0, 0)) / 864e5));
 }
 const minsLeft = (a: Alarm) => Math.max(0, Math.round((a.at - Date.now()) / 60000));
 
@@ -90,10 +95,39 @@ function startSiren() {
 function stopSiren() { siren?.(); siren = null; }
 
 // ---- states ----
+/** The text sits in a span; when it is wider than its box it slides back and forth (a gentle marquee) instead of clipping. */
+let mqTimer = 0;
+function setNoticeText(text: string) {
+  const s = document.createElement("span");
+  s.className = "mq";
+  s.textContent = text;
+  nText.replaceChildren(s);
+  nText.classList.remove("marq");
+  scheduleMarquee();
+}
+function scheduleMarquee() {
+  clearTimeout(mqTimer);
+  mqTimer = window.setTimeout(() => {
+    const s = nText.firstElementChild as HTMLElement | null;
+    if (!s) return;
+    nText.classList.remove("marq"); // measure the plain width
+    const over = s.offsetWidth - nText.clientWidth;
+    if (over > 2) {
+      nText.style.setProperty("--shift", `-${over + 14}px`);
+      nText.style.setProperty("--dur", `${(3 + over / 32).toFixed(1)}s`);
+      nText.classList.add("marq");
+    }
+  }, 700); // after the island has grown to its notice size
+}
+
 /** Also used by status.ts for internet and headphone news. */
-export function showNotice(text: string, stage: Notice["stage"], ms = 8000) {
-  notice = { text, stage, until: Date.now() + ms };
-  nText.textContent = text;
+export function showNotice(text: string, stage: NoticeStage, ms = 8000, extra?: NoticeExtra) {
+  notice = { text, stage, until: Date.now() + ms, action: extra?.action };
+  setNoticeText(text);
+  nAction.hidden = !extra?.action;
+  nAction.textContent = extra?.action?.label ?? "";
+  nSw.hidden = !extra?.swatch;
+  if (extra?.swatch) nSw.style.background = extra.swatch;
   clearTimeout(noticeTimer);
   noticeTimer = window.setTimeout(onLayout, ms + 50);
   onLayout();
@@ -102,6 +136,7 @@ function ring(a: Alarm) {
   if (ringing?.id === a.id) return;
   ringing = a;
   rTitle.textContent = "🚨 " + a.label;
+  rJoin.hidden = !a.link;
   updateRing();
   startSiren();
   onLayout();
@@ -109,8 +144,10 @@ function ring(a: Alarm) {
 function updateRing() {
   if (!ringing) return;
   const late = Math.floor((Date.now() - ringing.at) / 60000);
-  rSub.textContent = `${clock(ringing.at)} · ${late >= 1 ? `late by ${late} min!` : "NOW — go go go!"}`;
+  rSub.textContent = `${clock(ringing.at)} · ${late >= 1 ? t("ring.late", { n: late }) : t("ring.now")}`;
+  $("#r-snooze").textContent = ringing.link ? t("ring.snooze") : t("ring.snooze_2_min"); // short label: room for the Join chip
 }
+window.addEventListener("mimi-lang", () => { renderPanel(); updateRing(); });
 setInterval(updateRing, 5000);
 
 function setAlarms(next: Alarm[]) {
@@ -125,28 +162,28 @@ function setAlarms(next: Alarm[]) {
 // ---- panel ----
 function renderPanel() {
   const next = alarms.find((a) => a.stage < 3);
-  homeNext.textContent = next ? `${clock(next.at)} ${next.label}` : "Add alarm";
+  homeNext.textContent = next ? `${clock(next.at)} ${next.label}` : t("home.add_alarm");
   const rows = alarms.slice(0, LIST_ROWS).map((a) => {
     const el = document.createElement("div");
     el.className = "li";
-    const t = document.createElement("b"), txt = document.createElement("span"), name = document.createElement("b"), sub = document.createElement("small");
-    t.className = "al-time"; t.textContent = clock(a.at);
+    const tm = document.createElement("b"), txt = document.createElement("span"), name = document.createElement("b"), sub = document.createElement("small");
+    tm.className = "al-time"; tm.textContent = clock(a.at);
     txt.className = "grow";
     name.textContent = a.label;
     sub.textContent = (a.source === "calendar" ? "📅 " : "") + when(a);
     txt.append(name, sub);
     const del = document.createElement("button");
-    del.className = "chip"; del.textContent = "×"; del.setAttribute("aria-label", "Delete alarm");
+    del.className = "chip"; del.textContent = "×"; del.setAttribute("aria-label", t("alarm.delete_aria"));
     del.addEventListener("click", () => invoke("alarm_delete", { id: a.id }));
-    el.append(t, txt, del);
+    el.append(tm, txt, del);
     return el;
   });
-  if (!rows.length) rows.push(Object.assign(document.createElement("div"), { className: "empty", textContent: "No alarms yet. Roll the wheels, then Set" }));
+  if (!rows.length) rows.push(Object.assign(document.createElement("div"), { className: "empty", textContent: t("alarm.empty") }));
   list.replaceChildren(...rows);
   list.style.setProperty("--rows", String(rows.length));
-  calState.textContent = !cal.connected ? "📅 Google Calendar:" : cal.ok ? `📅 Calendar ✓ ${cal.events} meeting${cal.events === 1 ? "" : "s"} soon` : "📅 Calendar: offline, retrying";
+  calState.textContent = !cal.connected ? t("alarm.cal_link") : cal.ok ? tp("alarm.cal_ok", cal.events) : t("alarm.cal_offline");
   calInput.style.display = cal.connected ? "none" : "";
-  calBtn.textContent = cal.connected ? "Disconnect" : "Connect";
+  calBtn.textContent = cal.connected ? t("alarm.disconnect") : t("alarm.connect");
 }
 function say(text: string) { msg.textContent = text; window.setTimeout(() => { if (msg.textContent === text) msg.textContent = ""; }, 4000); }
 
@@ -155,7 +192,7 @@ function add(text: string) {
   const typed = parseAlarm(text);
   const r = typeof typed === "string" ? wheels.pick(text) : typed;
   if (typeof r === "string") return say(r);
-  invoke<Alarm>("alarm_add", r).then((a) => { input.value = ""; say(`⏰ ${clock(a.at)} ${when(a)}`); }, (e) => say(String(e)));
+  invoke<Alarm>("alarm_add", r).then((a) => { input.value = ""; say(`⏰ ${clock(a.at)} ${when(a)}`); }, (e) => say(te(e)));
 }
 
 function openPanel() { panel = true; wheels.reset(); onLayout(); setTimeout(() => input.focus(), 250); }
@@ -164,37 +201,56 @@ $("#c-alarm").addEventListener("click", openPanel);
 $("#al-add").addEventListener("click", () => add(input.value));
 input.addEventListener("keydown", (e) => { if (e.key === "Enter") add(input.value); if (e.key === "Escape") { input.blur(); closePanel(); } });
 for (const b of document.querySelectorAll<HTMLButtonElement>("[data-min]")) {
-  b.addEventListener("click", () => add(`in ${b.dataset.min} min ${input.value || "Timer"}`));
+  b.addEventListener("click", () => add(`in ${b.dataset.min} min ${input.value || t("alarm.timer")}`));
 }
 calBtn.addEventListener("click", () => {
   const url = cal.connected ? "" : calInput.value;
-  say(url ? "Connecting…" : "Calendar disconnected");
-  invoke("calendar_set", { url }).then(() => { calInput.value = ""; }, (e) => say(String(e)));
+  say(url ? t("alarm.connecting") : t("alarm.cal_off"));
+  invoke("calendar_set", { url }).then(() => { calInput.value = ""; }, (e) => say(te(e)));
 });
-$("#notice").addEventListener("click", () => { notice = null; onLayout(); });
+$("#notice").addEventListener("click", (e) => {
+  const n = notice;
+  if (n?.action && (e.target as Element).closest("#n-action")) {
+    n.action.run();
+    if (notice !== n) return; // the action showed its own notice
+  }
+  notice = null;
+  onLayout();
+});
 $("#r-go").addEventListener("click", () => {
   if (!ringing) return;
   const a = ringing;
   invoke("alarm_done", { id: a.id });
   ringing = null; stopSiren();
-  showNotice("Go go go! 🏃 You've got this!", "go", 2500);
+  showNotice(t("alarm.go_go"), "go", 2500);
+});
+rJoin.addEventListener("click", () => {
+  if (!ringing) return;
+  const a = ringing;
+  // Like "I'm going!", but only when the browser really got the link: a failed Join keeps ringing.
+  void join.go(a.id).then((ok) => {
+    if (!ok || ringing?.id !== a.id) return;
+    invoke("alarm_done", { id: a.id });
+    ringing = null; stopSiren();
+  });
 });
 $("#r-snooze").addEventListener("click", () => {
   if (!ringing) return;
   const a = ringing;
   invoke("alarm_snooze", { id: a.id, minutes: 2 });
   ringing = null; stopSiren();
-  showNotice(`😴 Snoozed — ringing again at ${clock(Date.now() + 120000)}`, "soon", 2500);
+  showNotice(t("alarm.snoozed", { time: clock(Date.now() + 120000) }), "soon", 2500);
 });
 window.addEventListener("blur", () => { if (!typing()) onLayout(); });
 
 // ---- events from Rust ----
 listen<{ stage: string; alarm: Alarm }>("alarm", ({ payload: { stage, alarm } }) => {
-  if (stage === "soon") { showNotice(`⏰ ${alarm.label} at ${clock(alarm.at)} — in ${minsLeft(alarm)} min`, "soon"); beep(1, 880); }
-  if (stage === "near") { showNotice(`⚠️ ${alarm.label} in ${minsLeft(alarm) || 1} min! Save your work`, "near"); beep(2, 1100); }
+  if (stage === "soon") { showNotice(t("alarm.soon", { label: alarm.label, time: clock(alarm.at), n: minsLeft(alarm) }), "soon"); beep(1, 880); }
+  if (stage === "near") { showNotice(t("alarm.near", { label: alarm.label, n: minsLeft(alarm) || 1 }), "near"); beep(2, 1100); }
+  if (stage === "join") join.offer(alarm);
   if (stage === "ring") ring(alarm);
   // The PC slept through it: say so for 15 min (click to hide), so it is never silently lost.
-  if (stage === "missed") { showNotice(`😟 Missed: ${alarm.label} at ${clock(alarm.at)} (PC was asleep)`, "near", 15 * 60000); beep(3, 700); }
+  if (stage === "missed") { showNotice(t("alarm.missed", { label: alarm.label, time: clock(alarm.at) }), "near", 15 * 60000); beep(3, 700); }
 });
 listen<Alarm[]>("alarms", ({ payload }) => setAlarms(payload));
 listen<Cal>("calendar", ({ payload }) => { cal = payload; renderPanel(); });

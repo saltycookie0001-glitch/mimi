@@ -25,6 +25,32 @@ pub struct Headphones {
     pub name: String,
     /// 0..100
     pub battery: u8,
+    /// Inferred, see `track`: the level rose lately.
+    pub charging: bool,
+}
+
+/// What the poll loop remembers about the last reading, to infer charging.
+#[derive(Clone, Debug, PartialEq)]
+struct Track {
+    name: String,
+    last: u8,
+    /// Polls since the level last rose.
+    idle: u8,
+    charging: bool,
+}
+
+/// Windows gives no charging state for Bluetooth headphones (no DEVPKEY; classic Hands-Free
+/// reports the level only), so charging is inferred: a rise of 2 points or more between two polls
+/// sets it; 2 polls without a rise clear it. A new device name starts over.
+// ponytail: headphones that report coarse steps show "charging" for about 40 s after each step.
+// Upgrade: read the GATT Battery Power State (0x2A1A) for BLE (LE Audio) headphones.
+fn track(prev: Option<&Track>, name: &str, battery: u8) -> Track {
+    let mk = |idle, charging| Track { name: name.into(), last: battery, idle, charging };
+    match prev.filter(|p| p.name == name) {
+        Some(p) if battery >= p.last.saturating_add(2) => mk(0, true),
+        Some(p) if p.charging => mk(p.idle + 1, p.idle + 1 < 2),
+        _ => mk(0, false),
+    }
 }
 
 #[cfg(windows)]
@@ -38,6 +64,7 @@ pub fn spawn(app: AppHandle) {
         let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
         let (mut net, mut hp): (Option<Net>, Option<Option<Headphones>>) = (None, None);
         let mut hp_at = Instant::now() - Duration::from_secs(60);
+        let mut tr: Option<Track> = None;
         loop {
             let now = read_net();
             if net.as_ref() != Some(&now) {
@@ -50,7 +77,12 @@ pub fn spawn(app: AppHandle) {
             // Headphone batteries change slowly and the device query costs more: every 20 s.
             if hp_at.elapsed() >= Duration::from_secs(20) {
                 hp_at = Instant::now();
-                let now = read_headphones();
+                let mut now = read_headphones();
+                tr = now.as_mut().map(|h| {
+                    let t = track(tr.as_ref(), &h.name, h.battery);
+                    h.charging = t.charging;
+                    t
+                });
                 if hp.as_ref() != Some(&now) {
                     let _ = app.emit("headphones", &now);
                     if let Ok(mut l) = LAST.lock() {
@@ -142,11 +174,33 @@ mod dev {
     }
 }
 
-/// The default speaker and a Bluetooth device with a battery level share one "container"
-/// (the physical headphones), so matching on it works in any Windows language.
+/// A Bluetooth device node that reports a battery level.
+#[derive(Clone, Debug, PartialEq)]
+struct Cand {
+    container: Vec<u8>,
+    /// Friendly name of the node, e.g. "MAJOR V Hands-Free AG".
+    name: String,
+    battery: u8,
+}
+
+/// Picks the headphones: the device that shares the default speaker's container (the physical
+/// headphones) wins; if the default output is something else (a USB DAC, a monitor), the first
+/// device whose container also owns an audio endpoint (render or capture) is used, so a keyboard
+/// or mouse with a battery is never shown.
+fn pick(cands: Vec<Cand>, default_box: Option<&[u8]>, audio_boxes: &[Vec<u8>]) -> Option<Headphones> {
+    let best = default_box
+        .and_then(|b| cands.iter().find(|c| c.container == b))
+        .or_else(|| cands.iter().find(|c| audio_boxes.contains(&c.container)))?;
+    // "MAJOR V Hands-Free AG" -> "MAJOR V"
+    // ponytail: the suffix is cut only in its English form; other languages keep the full
+    // device name. Upgrade: read the name of the BTHENUM\DEV_ parent device instead.
+    let name = best.name.split(" Hands-Free").next().unwrap_or(&best.name).trim().to_string();
+    Some(Headphones { name, battery: best.battery.min(100), charging: false })
+}
+
+/// Container of the default speaker, if there is one.
 #[cfg(windows)]
-fn read_headphones() -> Option<Headphones> {
-    use windows::Win32::Devices::Properties::DEVPKEY_Device_FriendlyName;
+fn default_box() -> Option<Vec<u8>> {
     use windows::Win32::Media::Audio::{IMMDeviceEnumerator, MMDeviceEnumerator, eConsole, eRender};
     use windows::Win32::System::Com::{CLSCTX_ALL, CoCreateInstance, CoTaskMemFree};
 
@@ -158,24 +212,76 @@ fn read_headphones() -> Option<Headphones> {
         CoTaskMemFree(Some(id.0 as _));
         s?
     };
-    let speaker = dev::locate(&format!("SWD\\MMDEVAPI\\{endpoint}"))?;
-    let box_id = dev::container(speaker)?;
+    dev::container(dev::locate(&format!("SWD\\MMDEVAPI\\{endpoint}"))?)
+}
+
+/// Every present Bluetooth node with a battery level, matched to the default speaker by container
+/// (works in any Windows language).
+#[cfg(windows)]
+fn read_headphones() -> Option<Headphones> {
+    use windows::Win32::Devices::Properties::DEVPKEY_Device_FriendlyName;
+
+    let mut cands = Vec::new();
     for en in ["BTHENUM", "BTHLE"] {
         for id in dev::ids(en) {
             let Some(inst) = dev::locate(&id) else { continue };
-            if dev::container(inst).as_deref() != Some(&box_id[..]) {
-                continue;
-            }
+            let Some(container) = dev::container(inst) else { continue };
             let Some(&battery) = dev::prop(inst, &dev::BATTERY).and_then(|b| b.first().copied()).as_ref() else { continue };
-            // "MAJOR V Hands-Free AG" -> "MAJOR V"
-            // ponytail: the suffix is cut only in its English form; other languages keep the full
-            // device name. Upgrade: read the name of the BTHENUM\DEV_ parent device instead.
-            let full = dev::text(inst, &DEVPKEY_Device_FriendlyName);
-            let name = full.split(" Hands-Free").next().unwrap_or(&full).trim().to_string();
-            return Some(Headphones { name, battery: battery.min(100) });
+            cands.push(Cand { container, name: dev::text(inst, &DEVPKEY_Device_FriendlyName), battery });
         }
     }
-    None
+    // Containers of all present audio endpoints (SWD\\MMDEVAPI = render and capture).
+    let audio: Vec<Vec<u8>> = dev::ids("SWD\\MMDEVAPI").into_iter().filter_map(|id| dev::container(dev::locate(&id)?)).collect();
+    pick(cands, default_box().as_deref(), &audio)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn c(b: u8, name: &str, battery: u8) -> Cand {
+        Cand { container: vec![b; 16], name: name.into(), battery }
+    }
+
+    #[test]
+    fn matching_container_wins() {
+        let list = vec![c(1, "Keyboard", 90), c(2, "MAJOR V Hands-Free AG", 56)];
+        let hp = pick(list, Some(&[2u8; 16]), &[]).unwrap();
+        assert_eq!((hp.name.as_str(), hp.battery), ("MAJOR V", 56));
+    }
+
+    #[test]
+    fn fallback_only_takes_audio_devices() {
+        let list = vec![c(1, "Keyboard", 90), c(2, "Buds", 40), c(3, "Other", 10)];
+        let audio = [vec![2u8; 16], vec![3u8; 16]];
+        assert_eq!(pick(list.clone(), Some(&[9u8; 16]), &audio).unwrap().name, "Buds");
+        assert_eq!(pick(list.clone(), None, &audio).unwrap().battery, 40);
+        // no audio device at all: a keyboard is not headphones
+        assert!(pick(list, None, &[]).is_none());
+    }
+
+    #[test]
+    fn empty_list_is_none_and_battery_is_capped() {
+        assert!(pick(vec![], Some(&[1u8; 16]), &[]).is_none());
+        assert_eq!(pick(vec![c(1, "X", 250)], None, &[vec![1u8; 16]]).unwrap().battery, 100);
+    }
+
+    #[test]
+    fn charging_is_inferred_from_a_rise() {
+        let t0 = track(None, "A", 50);
+        assert!(!t0.charging);
+        let t1 = track(Some(&t0), "A", 51); // +1 is not enough
+        assert!(!t1.charging);
+        let t2 = track(Some(&t1), "A", 53); // +2
+        assert!(t2.charging);
+        let t3 = track(Some(&t2), "A", 53); // 1st poll without a rise
+        assert!(t3.charging);
+        let t4 = track(Some(&t3), "A", 53); // 2nd: cleared
+        assert!(!t4.charging);
+        let t5 = track(Some(&t2), "A", 56); // a rise keeps it on and restarts the count
+        assert!(t5.charging && t5.idle == 0);
+        assert!(!track(Some(&t2), "B", 90).charging); // a new device starts over
+    }
 }
 
 #[cfg(not(windows))]

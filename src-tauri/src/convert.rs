@@ -21,7 +21,7 @@ pub struct Converted(Mutex<Option<PathBuf>>);
 
 /// Makes `name.ext` next to the input (`name (2).ext` and so on when that exists) as an empty file that
 /// only this call owns: create_new cannot take over a file that appeared a moment ago.
-fn reserve(input: &Path, target: &str) -> Result<PathBuf, String> {
+pub(crate) fn reserve(input: &Path, target: &str) -> Result<PathBuf, String> {
     let dir = input.parent().unwrap_or(Path::new("."));
     let stem = input.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "file".into());
     for n in 1..1000 {
@@ -74,7 +74,7 @@ pub async fn convert_file(input: String, target: String, done: State<'_, Convert
 /// Shows the Windows file picker. Returns the chosen path, or None.
 #[tauri::command]
 pub async fn convert_browse(app: AppHandle) -> Option<String> {
-    let pick = tauri::async_runtime::spawn_blocking(move || app.dialog().file().set_title("Feed Mimi a file").blocking_pick_file()).await.ok()??;
+    let pick = tauri::async_runtime::spawn_blocking(move || app.dialog().file().set_title(crate::lang::tr("Feed Mimi a file", "Дай Mimi файл")).blocking_pick_file()).await.ok()??;
     pick.into_path().ok().map(|p| p.to_string_lossy().into_owned())
 }
 

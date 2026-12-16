@@ -4,6 +4,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { ICON } from "./consts";
 import * as spotify from "./spotify";
+import { t, te } from "./i18n";
 
 type Now = { title: string; sub: string; art: string; playing: boolean; pos: number; dur: number; at: number };
 
@@ -24,6 +25,7 @@ export const active = () => on;
 
 export function init(layout: () => void) {
   onLayout = layout;
+  window.addEventListener("mimi-lang", () => { if (on) paint(); });
   for (const b of document.querySelectorAll<HTMLElement>(".spot-open")) b.innerHTML = ICON.spotify;
   for (const b of document.querySelectorAll<HTMLButtonElement>("#spot [data-sp]")) {
     const a = b.dataset.sp!;
@@ -65,7 +67,7 @@ export function setActive(v: boolean) {
 
 const cur = () => (!now ? 0 : Math.min(now.dur, now.pos + (now.playing ? (performance.now() - now.at) / 1000 : 0)));
 function fail(e: unknown) {
-  note = String(e).slice(0, 80);
+  note = te(e).slice(0, 80);
   clearTimeout(noteTimer);
   noteTimer = window.setTimeout(() => { note = ""; paint(); }, 4000);
   paint();
@@ -109,8 +111,8 @@ async function act(a: string) {
 }
 
 function paint() {
-  title.textContent = now?.title || "Nothing on Spotify";
-  sub.textContent = note || now?.sub || "Pick a device in the list below";
+  title.textContent = now?.title || t("sp.nothing_on");
+  sub.textContent = note || now?.sub || t("sp.pick_device");
   // Only https images from Spotify's servers.
   const art = now?.art.startsWith("https://") ? now.art : "";
   if (img.getAttribute("src") !== art) art ? img.setAttribute("src", art) : img.removeAttribute("src");

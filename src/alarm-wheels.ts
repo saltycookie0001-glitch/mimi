@@ -1,12 +1,12 @@
 // Alarm time drums (design A "Wheels", picked 2026-12-16): Day | Hour : Minute.
 // Roll the mouse wheel over a drum (1 step a notch; Shift on Minute = 5 min), or click the faded
 // value above or below. Minutes roll into hours, hours into days. Once / Daily / Weekdays.
-import type { NewAlarm } from "./alarm-parse";
+import { dayLabel as dayName, type NewAlarm } from "./alarm-parse";
+import { t } from "./i18n";
 
 type Unit = "d" | "h" | "m";
 type Rep = "Once" | "Daily" | "Weekdays";
 const MAX_DAY = 13; // two weeks ahead
-const NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const REPEAT: Record<Rep, number[]> = { Once: [], Daily: [0, 1, 2, 3, 4, 5, 6], Weekdays: [1, 2, 3, 4, 5] };
 
 let day = 0, mins = 0, rep: Rep = "Once";
@@ -18,11 +18,9 @@ const drum = (u: Unit) => box.querySelector(`[data-unit="${u}"]`) as HTMLElement
 const p2 = (n: number) => String(n).padStart(2, "0");
 function dayLabel(i: number) {
   if (i < 0 || i > MAX_DAY) return "";
-  if (i === 0) return "Today";
-  if (i === 1) return "Tomorrow";
   const d = new Date();
   d.setDate(d.getDate() + i);
-  return `${NAMES[d.getDay()]} ${d.getDate()}`;
+  return dayName(d, i);
 }
 
 /** Rolls a drum's three values one row in the direction it moved (later values come up from below).
@@ -77,8 +75,8 @@ function paint() {
   drum("d").classList.toggle("off", rep !== "Once"); // a repeat ignores the day
   for (const b of box.querySelectorAll<HTMLElement>("[data-rep]")) b.classList.toggle("on", b.dataset.rep === rep);
   const left = Math.round((target().getTime() - Date.now()) / 60000);
-  inText.textContent = left <= 0 ? "That time has passed"
-    : "in " + (left >= 1440 ? `${Math.floor(left / 1440)} d ` : "") + (left >= 60 ? `${Math.floor(left / 60) % 24} h ` : "") + `${left % 60} min`;
+  inText.textContent = left <= 0 ? t("alarm.passed")
+    : t("alarm.in", { t: [left >= 1440 ? t("alarm.u_d", { n: Math.floor(left / 1440) }) : "", left >= 60 ? t("alarm.u_h", { n: Math.floor(left / 60) % 24 }) : "", t("alarm.u_min", { n: left % 60 })].filter(Boolean).join(" ") });
   inText.classList.toggle("bad", left <= 0);
 }
 
@@ -95,8 +93,8 @@ export function reset() {
 /** The alarm the drums describe, or a message why not. */
 export function pick(label: string): NewAlarm | string {
   const at = target();
-  if (at.getTime() <= Date.now()) return "That time has passed.";
-  return { label: label.trim() || "Alarm", at: at.getTime(), days: REPEAT[rep] };
+  if (at.getTime() <= Date.now()) return t("alarm.passed_dot");
+  return { label: label.trim() || t("alarm.default_label"), at: at.getTime(), days: REPEAT[rep] };
 }
 
 for (const u of ["d", "h", "m"] as Unit[]) {
@@ -120,4 +118,5 @@ for (const u of ["d", "h", "m"] as Unit[]) {
 }
 for (const b of box.querySelectorAll<HTMLElement>("[data-rep]")) b.addEventListener("click", () => { rep = b.dataset.rep as Rep; paint(); });
 setInterval(paint, 30000); // keeps "in … min" true
+window.addEventListener("mimi-lang", paint);
 reset();

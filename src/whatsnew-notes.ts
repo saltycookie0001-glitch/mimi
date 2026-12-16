@@ -1,0 +1,19 @@
+// One short line per release for the "Updated to X" notice. Write the line for the new version BEFORE building a release:
+// add a key "whatsnew.n_x_y_z" to src/i18n/en/c.ts and ru/c.ts and list it here.
+// The notice must fit the 400 px notice in both languages (tests/whatsnew.test.ts checks the length).
+import { t, type Key } from "./i18n";
+
+const NOTE_KEYS: Record<string, Key> = {
+  "0.2.6": "whatsnew.n_0_2_6",
+  "0.2.7": "whatsnew.n_0_2_7",
+};
+/** Release lines in the language in use, by version. */
+export const notes = (): Record<string, string> => Object.fromEntries(Object.entries(NOTE_KEYS).map(([v, k]) => [v, t(k)]));
+export const fallback = () => t("whatsnew.fallback");
+/** The most characters of the whole notice that fit one line (measured: about 7 px each in a 316 px text area). */
+export const MAX_TOTAL = 46;
+/** The longest version number the length test assumes. */
+export const LONG_VERSION = "0.10.10";
+
+/** The notice text for a new version. */
+export const noteText = (version: string, list: Record<string, string> = notes()) => t("whatsnew.updated", { v: version, line: list[version] ?? fallback() });

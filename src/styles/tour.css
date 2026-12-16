@@ -1,0 +1,10 @@
+/* First-start tour (tour.ts) */
+#tour { flex-direction: column; justify-content: space-between; padding-top: 2px; }
+#t-text { white-space: normal; font-size: 13px; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.tour-bar { margin-top: auto; gap: 6px; }
+#t-dots { display: flex; gap: 5px; flex: 1; }
+#t-dots i { width: 6px; height: 6px; border-radius: 3px; background: #ffffff30; transition: width .25s var(--spring), background .25s; }
+#t-dots i.on { width: 16px; background: var(--accent); }
+#t-skip { color: var(--dim); background: none; }
+#t-next { color: var(--ink); background: var(--accent); }
+#t-next:hover { background: var(--accent); filter: brightness(1.12); }
