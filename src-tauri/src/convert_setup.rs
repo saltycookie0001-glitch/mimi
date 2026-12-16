@@ -1,19 +1,23 @@
-//! Finds the converter's tools (Python and the engines) and installs missing ones with winget.
-//! winget ships with Windows 11; every package here is free and comes from its official source.
+//! Finds the converter's engines (Pandoc, LibreOffice, ImageMagick, FFmpeg) and installs missing
+//! ones with winget. winget ships with Windows 11; every package here is free and comes from its
+//! official source. Mimi needs no Python: the routing is in convert/route.rs.
 
 use serde::Serialize;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Command;
-use tauri::{path::BaseDirectory, AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Emitter};
 
 /// The only packages Mimi installs. The page names a tool; it can never pass a package id.
 const PKG: &[(&str, &str, &str)] = &[
-    ("python", "Python.Python.3.13", "Python"),
     ("pandoc", "JohnMacFarlane.Pandoc", "Pandoc"),
     ("libreoffice", "TheDocumentFoundation.LibreOffice", "LibreOffice"),
     ("imagemagick", "ImageMagick.ImageMagick", "ImageMagick"),
     ("ffmpeg", "Gyan.FFmpeg", "FFmpeg"),
 ];
+
+/// winget exit codes that mean "it is there": 0, no newer version (0x8A15002B), already installed (0x8A150061).
+/// Even then the answer is find(): Mimi checks the file.
+const WINGET_PRESENT: [i32; 3] = [0, 0x8A15_002B_u32 as i32, 0x8A15_0061_u32 as i32];
 
 #[derive(Serialize, Clone, Default)]
 pub struct Tools {
@@ -61,57 +65,66 @@ fn reg_path(root: w62::Win32::System::Registry::HKEY, key: &str) -> String {
     String::from_utf16_lossy(&buf[..n])
 }
 
-/// A Python 3 that runs. First the embeddable Python that ships with Mimi (src-tauri/python,
-/// scripts/fetch-python.ts), so users need no Python install; then PATH (not the Microsoft Store
-/// alias) and the folders Python's installer uses.
-pub fn python(app: &AppHandle, path: &str) -> Option<PathBuf> {
-    let bundled = app.path().resolve("python/python.exe", BaseDirectory::Resource).ok();
-    let source = Some(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("python").join("python.exe"));
-    let mut cands: Vec<PathBuf> = [bundled, source].into_iter().flatten().filter(|p| p.is_file()).collect();
-    cands.extend(["python".into(), "py".into()]);
-    for base in [std::env::var("LOCALAPPDATA").map(|l| format!(r"{l}\Programs\Python")), std::env::var("ProgramFiles")] {
-        let Ok(base) = base else { continue };
-        // "Python313" -> 313: the newest first (a text sort would put Python39 before Python313).
-        let ver = |d: &PathBuf| d.file_name().and_then(|n| n.to_string_lossy().strip_prefix("Python3").and_then(|v| v.parse::<u32>().ok()));
-        let mut dirs: Vec<_> = std::fs::read_dir(&base).into_iter().flatten().flatten().map(|e| e.path()).filter(|d| ver(d).is_some()).collect();
-        dirs.sort_by_key(|d| std::cmp::Reverse(ver(d)));
-        cands.extend(dirs.into_iter().map(|d| d.join("python.exe")));
+/// The display name of a tool (as in PKG).
+pub fn label(tool: &str) -> &str {
+    PKG.iter().find(|(n, ..)| *n == tool).map_or(tool, |(.., l)| l)
+}
+
+/// `name.exe` in one of the PATH folders.
+fn on_path(name: &str, path: &str) -> Option<PathBuf> {
+    path.split(';').map(|d| d.trim().trim_matches('"')).filter(|d| !d.is_empty()).map(|d| Path::new(d).join(format!("{name}.exe"))).find(|p| p.is_file())
+}
+
+/// Full path of an engine, or None. By name on PATH first, then the folders its installer uses
+/// (winget does not always update PATH for a running program).
+pub fn find(tool: &str, path: &str) -> Option<PathBuf> {
+    // Never bare "convert": on Windows that is a disk tool. "soffice", not "libreoffice".
+    let exe = match tool {
+        "libreoffice" => "soffice",
+        "imagemagick" => "magick",
+        t => t,
+    };
+    if let Some(p) = on_path(exe, path) {
+        return Some(p);
     }
-    cands.into_iter().find(|p| {
-        let o = hidden(Command::new(p).env("PATH", path).args(["-c", "import sys; print(sys.version_info[0])"])).output();
-        o.is_ok_and(|o| o.status.success() && String::from_utf8_lossy(&o.stdout).trim() == "3")
-    })
+    let var = |k: &str| std::env::var_os(k).map(PathBuf::from);
+    let (pf, local) = (var("ProgramFiles"), var("LOCALAPPDATA"));
+    let mut cands: Vec<PathBuf> = vec![];
+    match tool {
+        "pandoc" => cands.extend(local.iter().chain(pf.iter()).map(|d| d.join("Pandoc").join("pandoc.exe"))),
+        "libreoffice" => cands.extend(pf.iter().map(|d| d.join(r"LibreOffice\program\soffice.exe"))),
+        "imagemagick" => {
+            let mut dirs: Vec<_> = pf.iter().flat_map(std::fs::read_dir).flatten().flatten().map(|e| e.path()).collect();
+            dirs.sort();
+            dirs.reverse(); // the newest version name first
+            cands.extend(dirs.into_iter().filter(|d| d.file_name().is_some_and(|n| n.to_string_lossy().to_lowercase().starts_with("imagemagick"))).map(|d| d.join("magick.exe")));
+        }
+        _ => {}
+    }
+    // winget's own link folders (portable packages such as FFmpeg).
+    cands.extend(local.iter().map(|d| d.join(r"Microsoft\WinGet\Links")).chain(pf.iter().map(|d| d.join(r"WinGet\Links"))).map(|d| d.join(format!("{exe}.exe"))));
+    cands.into_iter().find(|p| p.is_file())
+}
+
+/// A LaTeX engine is installed: Pandoc can write PDF alone.
+pub fn has_latex(path: &str) -> bool {
+    ["xelatex", "pdflatex", "lualatex", "tectonic"].iter().any(|n| on_path(n, path).is_some())
 }
 
 fn has_winget() -> bool {
     hidden(Command::new("winget").arg("--version")).output().is_ok_and(|o| o.status.success())
 }
 
-fn check(app: &AppHandle) -> Tools {
+fn check() -> Tools {
     let path = fresh_path();
-    let mut have = vec![];
-    let Some(py) = python(app, &path) else { return Tools { have, winget: has_winget() } };
-    have.push("python".to_string());
-    if let Ok(script) = crate::convert::script(app) {
-        let out = hidden(Command::new(py).env("PATH", &path).args(["-X", "utf8"]).arg(script).arg("--check")).output();
-        for line in out.map(|o| String::from_utf8_lossy(&o.stdout).into_owned()).unwrap_or_default().lines() {
-            let mut it = line.split_whitespace();
-            // "--check" prints "name  C:\path\to.exe" or "name  NOT INSTALLED".
-            if let (Some(name), Some(rest)) = (it.next(), it.next())
-                && rest != "NOT"
-                && PKG.iter().any(|(n, ..)| *n == name)
-            {
-                have.push(name.to_string());
-            }
-        }
-    }
+    let have = PKG.iter().filter(|(n, ..)| find(n, &path).is_some()).map(|(n, ..)| n.to_string()).collect();
     Tools { have, winget: has_winget() }
 }
 
 /// Which converter tools this PC has.
 #[tauri::command]
-pub async fn convert_tools(app: AppHandle) -> Tools {
-    tauri::async_runtime::spawn_blocking(move || check(&app)).await.unwrap_or_default()
+pub async fn convert_tools() -> Tools {
+    tauri::async_runtime::spawn_blocking(check).await.unwrap_or_default()
 }
 
 /// Installs the named tools one by one. Emits "conv-setup" { name, n, total } before each.
@@ -163,11 +176,12 @@ pub async fn convert_install(app: AppHandle, tools: Vec<String>) -> Result<Tools
             }
             let _ = std::fs::remove_file(&log);
         }
-        let t = check(&app);
+        let t = check();
         match picks.iter().find(|(n, ..)| !t.have.iter().any(|h| h == n)) {
             Some((_, _, label)) => {
                 // Show winget's reason, so the user (and a bug report) can see what went wrong.
                 let why = notes.iter().find(|(l, ..)| l == label).map(|(_, code, line)| match code {
+                    Some(c) if WINGET_PRESENT.contains(c) => " winget says it is installed, but Mimi cannot find it. Restart Windows, then try again.".to_string(),
                     Some(c) if !line.is_empty() => format!(" winget: {line} (code {c})"),
                     Some(c) => format!(" winget code {c}."),
                     None => format!(" {line}."),

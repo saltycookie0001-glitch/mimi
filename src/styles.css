@@ -4,10 +4,9 @@ html, body { margin: 0; background: transparent; overflow: hidden; user-select: 
   font-family: Nunito, "Segoe UI", sans-serif; }
 
 /* Mimi hangs from the top edge of the screen and peeks down. */
-/* Centered by layout and leaned with left/right in whole px: a transform (translate -50%, 2.3px lean)
-   puts Mimi on half pixels and Chromium then draws its text and edges soft. */
-#anchor { position: absolute; top: 0; left: var(--lean, 0px); right: calc(-1 * var(--lean, 0px)); display: flex; justify-content: center;
-  align-items: flex-start; transition: left .35s ease-out, right .35s ease-out; }
+/* Centered by layout (no transform: half pixels make Chromium draw soft text). Mimi does not follow the cursor; only the eyes do. */
+#anchor { position: absolute; top: 0; left: 0; right: 0; display: flex; justify-content: center;
+  align-items: flex-start; }
 #mimi { --accent: #7CE8C3; position: relative; width: 132px; height: 40px; background: var(--ink); color: var(--txt);
   border-radius: 0 0 var(--r, 20px) var(--r, 20px); display: flex; align-items: center; justify-content: center; gap: 14px; padding: 0 18px;
   overflow: hidden; transform-origin: top center; box-shadow: inset 0 -1px 0 #ffffff12;

@@ -1,11 +1,10 @@
 {
   "name": "mimi",
   "private": true,
-  "version": "0.2.4",
+  "version": "0.2.5",
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "fetch-python": "bun scripts/fetch-python.ts",
     "build": "tsc && vite build",
     "preview": "vite preview",
     "tauri": "tauri"

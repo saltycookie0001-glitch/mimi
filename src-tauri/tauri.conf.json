@@ -1,12 +1,12 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Mimi",
-  "version": "0.2.4",
+  "version": "0.2.5",
   "identifier": "com.mimi.island",
   "build": {
-    "beforeDevCommand": "bun run fetch-python && bun run dev",
+    "beforeDevCommand": "bun run dev",
     "devUrl": "http://localhost:1420",
-    "beforeBuildCommand": "bun run fetch-python && bun run build",
+    "beforeBuildCommand": "bun run build",
     "frontendDist": "../dist"
   },
   "app": {
@@ -40,9 +40,7 @@
   "bundle": {
     "active": true,
     "resources": [
-      "converter/convert.py",
-      "converter/LICENSE",
-      "python/*"
+      "converter/LICENSE"
     ],
     "targets": "all",
     "icon": [

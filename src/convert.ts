@@ -18,10 +18,14 @@ const GROUPS: [string[], [string, string][]][] = [
   [["mp3", "wav", "flac", "ogg", "oga", "m4a", "aac", "opus", "wma"], [["mp3", "plays anywhere"], ["wav", "no loss, big"], ["flac", "no loss"], ["m4a", "Apple"], ["ogg", "open"], ["opus", "tiny voice"]]],
   [["mp4", "mkv", "webm", "mov", "avi", "flv", "m4v"], [["mp4", "plays anywhere"], ["gif", "animation"], ["mp3", "just the sound"], ["webm", "web"], ["mkv", "keep all"], ["mov", "Apple"], ["png", "one picture"]]],
 ];
-// The tools each group above needs (index for index), besides Python. convert_setup.rs installs them.
+// The tools each group above needs (index for index). convert_setup.rs installs them.
 // Sheets -> md/html go through Pandoc; an image -> mp4 (gif only) needs FFmpeg.
-const NEED = [["pandoc", "libreoffice"], ["libreoffice", "pandoc"], ["libreoffice"], ["libreoffice"], ["imagemagick", "ffmpeg"], ["ffmpeg"], ["ffmpeg"]];
-const LABEL: Record<string, string> = { python: "Python", pandoc: "Pandoc", libreoffice: "LibreOffice", imagemagick: "ImageMagick", ffmpeg: "FFmpeg" };
+const NEED = [["pandoc", "libreoffice"], ["libreoffice", "pandoc"], ["libreoffice"], ["libreoffice"], [], ["ffmpeg"], ["ffmpeg"]];
+// Pictures (group 4): Mimi converts these pairs itself (convert/pics.rs). ImageMagick is only for the
+// rest (heic or avif in; webp or avif out); FFmpeg only for gif -> mp4. Keep PIC_IN/PIC_OUT in step with pics.rs.
+const PICS = 4;
+const PIC_IN = ["png", "jpg", "jpeg", "webp", "bmp", "gif", "tif", "tiff", "ico"], PIC_OUT = ["png", "jpg", "bmp", "gif", "tiff", "ico", "avif", "pdf"];
+const LABEL: Record<string, string> = { pandoc: "Pandoc", libreoffice: "LibreOffice", imagemagick: "ImageMagick", ffmpeg: "FFmpeg" };
 const SAME: Record<string, string> = { jpeg: "jpg", htm: "html", markdown: "md", tif: "tiff" };
 const TILE_ROW = 58, SHOWN = 5;
 
@@ -52,11 +56,17 @@ function targets(src: string): [string, string][] {
   return list;
 }
 
-/** Tools this file type needs that the PC does not have (empty until the check is back). */
+const lacking = (names: string[]) => (tools ? names.filter((t) => !tools!.includes(t)) : []); // empty until the check is back
+/** Tools this file type needs for every target that the PC does not have. */
 function missing(src: string): string[] {
   const i = GROUPS.findIndex(([from]) => from.includes(src));
-  if (i < 0 || !tools) return [];
-  return ["python", ...NEED[i]].filter((t) => !tools!.includes(t));
+  if (i < 0) return [];
+  return lacking(i !== PICS ? NEED[i] : PIC_IN.includes(src) ? [] : ["imagemagick"]);
+}
+/** Tools that one target needs (a picture to jpg needs none; webp needs ImageMagick). */
+function missingFor(src: string, target: string): string[] {
+  if (!GROUPS.some(([from], i) => i === PICS && from.includes(src))) return [];
+  return lacking(target === "mp4" ? ["ffmpeg"] : PIC_IN.includes(src) && PIC_OUT.includes(target) ? [] : ["imagemagick"]);
 }
 function checkTools() {
   invoke<{ have: string[] }>("convert_tools").then((t) => { tools = t.have; paint(); hooks.layout(); }, () => {});
@@ -72,6 +82,12 @@ async function install(names: string[]) {
   }
   setup = "";
   paint(); hooks.layout();
+}
+/** A tile whose tool is missing: install it, then convert. */
+async function installThen(names: string[], target: string) {
+  const f = file; // the user may have picked another file while the tool installed
+  await install(names);
+  if (file === f && !lacking(names).length) void go(target);
 }
 
 export function mode(): ConvMode | null {
@@ -104,6 +120,8 @@ function paint() {
   drop.style.display = file ? "none" : "";
   drop.classList.toggle("hot", gulping);
   drop.textContent = gulping ? "Yum! Let go" : "Drop it on me";
+  if (setup) title.textContent = setup;
+  else if (setupErr) title.textContent = setupErr;
   const miss = list.length ? missing(src) : [];
   if (miss.length) {
     // First use on this PC: one tile installs what this file type needs (free, once).
@@ -116,7 +134,10 @@ function paint() {
     return paintRest();
   }
   const shown = more || list.length <= SHOWN + 1 ? list : list.slice(0, SHOWN);
-  tiles.replaceChildren(...shown.map(([t, what]) => tile(t.toUpperCase(), what, () => go(t))));
+  tiles.replaceChildren(...shown.map(([t, what]) => {
+    const m = missingFor(src, t);
+    return m.length ? tile(t.toUpperCase(), `needs ${m.map((x) => LABEL[x]).join(", ")}`, () => void installThen(m, t)) : tile(t.toUpperCase(), what, () => go(t));
+  }));
   if (shown.length < list.length) tiles.append(tile("More", `${list.length - SHOWN} other types`, () => { more = true; paint(); hooks.layout(); }));
   paintRest();
 }
@@ -141,7 +162,7 @@ function tile(big: string, small: string, onClick: () => void) {
 }
 
 function choose(path: string) {
-  file = path; more = false; phase = "pick";
+  file = path; more = false; phase = "pick"; setupErr = "";
   checkTools();
   hideTicket();
   hooks.open();

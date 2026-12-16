@@ -23,7 +23,7 @@ import * as voice from "./voice";
 import * as convert from "./convert";
 
 const $ = <T extends HTMLElement>(s: string) => document.querySelector(s) as T;
-const anchor = $("#anchor"), mimi = $("#mimi"), face = $(".face"), faceWrap = $(".face-wrap");
+const mimi = $("#mimi"), face = $(".face"), faceWrap = $(".face-wrap");
 const mini = $("#mini"), card = $("#card"), wave = $("#wave");
 const mMusic = $("#m-music"), mSpot = $("#m-spot"); // main menu tiles
 // Which element each mode shows, and its CSS display.
@@ -51,7 +51,7 @@ for (let i = 0; i < BARS; i++) {
 
 // ---- state ----
 let media: Media = null, mediaAt = 0;
-let mode: Mode = "idle", hovered = false, asleep = false, near = false;
+let mode: Mode = "idle", hovered = false, asleep = false;
 let idleTimer = 0, leaveTimer = 0;
 // Opened by a click: Mimi stays small (lyrics, alarms) until the owner clicks it.
 let open = false, showCard = false; // showCard: the owner picked Music in the menu
@@ -93,7 +93,7 @@ function render() {
   menuButtons();
   const s = SIZE[next];
   mimi.style.width = (next === "mini" && music.extraHeight() ? 310 : next === "tucked" && hovered ? 96 : s.w) + "px"; // wider for a lyric line
-  mimi.style.height = (next === "tucked" && hovered ? 10 : next === "idle" && near ? 48 : next === "convert" ? convert.height() : next === "settings" ? settings.height() : next === "card" || next === "spotify" ? s.h + (next === "card" ? music.extraHeight() : 0) + spotify.extraHeight() : next === "alarms" ? alarm.panelHeight() : s.h) + "px";
+  mimi.style.height = (next === "tucked" && hovered ? 10 : next === "convert" ? convert.height() : next === "settings" ? settings.height() : next === "card" || next === "spotify" ? s.h + (next === "card" ? music.extraHeight() : 0) + spotify.extraHeight() : next === "alarms" ? alarm.panelHeight() : s.h) + "px";
   mimi.classList.toggle("card", next === "card" || next === "alarms" || next === "spotify" || next === "convert" || next === "home" || next === "spsetup" || next === "settings");
   mimi.classList.toggle("gulp", next === "gulp");
   mimi.classList.toggle("ringing", next === "ring");
@@ -174,8 +174,6 @@ function look(x: number, y: number) {
   const r = face.getBoundingClientRect(), dx = x - (r.left + r.width / 2), dy = y - (r.top + r.height / 2);
   const d = Math.hypot(dx, dy), a = Math.atan2(dy, dx), m = Math.min(1, d / 220);
   face.style.transform = `translate(${(Math.cos(a) * m * 4).toFixed(1)}px,${(Math.sin(a) * m * 3).toFixed(1)}px)`;
-  anchor.style.setProperty("--lean", Math.round(Math.max(-6, Math.min(6, dx / 60))) + "px"); // whole px: no blur
-  return d;
 }
 
 function setHover(on: boolean) {
@@ -206,12 +204,10 @@ function wake() {
 
 listen<{ x: number; y: number }>("cursor", ({ payload: { x, y } }) => {
   wake();
-  const d = look(x, y);
+  look(x, y);
   lastCur = { x, y };
   checkHover();
   if (hovered && !tucked && mode !== "card" && mode !== "alarms" && mode !== "ring" && mode !== "spotify" && mode !== "spsetup" && mode !== "settings" && mode !== "convert") pet.stroke(x);
-  const n = d < 170 && !tucked;
-  if (n !== near) { near = n; render(); }
 });
 
 listen<Media>("media", ({ payload }) => {

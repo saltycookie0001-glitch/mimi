@@ -20,7 +20,7 @@ The installer is not code-signed, so Windows SmartScreen may say "Windows protec
 
 **Greeting voice:** Mimi says hello when Windows starts ("Good morning!", "Good afternoon!", "Good evening!"), and introduces herself the very first time. Turn it off in the tray menu ("Greeting voice"). The voice was made with [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) (Apache-2.0).
 
-**File converter:** Python ships with Mimi (the official embeddable Python, fetched and signature-checked at build time by `scripts/fetch-python.ts`). The first time you convert a type of file, Mimi offers to install the free tools it needs (Pandoc, LibreOffice, ImageMagick or FFmpeg) with winget. LibreOffice is large (about 350 MB) and Windows may ask for permission.
+**File converter:** needs no Python. Most picture conversions (png, jpg, gif, bmp, tiff, ico, avif, pdf) run inside Mimi and need no extra tool. For other files, the first time you convert a type, Mimi offers to install the free tools it needs (Pandoc, LibreOffice, ImageMagick or FFmpeg) with winget. LibreOffice is large (about 350 MB) and Windows may ask for permission.
 
 **Spotify:** you can see and control what plays in the Spotify app with no setup (Music card). The full Spotify panel needs Spotify Premium and your own free Spotify developer app, because Spotify allows only 5 users per app. Click Spotify on the main menu: Mimi shows the 3 steps.
 
@@ -31,13 +31,11 @@ bun install
 bun run tauri dev
 ```
 
-The file converter uses `src-tauri/converter/convert.py` (ships with the app; MIT, based on [converting-files](https://github.com/oaustegard/claude-skills/tree/main/converting-files) by Oskar Austegard, see `src-tauri/converter/LICENSE`). It needs Python 3 and the tools it calls (Mimi installs them on first use, or run):
+The file converter (`src-tauri/src/convert.rs` and `src-tauri/src/convert/`) is a Rust port of [converting-files](https://github.com/oaustegard/claude-skills/tree/main/converting-files) by Oskar Austegard (MIT, see `src-tauri/converter/LICENSE`). It calls these tools (Mimi installs them on first use, or run):
 
 ```
 winget install JohnMacFarlane.Pandoc TheDocumentFoundation.LibreOffice ImageMagick.ImageMagick Gyan.FFmpeg
 ```
-
-Check what it finds with `python src-tauri/converter/convert.py --check`.
 
 ## Privacy
 

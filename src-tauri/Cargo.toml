@@ -1,6 +1,6 @@
 [package]
 name = "mimi"
-version = "0.2.4"
+version = "0.2.5"
 description = "Mimi, a Dynamic Island with eyes for Windows"
 authors = ["Mimi contributors"]
 edition = "2024"
@@ -32,6 +32,10 @@ tauri-plugin-global-shortcut = "2.4.1"
 tauri-plugin-dialog = "2"
 tauri-plugin-updater = "2"
 url = "2" # already in the tree through reqwest; calendar.rs checks the host type
+# Pictures without ImageMagick (convert/pics.rs). Only the formats it needs (avif adds about 30 s to a clean build); svg/heic and avif input stay on ImageMagick.
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp", "tiff", "ico", "avif"] }
+pdf-writer = "0.16"
+miniz_oxide = "0.8" # already in the tree through png; packs the picture inside a PDF
 
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.101", features = ["Media_Control", "Foundation", "Storage_Streams", "Win32_System_WinRT", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_Variant", "Win32_Media_Audio", "Win32_Media_Audio_Endpoints", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "Win32_Graphics_Gdi", "Win32_Devices_DeviceAndDriverInstallation", "Win32_Devices_Properties", "Networking_Connectivity"] }
@@ -46,5 +50,5 @@ windows-core = "0.62"
 codegen-units = 1
 lto = true
 opt-level = 3
-panic = "abort"
+# panic stays "unwind": convert/pics.rs catches a codec panic instead of letting it close Mimi.
 strip = true

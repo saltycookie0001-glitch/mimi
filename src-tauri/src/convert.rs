@@ -1,12 +1,17 @@
 //! File converter ("Gulp"): Mimi eats a file and gives it back in another format.
-//! The work is done by the converting-files skill's script (Pandoc, LibreOffice,
-//! ImageMagick, FFmpeg). The result is saved next to the original.
+//! The work is done by Pandoc, LibreOffice, ImageMagick and FFmpeg; convert/route.rs picks the
+//! engine and convert/run.rs runs it (a Rust port of the converting-files script by Oskar
+//! Austegard, MIT, see src-tauri/converter/LICENSE). Mimi needs no Python.
+//! The result is saved next to the original.
 
+mod pics;
+pub(crate) mod route;
+pub(crate) mod run;
+
+use crate::convert_setup::fresh_path;
 use std::path::{Path, PathBuf};
-use crate::convert_setup::{fresh_path, hidden, python};
-use std::process::Command;
 use std::sync::Mutex;
-use tauri::{path::BaseDirectory, AppHandle, Manager, State};
+use tauri::{AppHandle, Manager, State};
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
 
@@ -14,28 +19,20 @@ use tauri_plugin_opener::OpenerExt;
 #[derive(Default)]
 pub struct Converted(Mutex<Option<PathBuf>>);
 
-// ponytail: Mimi needs Python and the skill at ~/.dsh/skills/converting-files.
-// Upgrade: port the routing to Rust and bundle the script with the installer.
-/// The converter script that ships with Mimi (src-tauri/converter/convert.py, MIT, see converter/LICENSE).
-/// Order: the copy bundled with the installed app, the source tree (dev runs), the owner's skill folder.
-pub(crate) fn script(app: &AppHandle) -> Result<PathBuf, String> {
-    let bundled = app.path().resolve("converter/convert.py", BaseDirectory::Resource).ok();
-    let source = Some(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("converter").join("convert.py"));
-    let skill = std::env::var_os("USERPROFILE").map(|h| PathBuf::from(h).join(r".dsh\skills\converting-files\scripts\convert.py"));
-    [bundled, source, skill].into_iter().flatten().find(|p| p.is_file()).ok_or_else(|| "The converter script is missing.".into())
-}
-
-/// `name.ext` next to the input; `name (2).ext` and so on when that exists.
-fn free_path(input: &Path, target: &str) -> PathBuf {
+/// Makes `name.ext` next to the input (`name (2).ext` and so on when that exists) as an empty file that
+/// only this call owns: create_new cannot take over a file that appeared a moment ago.
+fn reserve(input: &Path, target: &str) -> Result<PathBuf, String> {
     let dir = input.parent().unwrap_or(Path::new("."));
     let stem = input.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "file".into());
-    let mut out = dir.join(format!("{stem}.{target}"));
-    let mut n = 2;
-    while out.exists() {
-        out = dir.join(format!("{stem} ({n}).{target}"));
-        n += 1;
+    for n in 1..1000 {
+        let out = dir.join(if n == 1 { format!("{stem}.{target}") } else { format!("{stem} ({n}).{target}") });
+        match std::fs::OpenOptions::new().write(true).create_new(true).open(&out) {
+            Ok(_) => return Ok(out),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(e) => return Err(format!("Cannot save next to the original: {e}")),
+        }
     }
-    out
+    Err("Too many files with that name.".into())
 }
 
 /// Every target that convert.ts offers. Nothing else (for example exe or bat) is accepted.
@@ -44,36 +41,31 @@ const TARGETS: &[&str] = &[
     "avif", "ico", "gif", "bmp", "tiff", "mp4", "mp3", "wav", "flac", "m4a", "ogg", "opus", "webm", "mkv", "mov",
 ];
 
-fn run(py: PathBuf, path: String, script: PathBuf, input: PathBuf, target: String) -> Result<PathBuf, String> {
-    let out = free_path(&input, &target);
-    let o = hidden(Command::new(py).env("PATH", &path).arg("-X").arg("utf8").arg(&script).arg(&input).arg(&out))
-        .output()
-        .map_err(|e| e.to_string())?;
-    if o.status.success() && out.is_file() {
-        return Ok(out);
-    }
-    let err = String::from_utf8_lossy(&o.stderr);
-    let last = err.lines().rfind(|l| !l.trim().is_empty()).unwrap_or("The conversion failed.");
-    Err(last.chars().take(160).collect())
-}
-
 /// Converts `input` to `target` (an extension). Returns the new file's path and size in bytes.
 #[tauri::command]
-pub async fn convert_file(app: AppHandle, input: String, target: String, done: State<'_, Converted>) -> Result<(String, u64), String> {
+pub async fn convert_file(input: String, target: String, done: State<'_, Converted>) -> Result<(String, u64), String> {
     let target = target.to_ascii_lowercase();
     if !TARGETS.contains(&target.as_str()) {
         return Err("Unknown file type.".into());
     }
     let input = PathBuf::from(&input);
-    // Absolute only: a value like "--plan" must never reach convert.py as an option.
+    // Absolute only: a value like "--plan" must never reach an engine as an option.
     if !input.is_absolute() || !input.is_file() {
         return Err("That file is gone.".into());
     }
-    let script = script(&app)?;
     // A fresh PATH: tools that Mimi installed a minute ago (convert_setup.rs) are found too.
     let path = fresh_path();
-    let py = python(&app, &path).ok_or("Python is missing: open the converter and click Install.")?;
-    let out = tauri::async_runtime::spawn_blocking(move || run(py, path, script, input, target)).await.map_err(|e| e.to_string())??;
+    // The engine can run for minutes: a worker thread, never the UI thread.
+    let out = reserve(&input, &target)?;
+    let worker = out.clone();
+    match tauri::async_runtime::spawn_blocking(move || run::convert(&input, &worker, &path)).await {
+        Ok(Ok(())) => {}
+        Ok(Err(e)) => return Err(e), // run::convert removed OUT
+        Err(e) => {
+            let _ = std::fs::remove_file(&out); // the worker panicked
+            return Err(e.to_string());
+        }
+    }
     let bytes = std::fs::metadata(&out).map(|m| m.len()).unwrap_or(0);
     *done.0.lock().unwrap() = Some(out.clone());
     Ok((out.to_string_lossy().into_owned(), bytes))

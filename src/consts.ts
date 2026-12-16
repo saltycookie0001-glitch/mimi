@@ -3,7 +3,7 @@ export type Mode = "idle" | "sleep" | "mini" | "card" | "home" | "alarms" | "not
 
 export const SIZE: Record<Mode, { w: number; h: number; r: number; accent: string }> = {
   idle: { w: 132, h: 40, r: 20, accent: "#7CE8C3" },
-  sleep: { w: 112, h: 32, r: 16, accent: "#7CE8C3" },
+  sleep: { w: 132, h: 40, r: 20, accent: "#7CE8C3" },
   mini: { w: 230, h: 40, r: 20, accent: "#FF8A65" },
   card: { w: 450, h: 112, r: 32, accent: "#FF8A65" },
   home: { w: 400, h: 128, r: 30, accent: "#7CE8C3" }, // the main menu
