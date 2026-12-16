@@ -51,9 +51,11 @@ fn last_line(text: &str, fallback: &str) -> String {
 fn call(args: Vec<OsString>, path: &str, tmp: &Tmp, secs: u64, fallback: &str) -> Result<(), String> {
     let log = tmp.0.join("engine-error.log");
     let mut cmd = Command::new(&args[0]);
-    cmd.args(&args[1..]).env("PATH", path).stdin(Stdio::null()).stdout(Stdio::null());
+    // Last guard: a NUL in an environment value makes spawn fail with "nul byte found".
+    cmd.args(&args[1..]).env("PATH", path.replace('\0', "")).stdin(Stdio::null()).stdout(Stdio::null());
     cmd.stderr(std::fs::File::create(&log).map_err(|e| e.to_string())?);
-    let mut child = hidden(&mut cmd).spawn().map_err(|e| e.to_string())?;
+    let name = Path::new(&args[0]).file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+    let mut child = hidden(&mut cmd).spawn().map_err(|e| format!("Cannot start {name}: {e}"))?;
     let end = Instant::now() + Duration::from_secs(secs);
     let status = loop {
         match child.try_wait() {
@@ -142,6 +144,15 @@ pub fn convert(inp: &Path, out: &Path, path: &str) -> Result<(), String> {
 mod tests {
     use super::*;
 
+    /// A PATH with NUL bytes (a bad registry value) must not stop an engine from starting.
+    #[test]
+    fn dirty_path_still_starts_an_engine() {
+        let tmp = Tmp::new().unwrap();
+        let cmd = ["cmd.exe", "/c", "exit", "0"].map(OsString::from).to_vec();
+        let r = call(cmd, "C:\\Windows\\System32;\0garbage\0", &tmp, 20, "failed");
+        assert_eq!(r, Ok(()));
+    }
+
     /// Real conversions with whatever engines this PC has. Run: cargo test --lib e2e -- --ignored --nocapture
     #[test]
     #[ignore]
@@ -156,22 +167,38 @@ mod tests {
         };
         std::fs::write(dir.join("a.md"), "# Hello\n\nSome *text*.\n").unwrap();
         std::fs::write(dir.join("a.csv"), "a,b\n1,2\n").unwrap();
+        std::fs::write(dir.join("a.txt"), "Plain text.\nSecond line.\n").unwrap();
+        assert!(!path.contains('\0'), "NUL in the PATH Mimi builds");
         let (png, mov) = (dir.join("a.png"), dir.join("a.mov"));
         if ff.is_some() {
             mk(&["-f", "lavfi", "-i", "testsrc=size=65x65:rate=5:duration=1", "-frames:v", "1", png.to_str().unwrap()]);
             mk(&["-f", "lavfi", "-i", "testsrc=size=65x65:rate=5:duration=1", mov.to_str().unwrap()]);
         }
         let cases = [("pandoc", "a.md", "docx"), ("pandoc", "a.md", "html"), ("imagemagick", "a.png", "ico"), ("imagemagick", "a.png", "pdf"),
-            ("ffmpeg", "a.mov", "mp4"), ("ffmpeg", "a.mov", "gif"), ("ffmpeg", "a.mov", "png"), ("libreoffice", "a.csv", "xlsx"), ("libreoffice", "a.md", "pdf")];
+            ("ffmpeg", "a.mov", "mp4"), ("ffmpeg", "a.mov", "gif"), ("ffmpeg", "a.mov", "png"), ("libreoffice", "a.csv", "xlsx"), ("libreoffice", "a.md", "pdf"), ("libreoffice", "a.txt", "pdf")];
         for (tool, src, to) in cases {
             let inp = dir.join(src);
-            if find(tool, &path).is_none() || !inp.exists() || (src == "a.md" && to == "pdf" && find("pandoc", &path).is_none()) {
+            if find(tool, &path).is_none() || !inp.exists() || (to == "pdf" && src != "a.png" && find("pandoc", &path).is_none()) {
                 println!("SKIP {tool} {src} -> {to}");
                 continue;
             }
             let out = dir.join(format!("out-{src}.{to}"));
             convert(&inp, &out, &path).unwrap_or_else(|e| panic!("{tool} {src} -> {to}: {e}"));
             println!("OK   {tool} {src} -> {to}: {} bytes", out.metadata().unwrap().len());
+        }
+        // Text targets (Pandoc, LibreOffice), with a PATH that has NUL bytes in it: they must still start.
+        let dirty = format!("{path};\0junk\0");
+        let text = [("pandoc", "a.txt", "md"), ("pandoc", "a.md", "txt"), ("pandoc", "a.txt", "html"), ("pandoc", "out-a.md.docx", "md"),
+            ("pandoc", "out-a.md.html", "txt"), ("libreoffice", "out-a.md.docx", "txt"), ("libreoffice", "out-a.md.docx", "pdf")];
+        for (tool, src, to) in text {
+            let inp = dir.join(src);
+            if find(tool, &path).is_none() || !inp.exists() {
+                println!("SKIP {tool} {src} -> {to}");
+                continue;
+            }
+            let out = dir.join(format!("dirty-{src}.{to}"));
+            convert(&inp, &out, &dirty).unwrap_or_else(|e| panic!("{tool} {src} -> {to}: {e}"));
+            println!("OK   {tool} {src} -> {to} (dirty PATH): {} bytes", out.metadata().unwrap().len());
         }
         let _ = std::fs::remove_dir_all(&dir);
     }

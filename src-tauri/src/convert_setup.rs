@@ -46,14 +46,21 @@ pub fn fresh_path() -> String {
         parts.push(reg_path(HKEY_CURRENT_USER, "Environment"));
     }
     parts.push(std::env::var("PATH").unwrap_or_default());
-    parts.into_iter().filter(|p| !p.is_empty()).collect::<Vec<_>>().join(";")
+    // No empty folders (a trailing ";"), and never a NUL: it makes Command::spawn fail.
+    let folders = parts.iter().flat_map(|p| p.split(';')).map(|s| s.replace('\0', "")).map(|s| s.trim().to_string());
+    folders.filter(|s| !s.is_empty()).collect::<Vec<_>>().join(";")
 }
 
 #[cfg(windows)]
 fn reg_path(root: w62::Win32::System::Registry::HKEY, key: &str) -> String {
+    reg_value(root, key, "Path")
+}
+
+#[cfg(windows)]
+fn reg_value(root: w62::Win32::System::Registry::HKEY, key: &str, name: &str) -> String {
     use w62::core::HSTRING;
     use w62::Win32::System::Registry::{RegGetValueW, RRF_RT_REG_SZ};
-    let (key, name) = (HSTRING::from(key), HSTRING::from("Path"));
+    let (key, name) = (HSTRING::from(key), HSTRING::from(name));
     let mut buf = vec![0u16; 32768];
     let mut bytes = (buf.len() * 2) as u32;
     // RRF_RT_REG_SZ also returns REG_EXPAND_SZ values, with %VARS% expanded.
@@ -61,8 +68,11 @@ fn reg_path(root: w62::Win32::System::Registry::HKEY, key: &str) -> String {
     if r.is_err() {
         return String::new();
     }
-    let n = (bytes as usize / 2).saturating_sub(1).min(buf.len());
-    String::from_utf16_lossy(&buf[..n])
+    // The size RegGetValueW reports can be longer than the string (a REG_EXPAND_SZ whose %VARS% expand
+    // shorter than they are written leaves old bytes after the end): the string ends at the first NUL.
+    let end = (bytes as usize / 2).min(buf.len());
+    let text = &buf[..end];
+    String::from_utf16_lossy(&text[..text.iter().position(|&c| c == 0).unwrap_or(text.len())])
 }
 
 /// The display name of a tool (as in PKG).
@@ -193,4 +203,25 @@ pub async fn convert_install(app: AppHandle, tools: Vec<String>) -> Result<Tools
     })
     .await
     .map_err(|e| e.to_string())?
+}
+
+#[cfg(all(test, windows))]
+mod tests {
+    use super::*;
+
+    /// A REG_EXPAND_SZ Path whose %VARS% expand to something shorter than they are written.
+    #[test]
+    fn registry_path_has_no_nul_and_an_engine_can_start() {
+        let key = format!(r"Software\MimiTest-{}", std::process::id());
+        let sys32 = r"C:\Windows\System32";
+        let data = format!("%PROCESSOR_ARCHITECTURE%;%PROCESSOR_ARCHITECTURE%;{sys32};");
+        let add = Command::new("reg").args(["add", &format!(r"HKCU\{key}"), "/v", "Path", "/t", "REG_EXPAND_SZ", "/d", &data, "/f"]).output().unwrap();
+        assert!(add.status.success());
+        let got = reg_value(w62::Win32::System::Registry::HKEY_CURRENT_USER, &key, "Path");
+        let _ = Command::new("reg").args(["delete", &format!(r"HKCU\{key}"), "/f"]).output();
+        assert!(!got.contains('\0'), "NUL in the registry PATH: {got:?}");
+        assert!(got.contains(sys32), "{got:?}");
+        let ok = hidden(Command::new("cmd.exe").args(["/c", "exit", "0"]).env("PATH", &got)).status();
+        assert!(ok.is_ok_and(|s| s.success()), "cmd.exe did not start with PATH {got:?}");
+    }
 }
