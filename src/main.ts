@@ -18,6 +18,7 @@ import { SIZE, ICON, type Mode } from "./consts";
 import * as spotmod from "./spotify-mode";
 import * as spsetup from "./spotify-setup";
 import * as update from "./update";
+import * as voice from "./voice";
 import * as convert from "./convert";
 
 const $ = <T extends HTMLElement>(s: string) => document.querySelector(s) as T;
@@ -298,6 +299,7 @@ mMusic.addEventListener("click", () => { showCard = true; render(); });
 // Spotify: the player when connected, else the setup panel (each user makes their own free Spotify app).
 mSpot.addEventListener("click", () => { open = true; if (spotify.connected()) spotmod.setActive(true); else spsetup.setActive(true); render(); });
 update.init();
+voice.init(mimi);
 spsetup.init({ layout: render, open: () => { open = true; }, done: () => { spotmod.setActive(true); render(); } });
 function menuButtons() {
   mMusic.style.display = media ? "" : "none";

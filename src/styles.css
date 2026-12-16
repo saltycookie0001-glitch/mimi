@@ -279,3 +279,7 @@ button.li:hover { background: #ffffff10; }
 .ss-steps code { color: var(--txt); font-size: 11px; user-select: text; }
 #ss-msg { min-height: 16px; margin-top: 6px; }
 #home-update { color: var(--accent); margin-right: 4px; }
+/* Greeting voice (voice.ts): the eyes bounce while Mimi talks. */
+#mimi.talking .eye { animation: talk .16s ease-in-out infinite alternate; }
+@keyframes talk { to { transform: scaleY(.6) translateY(2px); } }
+@media (prefers-reduced-motion: reduce) { #mimi.talking .eye { animation: none; } }

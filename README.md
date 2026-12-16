@@ -18,6 +18,8 @@ The installer is not code-signed, so Windows SmartScreen may say "Windows protec
 
 **Updates:** Mimi checks GitHub for a new version a minute after it starts and every 6 hours. When there is one, an "Update to x.y.z" button shows on the main menu (or use "Check for updates" in the tray). Each update is signed; Mimi refuses a file without a valid signature. Version 0.1.0 has no updater: install 0.2.0 or newer by hand once.
 
+**Greeting voice:** Mimi says hello when Windows starts ("Good morning!", "Good afternoon!", "Good evening!"), and introduces herself the very first time. Turn it off in the tray menu ("Greeting voice"). The voice was made with [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) (Apache-2.0).
+
 **File converter:** the first time you convert a type of file, Mimi offers to install the free tools it needs (Python, Pandoc, LibreOffice, ImageMagick or FFmpeg) with winget. LibreOffice is large (about 350 MB) and Windows may ask for permission.
 
 **Spotify:** you can see and control what plays in the Spotify app with no setup (Music card). The full Spotify panel needs Spotify Premium and your own free Spotify developer app, because Spotify allows only 5 users per app. Click Spotify on the main menu: Mimi shows the 3 steps.

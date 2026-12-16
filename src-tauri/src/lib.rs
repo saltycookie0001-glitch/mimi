@@ -4,6 +4,7 @@ mod calendar;
 mod lyrics;
 mod media;
 mod convert;
+mod greeting;
 mod updater;
 #[cfg(windows)]
 mod convert_setup;
@@ -116,9 +117,10 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     let auto = CheckMenuItem::with_id(app, "autostart", "Start with Windows", true, enabled, None::<&str>)?;
     let sp_label = |on: bool| if on { "Disconnect Spotify" } else { "Connect Spotify" };
     let sp_item = MenuItem::with_id(app, "spotify", sp_label(spotify::is_connected(app)), true, None::<&str>)?;
+    let voice = CheckMenuItem::with_id(app, "voice", "Greeting voice", true, greeting::enabled(app), None::<&str>)?;
     let upd = MenuItem::with_id(app, "update", "Check for updates", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit Mimi", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&auto, &sp_item, &upd, &quit])?;
+    let menu = Menu::with_items(app, &[&auto, &voice, &sp_item, &upd, &quit])?;
     let item = sp_item.clone();
     app.listen("spotify-status", move |ev| {
         let on = ev.payload().contains("\"connected\":true");
@@ -130,6 +132,9 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     }
     tray.on_menu_event(move |app, ev| match ev.id().as_ref() {
         "quit" => app.exit(0),
+        "voice" => {
+            let _ = voice.set_checked(greeting::toggle(app));
+        }
         "update" => {
             let (app, upd) = (app.clone(), upd.clone());
             let _ = upd.set_text("Checking…");
@@ -178,7 +183,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(convert::Converted::default())
-        .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, None))
+        .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec![greeting::AUTOSTART_ARG])))
         .manage(MediaTx(tx))
         .manage(spotify::Spotify::default())
         .invoke_handler(tauri::generate_handler![
@@ -202,6 +207,7 @@ pub fn run() {
             spotify::spotify_dashboard,
             updater::update_pending,
             updater::update_install,
+            greeting::greeting,
             spotify::spotify_api,
             convert::convert_file,
             convert::convert_browse,
