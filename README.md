@@ -3,7 +3,7 @@
 A small "dynamic island" with eyes for Windows 11. Mimi hangs from the top of the screen and shows:
 
 - the song that plays (any player in the Windows media controls), with a seek bar and synced lyrics from LRCLIB
-- a Spotify panel (optional, needs your own Spotify app Client ID and Premium for playback control)
+- a Spotify panel (optional: Spotify Premium and a free Spotify developer app; Mimi walks you through it)
 - alarms and timers, set with mouse-wheel drums or by typing ("in 25 min Tea"), plus an optional Google Calendar iCal feed
 - a file converter: drop a file on Mimi and pick what it becomes
 - network and headphone battery status
@@ -16,6 +16,14 @@ Get `Mimi_x.y.z_x64-setup.exe` from [Releases](https://github.com/saltycookie000
 
 The installer is not code-signed, so Windows SmartScreen may say "Windows protected your PC". Click **More info**, then **Run anyway**. Each release lists the file's SHA-256, so you can check the download with `Get-FileHash`.
 
+**Updates:** Mimi checks GitHub for a new version a minute after it starts and every 6 hours. When there is one, an "Update to x.y.z" button shows on the main menu (or use "Check for updates" in the tray). Each update is signed; Mimi refuses a file without a valid signature. Version 0.1.0 has no updater: install 0.2.0 or newer by hand once.
+
+**Greeting voice:** Mimi says hello when Windows starts ("Good morning!", "Good afternoon!", "Good evening!"), and introduces herself the very first time. Turn it off in the tray menu ("Greeting voice"). The voice was made with [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) (Apache-2.0).
+
+**File converter:** the first time you convert a type of file, Mimi offers to install the free tools it needs (Python, Pandoc, LibreOffice, ImageMagick or FFmpeg) with winget. LibreOffice is large (about 350 MB) and Windows may ask for permission.
+
+**Spotify:** you can see and control what plays in the Spotify app with no setup (Music card). The full Spotify panel needs Spotify Premium and your own free Spotify developer app, because Spotify allows only 5 users per app. Click Spotify on the main menu: Mimi shows the 3 steps.
+
 ## Run from source
 
 ```
@@ -23,7 +31,7 @@ bun install
 bun run tauri dev
 ```
 
-The file converter uses `src-tauri/converter/convert.py` (ships with the app; MIT, based on [converting-files](https://github.com/oaustegard/claude-skills/tree/main/converting-files) by Oskar Austegard, see `src-tauri/converter/LICENSE`). It needs Python 3 and the tools it calls:
+The file converter uses `src-tauri/converter/convert.py` (ships with the app; MIT, based on [converting-files](https://github.com/oaustegard/claude-skills/tree/main/converting-files) by Oskar Austegard, see `src-tauri/converter/LICENSE`). It needs Python 3 and the tools it calls (Mimi installs them on first use, or run):
 
 ```
 winget install JohnMacFarlane.Pandoc TheDocumentFoundation.LibreOffice ImageMagick.ImageMagick Gyan.FFmpeg

@@ -1,5 +1,5 @@
 // Mode sizes and shared icons (constants only).
-export type Mode = "idle" | "sleep" | "mini" | "card" | "home" | "alarms" | "notice" | "ring" | "tucked" | "spotify" | "gulp" | "convert" | "chew" | "ticket";
+export type Mode = "idle" | "sleep" | "mini" | "card" | "home" | "alarms" | "notice" | "ring" | "tucked" | "spotify" | "spsetup" | "gulp" | "convert" | "chew" | "ticket";
 
 export const SIZE: Record<Mode, { w: number; h: number; r: number; accent: string }> = {
   idle: { w: 132, h: 40, r: 20, accent: "#7CE8C3" },
@@ -12,6 +12,7 @@ export const SIZE: Record<Mode, { w: number; h: number; r: number; accent: strin
   ring: { w: 460, h: 96, r: 34, accent: "#FF4D5E" },
   tucked: { w: 72, h: 7, r: 4, accent: "#7CE8C3" },
   spotify: { w: 450, h: 112, r: 32, accent: "#1ED760" },
+  spsetup: { w: 450, h: 188, r: 30, accent: "#1ED760" }, // Spotify setup (spotify-setup.ts)
   // file converter (convert.ts): mouth open, pick panel (height from convert.ts), chewing, ticket
   gulp: { w: 150, h: 64, r: 30, accent: "#8FB8FF" },
   convert: { w: 380, h: 172, r: 30, accent: "#8FB8FF" },

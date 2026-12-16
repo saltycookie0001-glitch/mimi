@@ -107,13 +107,13 @@ fn next_on_days(planned: i64, days: &[u8]) -> Option<i64> {
 /// a calendar one is remembered as done, a one-time one is removed.
 fn finish(s: &mut Store, idx: usize) {
     let a = &mut s.alarms[idx];
-    if !a.days.is_empty() {
-        if let Some(next) = next_on_days(a.planned.unwrap_or(a.at), &a.days) {
-            a.at = next;
-            a.stage = 0;
-            a.planned = None;
-            return;
-        }
+    if !a.days.is_empty()
+        && let Some(next) = next_on_days(a.planned.unwrap_or(a.at), &a.days)
+    {
+        a.at = next;
+        a.stage = 0;
+        a.planned = None;
+        return;
     }
     let a = s.alarms.remove(idx);
     if a.source == "calendar" {

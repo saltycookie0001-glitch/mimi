@@ -1,12 +1,12 @@
 //! Spotify login in the browser (PKCE): opens the consent page and waits on a loopback port.
 
-use super::{config_path, enc, load, request_token, save, Spotify};
+use super::{enc, load, request_token, save, Spotify};
 use crate::media::base64;
 use sha2::{Digest, Sha256};
 use std::io::{Read, Write};
 use std::net::TcpListener;
 use std::time::{Duration, Instant};
-use tauri::AppHandle;
+use tauri::{AppHandle, Emitter};
 use tauri_plugin_opener::OpenerExt;
 
 /// Register exactly this redirect URI in the Spotify developer dashboard.
@@ -29,12 +29,9 @@ pub(super) async fn login(app: &AppHandle, sp: &Spotify) -> Result<(), String> {
     let mut cfg = load(app);
     let client_id = cfg.client_id.trim().to_string();
     if client_id.is_empty() {
-        // Make the file and show it, so the owner can paste the Client ID into it.
-        save(app, &cfg)?;
-        if let Some(p) = config_path(app) {
-            let _ = app.opener().reveal_item_in_dir(p);
-        }
-        return Err("Paste your Client ID into spotify.json".into());
+        // No Spotify app yet: Mimi shows its setup panel (spotify-setup.ts), also for the tray item.
+        let _ = app.emit("spotify-setup", ());
+        return Err("Set up Spotify in Mimi first.".into());
     }
     let verifier = random(48)?;
     let challenge = b64url(&Sha256::digest(verifier.as_bytes()));

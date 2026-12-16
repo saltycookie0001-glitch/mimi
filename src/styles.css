@@ -124,9 +124,9 @@ button.li:hover { background: #ffffff10; }
 #c-sleep:hover { background: #ffffff22; color: var(--txt); }
 #c-sleep.on { color: var(--accent); background: #ffffff10; }
 #alarms .row { gap: 8px; }
-#al-input, #al-cal-input { flex: 1; min-width: 0; height: 32px; border: 0; border-radius: 12px; padding: 0 12px; outline: none;
+#al-input, #al-cal-input, #ss-id { flex: 1; min-width: 0; height: 32px; border: 0; border-radius: 12px; padding: 0 12px; outline: none;
   background: #ffffff12; color: var(--txt); font: 700 12px Nunito, sans-serif; user-select: text; }
-#al-input:focus, #al-cal-input:focus { box-shadow: 0 0 0 2px var(--accent); }
+#al-input:focus, #al-cal-input:focus, #ss-id:focus { box-shadow: 0 0 0 2px var(--accent); }
 #al-input::placeholder, #al-cal-input::placeholder { color: #9C95A899; }
 .al-quick { margin-top: 8px; height: 26px; }
 #al-msg { font-size: 11px; text-align: right; }
@@ -266,3 +266,20 @@ button.li:hover { background: #ffffff10; }
 #al-in { font-size: 11px; flex-shrink: 0; }
 #al-in.bad { color: #FF6B7A; }
 .al-set { background: var(--accent) !important; color: var(--ink) !important; }
+/* Converter first use: one wide Install tile (convert.ts, missing tools). */
+#cv-tiles .tile.wide { grid-column: 1 / -1; }
+#cv-tiles .tile:disabled { cursor: default; background: #ffffff0D; color: var(--txt); transform: none; }
+#cv-tiles .tile:disabled small { color: inherit; opacity: .7; }
+/* Spotify setup panel (spotify-setup.ts) */
+.ss-steps { margin: 8px 0; padding: 0; list-style: none; counter-reset: ss; display: grid; gap: 6px; font: 700 12px Nunito, sans-serif; color: var(--dim); }
+.ss-steps li { display: flex; align-items: center; gap: 8px; min-height: 24px; }
+.ss-steps li::before { counter-increment: ss; content: counter(ss); flex: none; width: 18px; height: 18px; border-radius: 9px; display: grid; place-items: center;
+  background: #1ED76026; color: #1ED760; font-size: 11px; font-weight: 800; }
+#sp-setup .row > .t2 { margin-right: 10px; }
+.ss-steps code { color: var(--txt); font-size: 11px; user-select: text; }
+#ss-msg { min-height: 16px; margin-top: 6px; }
+#home-update { color: var(--accent); margin-right: 4px; }
+/* Greeting voice (voice.ts): the eyes bounce while Mimi talks. */
+#mimi.talking .eye { animation: talk .16s ease-in-out infinite alternate; }
+@keyframes talk { to { transform: scaleY(.6) translateY(2px); } }
+@media (prefers-reduced-motion: reduce) { #mimi.talking .eye { animation: none; } }

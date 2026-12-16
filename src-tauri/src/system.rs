@@ -62,10 +62,10 @@ fn is_fullscreen(own: usize) -> bool {
             return false; // full screen on another monitor does not cover Mimi
         }
         // Exclusive full-screen games and slide shows (checked only for Mimi's monitor).
-        if let Ok(s) = SHQueryUserNotificationState() {
-            if s == QUNS_RUNNING_D3D_FULL_SCREEN || s == QUNS_PRESENTATION_MODE {
-                return true;
-            }
+        if let Ok(s) = SHQueryUserNotificationState()
+            && (s == QUNS_RUNNING_D3D_FULL_SCREEN || s == QUNS_PRESENTATION_MODE)
+        {
+            return true;
         }
         // A maximized window also covers the monitor when the taskbar auto-hides; it is not full screen.
         if IsZoomed(fg).as_bool() || GetWindowLongW(fg, GWL_STYLE) as u32 & WS_THICKFRAME.0 != 0 {

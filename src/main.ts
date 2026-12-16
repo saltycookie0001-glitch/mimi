@@ -16,6 +16,9 @@ import * as sleep from "./sleep";
 type Media = { title: string; artist: string; app: string; playing: boolean; position: number; duration: number; art: string } | null;
 import { SIZE, ICON, type Mode } from "./consts";
 import * as spotmod from "./spotify-mode";
+import * as spsetup from "./spotify-setup";
+import * as update from "./update";
+import * as voice from "./voice";
 import * as convert from "./convert";
 
 const $ = <T extends HTMLElement>(s: string) => document.querySelector(s) as T;
@@ -25,7 +28,7 @@ const mMusic = $("#m-music"), mSpot = $("#m-spot"); // main menu tiles
 // Which element each mode shows, and its CSS display.
 const PANELS: [Mode, HTMLElement, string][] = [
   ["mini", mini, "flex"], ["card", card, "block"], ["home", $("#home"), "block"],
-  ["alarms", $("#alarms"), "block"], ["spotify", $("#spot"), "block"], ["convert", $("#conv"), "block"], ["chew", $("#chew"), "flex"], ["notice", $("#notice"), "flex"], ["ring", $("#ring"), "flex"],
+  ["alarms", $("#alarms"), "block"], ["spotify", $("#spot"), "block"], ["spsetup", $("#sp-setup"), "block"], ["convert", $("#conv"), "block"], ["chew", $("#chew"), "flex"], ["notice", $("#notice"), "flex"], ["ring", $("#ring"), "flex"],
 ];
 
 // ---- static DOM (icons are constants; media text only goes through textContent) ----
@@ -70,6 +73,7 @@ function wantedMode(): Mode {
   const cm = convert.mode();
   if (cm === "gulp" || (cm === "convert" && open)) return cm;
   if (cm === "chew" || cm === "ticket") return cm; // before the card: the ticket must fit in the window
+  if (open && spsetup.active()) return "spsetup";
   if (open && spotmod.active()) return "spotify";
   if (((open && showCard) || music.popping()) && media) return "card";
   if (open) return "home";
@@ -88,7 +92,7 @@ function render() {
   const s = SIZE[next];
   mimi.style.width = (next === "mini" && music.extraHeight() ? 310 : next === "tucked" && hovered ? 96 : s.w) + "px"; // wider for a lyric line
   mimi.style.height = (next === "tucked" && hovered ? 10 : next === "idle" && near ? 48 : next === "convert" ? convert.height() : next === "card" || next === "spotify" ? s.h + (next === "card" ? music.extraHeight() : 0) + spotify.extraHeight() : next === "alarms" ? alarm.panelHeight() : s.h) + "px";
-  mimi.classList.toggle("card", next === "card" || next === "alarms" || next === "spotify" || next === "convert" || next === "home");
+  mimi.classList.toggle("card", next === "card" || next === "alarms" || next === "spotify" || next === "convert" || next === "home" || next === "spsetup");
   mimi.classList.toggle("gulp", next === "gulp");
   mimi.classList.toggle("ringing", next === "ring");
   mimi.classList.toggle("tucked", next === "tucked");
@@ -118,9 +122,10 @@ function render() {
     // or the window can keep catching clicks under a cursor that is now outside Mimi.
     setTimeout(checkHover, 650); // after the .55 s size transition in styles.css
     const cardChanged = (mode === "card") !== (next === "card");
-    const leftSpot = mode === "spotify";
+    const leftSpot = mode === "spotify", leftSetup = mode === "spsetup" && next !== "spsetup";
     mode = next;
     if (leftSpot) spotmod.setActive(false); // Mimi closed or showed something else
+    if (leftSetup) spsetup.setActive(false);
     // After `mode = next`: cardShown can call render() again through the layout callback.
     if (cardChanged) spotify.cardShown(next === "card");
   }
@@ -200,7 +205,7 @@ listen<{ x: number; y: number }>("cursor", ({ payload: { x, y } }) => {
   const d = look(x, y);
   lastCur = { x, y };
   checkHover();
-  if (hovered && !tucked && mode !== "card" && mode !== "alarms" && mode !== "ring" && mode !== "spotify" && mode !== "convert") pet.stroke(x);
+  if (hovered && !tucked && mode !== "card" && mode !== "alarms" && mode !== "ring" && mode !== "spotify" && mode !== "spsetup" && mode !== "convert") pet.stroke(x);
   const n = d < 170 && !tucked;
   if (n !== near) { near = n; render(); }
 });
@@ -229,6 +234,7 @@ function closeMimi() {
   open = false;
   showCard = false;
   spotmod.setActive(false);
+  spsetup.setActive(false);
   convert.leftPick();
   alarm.closePanel(false);
   render();
@@ -288,12 +294,16 @@ convert.init({
   canEat: () => !tucked && mode !== "ring" && mode !== "alarms" && mode !== "notice",
   open: () => { open = true; },
 });
-// Main menu: Music shows the song card (only while something plays), Spotify needs a connected account.
+// Main menu: Music shows the song card (only while something plays).
 mMusic.addEventListener("click", () => { showCard = true; render(); });
-mSpot.addEventListener("click", () => { spotmod.setActive(true); open = true; render(); });
+// Spotify: the player when connected, else the setup panel (each user makes their own free Spotify app).
+mSpot.addEventListener("click", () => { open = true; if (spotify.connected()) spotmod.setActive(true); else spsetup.setActive(true); render(); });
+update.init();
+voice.init(mimi);
+spsetup.init({ layout: render, open: () => { open = true; }, done: () => { spotmod.setActive(true); render(); } });
 function menuButtons() {
   mMusic.style.display = media ? "" : "none";
-  mSpot.style.display = spotify.connected() ? "" : "none";
+  mSpot.querySelector("small")!.textContent = spotify.connected() ? "your player" : "connect";
 }
 for (const b of document.querySelectorAll(".spot-open")) b.addEventListener("click", () => { spotmod.setActive(!spotmod.active()); open = true; render(); });
 music.init(render, currentPos);

@@ -4,6 +4,10 @@ mod calendar;
 mod lyrics;
 mod media;
 mod convert;
+mod greeting;
+mod updater;
+#[cfg(windows)]
+mod convert_setup;
 #[cfg(windows)]
 mod drop;
 mod sleep;
@@ -113,8 +117,10 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     let auto = CheckMenuItem::with_id(app, "autostart", "Start with Windows", true, enabled, None::<&str>)?;
     let sp_label = |on: bool| if on { "Disconnect Spotify" } else { "Connect Spotify" };
     let sp_item = MenuItem::with_id(app, "spotify", sp_label(spotify::is_connected(app)), true, None::<&str>)?;
+    let voice = CheckMenuItem::with_id(app, "voice", "Greeting voice", true, greeting::enabled(app), None::<&str>)?;
+    let upd = MenuItem::with_id(app, "update", "Check for updates", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit Mimi", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&auto, &sp_item, &quit])?;
+    let menu = Menu::with_items(app, &[&auto, &voice, &sp_item, &upd, &quit])?;
     let item = sp_item.clone();
     app.listen("spotify-status", move |ev| {
         let on = ev.payload().contains("\"connected\":true");
@@ -126,6 +132,21 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     }
     tray.on_menu_event(move |app, ev| match ev.id().as_ref() {
         "quit" => app.exit(0),
+        "voice" => {
+            let _ = voice.set_checked(greeting::toggle(app));
+        }
+        "update" => {
+            let (app, upd) = (app.clone(), upd.clone());
+            let _ = upd.set_text("Checking…");
+            tauri::async_runtime::spawn(async move {
+                let text = match updater::check(&app).await {
+                    Ok(Some(v)) => format!("Update {v} ready: open Mimi"),
+                    Ok(None) => format!("Mimi {} is up to date", app.package_info().version),
+                    Err(_) => "Update check failed: try later".into(),
+                };
+                let _ = upd.set_text(text);
+            });
+        }
         "spotify" => {
             if spotify::is_connected(app) {
                 let _ = spotify::logout(app, &app.state::<spotify::Spotify>());
@@ -160,8 +181,9 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(convert::Converted::default())
-        .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, None))
+        .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec![greeting::AUTOSTART_ARG])))
         .manage(MediaTx(tx))
         .manage(spotify::Spotify::default())
         .invoke_handler(tauri::generate_handler![
@@ -181,10 +203,19 @@ pub fn run() {
             sleep::sleep_timer_now,
             spotify::spotify_login,
             spotify::spotify_logout,
+            spotify::spotify_set_client,
+            spotify::spotify_dashboard,
+            updater::update_pending,
+            updater::update_install,
+            greeting::greeting,
             spotify::spotify_api,
             convert::convert_file,
             convert::convert_browse,
             convert::convert_open,
+            #[cfg(windows)]
+            convert_setup::convert_tools,
+            #[cfg(windows)]
+            convert_setup::convert_install,
             #[cfg(windows)]
             drop::drop_attach
         ])
@@ -202,7 +233,8 @@ pub fn run() {
             media::spawn(app.handle().clone(), rx);
             sleep::spawn(app.handle().clone(), sleep_tx);
             autostart_default(app.handle());
-            build_tray(app.handle())?; // after autostart_default: the tick shows the real state
+            build_tray(app.handle())?;
+            updater::spawn(app.handle()); // after autostart_default: the tick shows the real state
             register_hotkey(app.handle());
             Ok(())
         })

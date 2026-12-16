@@ -84,6 +84,30 @@ pub fn spotify_status(app: AppHandle) -> Status {
     status_of(&load(&app))
 }
 
+/// Saves the Client ID from the setup panel (spotify-setup.ts). Not a secret: PKCE needs no client secret.
+#[tauri::command]
+pub fn spotify_set_client(app: AppHandle, id: String) -> Result<(), String> {
+    let id = id.trim();
+    if id.len() != 32 || !id.chars().all(|c| c.is_ascii_hexdigit()) {
+        return Err("A Client ID has 32 letters and numbers. Copy it again from the Spotify app page.".into());
+    }
+    let mut cfg = load(&app);
+    if cfg.client_id != id {
+        cfg.client_id = id.to_string();
+        cfg.refresh_token.clear(); // a new app needs a new login
+    }
+    save(&app, &cfg)?;
+    let _ = app.emit("spotify-status", status_of(&cfg));
+    Ok(())
+}
+
+/// Opens the Spotify developer dashboard (a fixed address) in the browser.
+#[tauri::command]
+pub fn spotify_dashboard(app: AppHandle) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    app.opener().open_url("https://developer.spotify.com/dashboard", None::<&str>).map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 pub async fn spotify_login(app: AppHandle) -> Result<(), String> {
     connect(app).await

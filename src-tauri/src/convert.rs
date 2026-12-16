@@ -3,6 +3,7 @@
 //! ImageMagick, FFmpeg). The result is saved next to the original.
 
 use std::path::{Path, PathBuf};
+use crate::convert_setup::{fresh_path, hidden, python};
 use std::process::Command;
 use std::sync::Mutex;
 use tauri::{path::BaseDirectory, AppHandle, Manager, State};
@@ -17,7 +18,7 @@ pub struct Converted(Mutex<Option<PathBuf>>);
 // Upgrade: port the routing to Rust and bundle the script with the installer.
 /// The converter script that ships with Mimi (src-tauri/converter/convert.py, MIT, see converter/LICENSE).
 /// Order: the copy bundled with the installed app, the source tree (dev runs), the owner's skill folder.
-fn script(app: &AppHandle) -> Result<PathBuf, String> {
+pub(crate) fn script(app: &AppHandle) -> Result<PathBuf, String> {
     let bundled = app.path().resolve("converter/convert.py", BaseDirectory::Resource).ok();
     let source = Some(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("converter").join("convert.py"));
     let skill = std::env::var_os("USERPROFILE").map(|h| PathBuf::from(h).join(r".dsh\skills\converting-files\scripts\convert.py"));
@@ -37,15 +38,6 @@ fn free_path(input: &Path, target: &str) -> PathBuf {
     out
 }
 
-fn hidden(cmd: &mut Command) -> &mut Command {
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW: no console flash
-    }
-    cmd
-}
-
 /// Every target that convert.ts offers. Nothing else (for example exe or bat) is accepted.
 const TARGETS: &[&str] = &[
     "pdf", "docx", "odt", "txt", "md", "html", "rtf", "epub", "csv", "xlsx", "ods", "pptx", "odp", "png", "jpg", "webp",
@@ -54,21 +46,17 @@ const TARGETS: &[&str] = &[
 
 fn run(script: PathBuf, input: PathBuf, target: String) -> Result<PathBuf, String> {
     let out = free_path(&input, &target);
-    let mut last = String::from("Python was not found.");
-    for py in ["python", "py"] {
-        let res = hidden(Command::new(py).arg("-X").arg("utf8").arg(&script).arg(&input).arg(&out)).output();
-        let Ok(o) = res else { continue };
-        if o.status.success() && out.is_file() {
-            return Ok(out);
-        }
-        // 9009: the Microsoft Store "python" alias, which only says "Python was not found".
-        if o.status.code() == Some(9009) {
-            continue;
-        }
-        let err = String::from_utf8_lossy(&o.stderr);
-        last = err.lines().rfind(|l| !l.trim().is_empty()).unwrap_or("The conversion failed.").to_string();
-        break; // Python ran: its error is the answer, do not try the next launcher
+    // A fresh PATH: tools that Mimi installed a minute ago (convert_setup.rs) are found too.
+    let path = fresh_path();
+    let py = python(&path).ok_or("Python is missing: open the converter and click Install.")?;
+    let o = hidden(Command::new(py).env("PATH", &path).arg("-X").arg("utf8").arg(&script).arg(&input).arg(&out))
+        .output()
+        .map_err(|e| e.to_string())?;
+    if o.status.success() && out.is_file() {
+        return Ok(out);
     }
+    let err = String::from_utf8_lossy(&o.stderr);
+    let last = err.lines().rfind(|l| !l.trim().is_empty()).unwrap_or("The conversion failed.");
     Err(last.chars().take(160).collect())
 }
 

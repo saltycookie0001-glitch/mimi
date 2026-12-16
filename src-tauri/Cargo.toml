@@ -1,6 +1,6 @@
 [package]
 name = "mimi"
-version = "0.1.0"
+version = "0.2.2"
 description = "Mimi, a Dynamic Island with eyes for Windows"
 authors = ["Mimi contributors"]
 edition = "2024"
@@ -30,12 +30,13 @@ chrono = { version = "0.4.46", default-features = false, features = ["clock", "s
 chrono-tz = "0.10.4"
 tauri-plugin-global-shortcut = "2.4.1"
 tauri-plugin-dialog = "2"
+tauri-plugin-updater = "2"
 url = "2" # already in the tree through reqwest; calendar.rs checks the host type
 
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.101", features = ["Media_Control", "Foundation", "Storage_Streams", "Win32_System_WinRT", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_Variant", "Win32_Media_Audio", "Win32_Media_Audio_Endpoints", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "Win32_Graphics_Gdi", "Win32_Devices_DeviceAndDriverInstallation", "Win32_Devices_Properties", "Networking_Connectivity"] }
 # The same windows version wry uses (already compiled): Mimi's own file-drop target (src/drop.rs).
-w62 = { package = "windows", version = "0.62", features = ["Win32_Foundation", "Win32_System_Com", "Win32_System_Ole", "Win32_System_SystemServices", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+w62 = { package = "windows", version = "0.62", features = ["Win32_Foundation", "Win32_System_Com", "Win32_System_Ole", "Win32_System_Registry", "Win32_System_SystemServices", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 windows-core = "0.62"
 
 

@@ -18,6 +18,10 @@ const GROUPS: [string[], [string, string][]][] = [
   [["mp3", "wav", "flac", "ogg", "oga", "m4a", "aac", "opus", "wma"], [["mp3", "plays anywhere"], ["wav", "no loss, big"], ["flac", "no loss"], ["m4a", "Apple"], ["ogg", "open"], ["opus", "tiny voice"]]],
   [["mp4", "mkv", "webm", "mov", "avi", "flv", "m4v"], [["mp4", "plays anywhere"], ["gif", "animation"], ["mp3", "just the sound"], ["webm", "web"], ["mkv", "keep all"], ["mov", "Apple"], ["png", "one picture"]]],
 ];
+// The tools each group above needs (index for index), besides Python. convert_setup.rs installs them.
+// Sheets -> md/html go through Pandoc; an image -> mp4 (gif only) needs FFmpeg.
+const NEED = [["pandoc", "libreoffice"], ["libreoffice", "pandoc"], ["libreoffice"], ["libreoffice"], ["imagemagick", "ffmpeg"], ["ffmpeg"], ["ffmpeg"]];
+const LABEL: Record<string, string> = { python: "Python", pandoc: "Pandoc", libreoffice: "LibreOffice", imagemagick: "ImageMagick", ffmpeg: "FFmpeg" };
 const SAME: Record<string, string> = { jpeg: "jpg", htm: "html", markdown: "md", tif: "tiff" };
 const TILE_ROW = 58, SHOWN = 5;
 
@@ -28,6 +32,7 @@ const tkIc = $("#tk-ic"), tkName = $("#tk-name"), tkSub = $("#tk-sub"), tkOpen =
 
 let phase: Phase = "", gulping = false, file = "", more = false;
 let result = { name: "", ext: "", sub: "", ok: true };
+let tools: string[] | null = null, setup = "", setupErr = "";
 let ticketTimer = 0, gulpTimer = 0, hooks = { layout: () => {}, open: () => {}, canEat: () => true };
 
 const base = (p: string) => p.split(/[\\/]/).pop() || p;
@@ -47,6 +52,28 @@ function targets(src: string): [string, string][] {
   return list;
 }
 
+/** Tools this file type needs that the PC does not have (empty until the check is back). */
+function missing(src: string): string[] {
+  const i = GROUPS.findIndex(([from]) => from.includes(src));
+  if (i < 0 || !tools) return [];
+  return ["python", ...NEED[i]].filter((t) => !tools!.includes(t));
+}
+function checkTools() {
+  invoke<{ have: string[] }>("convert_tools").then((t) => { tools = t.have; paint(); hooks.layout(); }, () => {});
+}
+async function install(names: string[]) {
+  if (setup) return;
+  setup = "Starting…"; setupErr = "";
+  paint();
+  try {
+    tools = (await invoke<{ have: string[] }>("convert_install", { tools: names })).have;
+  } catch (e) {
+    setupErr = String(e).slice(0, 80);
+  }
+  setup = "";
+  paint(); hooks.layout();
+}
+
 export function mode(): ConvMode | null {
   // With the pick panel open, Mimi keeps its size and lights the drop box (the target stays under the cursor).
   if (gulping && phase !== "pick") return "gulp";
@@ -58,7 +85,7 @@ export function mood(m: string) {
 /** Height of the pick panel (the "convert" mode). */
 export function height() {
   if (!file) return 172;
-  const n = Math.min(targets(extOf(file)).length, more ? 99 : SHOWN + 1);
+  const n = missing(extOf(file)).length ? 1 : Math.min(targets(extOf(file)).length, more ? 99 : SHOWN + 1);
   return 92 + Math.max(1, Math.ceil(n / 3)) * TILE_ROW;
 }
 /** main.ts calls this when Mimi leaves the pick panel (the mouse left): drop the half-done pick. */
@@ -77,9 +104,23 @@ function paint() {
   drop.style.display = file ? "none" : "";
   drop.classList.toggle("hot", gulping);
   drop.textContent = gulping ? "Yum! Let go" : "Drop it on me";
+  const miss = list.length ? missing(src) : [];
+  if (miss.length) {
+    // First use on this PC: one tile installs what this file type needs (free, once).
+    title.textContent = "I need a few tools first";
+    const what = miss.map((t) => LABEL[t]).join(", ");
+    const b = tile(setup ? "Installing…" : "Install", setup || setupErr || `${what} · free, one time`, () => install(miss));
+    b.disabled = !!setup;
+    b.classList.add("wide");
+    tiles.replaceChildren(b);
+    return paintRest();
+  }
   const shown = more || list.length <= SHOWN + 1 ? list : list.slice(0, SHOWN);
   tiles.replaceChildren(...shown.map(([t, what]) => tile(t.toUpperCase(), what, () => go(t))));
   if (shown.length < list.length) tiles.append(tile("More", `${list.length - SHOWN} other types`, () => { more = true; paint(); hooks.layout(); }));
+  paintRest();
+}
+function paintRest() {
   chewText.textContent = phase === "chew" ? `chewing ${base(file)}…` : "";
   mimi.classList.toggle("chewing", phase === "chew");
   ticket.classList.toggle("on", phase === "ticket");
@@ -101,6 +142,7 @@ function tile(big: string, small: string, onClick: () => void) {
 
 function choose(path: string) {
   file = path; more = false; phase = "pick";
+  checkTools();
   hideTicket();
   hooks.open();
   paint(); hooks.layout();
@@ -131,6 +173,11 @@ function hideTicket() {
 export function init(h: typeof hooks) {
   hooks = h;
   paint();
+  checkTools();
+  void listen<{ name: string; n: number; total: number }>("conv-setup", ({ payload: p }) => {
+    if (setup) setup = `${p.name} (${p.n} of ${p.total})… a few minutes`; // a late event must not undo the end
+    paint();
+  });
   for (const b of document.querySelectorAll(".conv-open")) b.addEventListener("click", () => { file = ""; phase = "pick"; hooks.open(); paint(); hooks.layout(); });
   // Back: leave the pick panel; Mimi stays open and shows Spotify, the music card or home again.
   $("#cv-back").addEventListener("click", () => { phase = ""; file = ""; more = false; paint(); hooks.layout(); });
