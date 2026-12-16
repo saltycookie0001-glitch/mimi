@@ -115,9 +115,10 @@ function render() {
       if (on) setTimeout(() => el.classList.add("show"), 180);
     }
     if (!(mode === "idle" && next === "sleep") && !(mode === "sleep" && next === "idle") && next !== "tucked" && mode !== "tucked") {
-      mimi.animate(
-        [{ transform: "scale(1,1)" }, { transform: "scale(1.05,.88)" }, { transform: "scale(.98,1.05)" }, { transform: "scale(1,1)" }],
-        { duration: 620, easing: "ease-out" },
+      // Only the eyes bounce (owner's wish): the island and the open menu stay still.
+      faceWrap.querySelector(".face")?.animate(
+        [{ transform: "scale(1,1)" }, { transform: "scale(1.15,.75)" }, { transform: "scale(.94,1.12)" }, { transform: "scale(1,1)" }],
+        { duration: 620, easing: "ease-out", composite: "add" },
       );
     }
     // Rust sends the cursor only when it moves: after a shrink, test the hover again,

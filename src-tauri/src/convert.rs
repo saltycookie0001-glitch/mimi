@@ -44,11 +44,8 @@ const TARGETS: &[&str] = &[
     "avif", "ico", "gif", "bmp", "tiff", "mp4", "mp3", "wav", "flac", "m4a", "ogg", "opus", "webm", "mkv", "mov",
 ];
 
-fn run(script: PathBuf, input: PathBuf, target: String) -> Result<PathBuf, String> {
+fn run(py: PathBuf, path: String, script: PathBuf, input: PathBuf, target: String) -> Result<PathBuf, String> {
     let out = free_path(&input, &target);
-    // A fresh PATH: tools that Mimi installed a minute ago (convert_setup.rs) are found too.
-    let path = fresh_path();
-    let py = python(&path).ok_or("Python is missing: open the converter and click Install.")?;
     let o = hidden(Command::new(py).env("PATH", &path).arg("-X").arg("utf8").arg(&script).arg(&input).arg(&out))
         .output()
         .map_err(|e| e.to_string())?;
@@ -73,7 +70,10 @@ pub async fn convert_file(app: AppHandle, input: String, target: String, done: S
         return Err("That file is gone.".into());
     }
     let script = script(&app)?;
-    let out = tauri::async_runtime::spawn_blocking(move || run(script, input, target)).await.map_err(|e| e.to_string())??;
+    // A fresh PATH: tools that Mimi installed a minute ago (convert_setup.rs) are found too.
+    let path = fresh_path();
+    let py = python(&app, &path).ok_or("Python is missing: open the converter and click Install.")?;
+    let out = tauri::async_runtime::spawn_blocking(move || run(py, path, script, input, target)).await.map_err(|e| e.to_string())??;
     let bytes = std::fs::metadata(&out).map(|m| m.len()).unwrap_or(0);
     *done.0.lock().unwrap() = Some(out.clone());
     Ok((out.to_string_lossy().into_owned(), bytes))
