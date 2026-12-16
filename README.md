@@ -17,7 +17,13 @@ bun install
 bun run tauri dev
 ```
 
-The file converter also needs Python 3, the `converting-files` script at `%USERPROFILE%\.dsh\skills\converting-files\scripts\convert.py` (not in this repo yet), and the tools it calls: Pandoc, LibreOffice, ImageMagick and FFmpeg.
+The file converter uses `src-tauri/converter/convert.py` (ships with the app; MIT, based on [converting-files](https://github.com/oaustegard/claude-skills/tree/main/converting-files) by Oskar Austegard, see `src-tauri/converter/LICENSE`). It needs Python 3 and the tools it calls:
+
+```
+winget install JohnMacFarlane.Pandoc TheDocumentFoundation.LibreOffice ImageMagick.ImageMagick Gyan.FFmpeg
+```
+
+Check what it finds with `python src-tauri/converter/convert.py --check`.
 
 ## Privacy
 

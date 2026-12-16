@@ -39,6 +39,7 @@
   },
   "bundle": {
     "active": true,
+    "resources": ["converter/convert.py", "converter/LICENSE"],
     "targets": "all",
     "icon": [
       "icons/32x32.png",

@@ -5,7 +5,7 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Mutex;
-use tauri::{AppHandle, Manager, State};
+use tauri::{path::BaseDirectory, AppHandle, Manager, State};
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
 
@@ -15,10 +15,13 @@ pub struct Converted(Mutex<Option<PathBuf>>);
 
 // ponytail: Mimi needs Python and the skill at ~/.dsh/skills/converting-files.
 // Upgrade: port the routing to Rust and bundle the script with the installer.
-fn script() -> Result<PathBuf, String> {
-    let home = std::env::var_os("USERPROFILE").ok_or("USERPROFILE is not set")?;
-    let p = PathBuf::from(home).join(r".dsh\skills\converting-files\scripts\convert.py");
-    if p.is_file() { Ok(p) } else { Err("The converter skill is missing (~/.dsh/skills/converting-files).".into()) }
+/// The converter script that ships with Mimi (src-tauri/converter/convert.py, MIT, see converter/LICENSE).
+/// Order: the copy bundled with the installed app, the source tree (dev runs), the owner's skill folder.
+fn script(app: &AppHandle) -> Result<PathBuf, String> {
+    let bundled = app.path().resolve("converter/convert.py", BaseDirectory::Resource).ok();
+    let source = Some(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("converter").join("convert.py"));
+    let skill = std::env::var_os("USERPROFILE").map(|h| PathBuf::from(h).join(r".dsh\skills\converting-files\scripts\convert.py"));
+    [bundled, source, skill].into_iter().flatten().find(|p| p.is_file()).ok_or_else(|| "The converter script is missing.".into())
 }
 
 /// `name.ext` next to the input; `name (2).ext` and so on when that exists.
@@ -49,8 +52,7 @@ const TARGETS: &[&str] = &[
     "avif", "ico", "gif", "bmp", "tiff", "mp4", "mp3", "wav", "flac", "m4a", "ogg", "opus", "webm", "mkv", "mov",
 ];
 
-fn run(input: PathBuf, target: String) -> Result<PathBuf, String> {
-    let script = script()?;
+fn run(script: PathBuf, input: PathBuf, target: String) -> Result<PathBuf, String> {
     let out = free_path(&input, &target);
     let mut last = String::from("Python was not found.");
     for py in ["python", "py"] {
@@ -72,7 +74,7 @@ fn run(input: PathBuf, target: String) -> Result<PathBuf, String> {
 
 /// Converts `input` to `target` (an extension). Returns the new file's path and size in bytes.
 #[tauri::command]
-pub async fn convert_file(input: String, target: String, done: State<'_, Converted>) -> Result<(String, u64), String> {
+pub async fn convert_file(app: AppHandle, input: String, target: String, done: State<'_, Converted>) -> Result<(String, u64), String> {
     let target = target.to_ascii_lowercase();
     if !TARGETS.contains(&target.as_str()) {
         return Err("Unknown file type.".into());
@@ -82,7 +84,8 @@ pub async fn convert_file(input: String, target: String, done: State<'_, Convert
     if !input.is_absolute() || !input.is_file() {
         return Err("That file is gone.".into());
     }
-    let out = tauri::async_runtime::spawn_blocking(move || run(input, target)).await.map_err(|e| e.to_string())??;
+    let script = script(&app)?;
+    let out = tauri::async_runtime::spawn_blocking(move || run(script, input, target)).await.map_err(|e| e.to_string())??;
     let bytes = std::fs::metadata(&out).map(|m| m.len()).unwrap_or(0);
     *done.0.lock().unwrap() = Some(out.clone());
     Ok((out.to_string_lossy().into_owned(), bytes))
