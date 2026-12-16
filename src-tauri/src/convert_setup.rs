@@ -4,7 +4,7 @@
 use serde::Serialize;
 use std::path::PathBuf;
 use std::process::Command;
-use tauri::{AppHandle, Emitter};
+use tauri::{path::BaseDirectory, AppHandle, Emitter, Manager};
 
 /// The only packages Mimi installs. The page names a tool; it can never pass a package id.
 const PKG: &[(&str, &str, &str)] = &[
@@ -61,9 +61,14 @@ fn reg_path(root: w62::Win32::System::Registry::HKEY, key: &str) -> String {
     String::from_utf16_lossy(&buf[..n])
 }
 
-/// A Python 3 that runs: on PATH (not the Microsoft Store alias), or where its installer puts it.
-pub fn python(path: &str) -> Option<PathBuf> {
-    let mut cands: Vec<PathBuf> = vec!["python".into(), "py".into()];
+/// A Python 3 that runs. First the embeddable Python that ships with Mimi (src-tauri/python,
+/// scripts/fetch-python.ts), so users need no Python install; then PATH (not the Microsoft Store
+/// alias) and the folders Python's installer uses.
+pub fn python(app: &AppHandle, path: &str) -> Option<PathBuf> {
+    let bundled = app.path().resolve("python/python.exe", BaseDirectory::Resource).ok();
+    let source = Some(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("python").join("python.exe"));
+    let mut cands: Vec<PathBuf> = [bundled, source].into_iter().flatten().filter(|p| p.is_file()).collect();
+    cands.extend(["python".into(), "py".into()]);
     for base in [std::env::var("LOCALAPPDATA").map(|l| format!(r"{l}\Programs\Python")), std::env::var("ProgramFiles")] {
         let Ok(base) = base else { continue };
         // "Python313" -> 313: the newest first (a text sort would put Python39 before Python313).
@@ -85,7 +90,7 @@ fn has_winget() -> bool {
 fn check(app: &AppHandle) -> Tools {
     let path = fresh_path();
     let mut have = vec![];
-    let Some(py) = python(&path) else { return Tools { have, winget: has_winget() } };
+    let Some(py) = python(app, &path) else { return Tools { have, winget: has_winget() } };
     have.push("python".to_string());
     if let Ok(script) = crate::convert::script(app) {
         let out = hidden(Command::new(py).env("PATH", &path).args(["-X", "utf8"]).arg(script).arg("--check")).output();
@@ -122,24 +127,53 @@ pub async fn convert_install(app: AppHandle, tools: Vec<String>) -> Result<Tools
             return Err("winget is missing: install \"App Installer\" from the Microsoft Store.".to_string());
         }
         let total = picks.len();
+        let mut notes: Vec<(String, Option<i32>, String)> = vec![];
         for (i, (_, id, label)) in picks.iter().enumerate() {
             let _ = app.emit("conv-setup", serde_json::json!({ "name": label, "n": i + 1, "total": total }));
-            let args = ["install", "--id", id, "-e", "--source", "winget", "--silent", "--accept-package-agreements", "--accept-source-agreements", "--disable-interactivity"];
+            // No --disable-interactivity: winget before 1.4 rejects it, and then nothing installs.
+            let args = ["install", "--id", id, "-e", "--source", "winget", "--silent", "--accept-package-agreements", "--accept-source-agreements"];
             // The exit code is not trusted ("already installed" is not 0): the check below is the answer.
             // At most 20 minutes per tool (a stalled download, an unanswered permission prompt).
-            let null = || std::process::Stdio::null();
-            if let Ok(mut child) = hidden(Command::new("winget").args(args).stdout(null()).stderr(null())).spawn() {
+            // winget's own words, kept for the error message (written to a file: no pipe can fill up).
+            let log = std::env::temp_dir().join(format!("mimi-winget-{}.log", std::process::id()));
+            let out = std::fs::File::create(&log).ok();
+            let mut cmd = Command::new("winget");
+            cmd.args(args).stdin(std::process::Stdio::null());
+            if let Some(f) = out.as_ref().and_then(|f| f.try_clone().ok()) {
+                cmd.stdout(f);
+            }
+            if let Some(f) = out {
+                cmd.stderr(f);
+            }
+            if let Ok(mut child) = hidden(&mut cmd).spawn() {
                 let end = std::time::Instant::now() + std::time::Duration::from_secs(20 * 60);
                 while matches!(child.try_wait(), Ok(None)) && std::time::Instant::now() < end {
                     std::thread::sleep(std::time::Duration::from_millis(500));
                 }
                 let _ = child.kill();
-                let _ = child.wait();
+                let code = child.wait().ok().and_then(|s| s.code());
+                let text = std::fs::read_to_string(&log).unwrap_or_default();
+                // The last real line (winget draws progress bars with \r and block characters).
+                let line = text.lines().flat_map(|l| l.split('\r')).map(str::trim)
+                    .rfind(|l| l.chars().any(|c| c.is_alphabetic()) && !l.contains('█') && !l.contains('▒'))
+                    .unwrap_or("").to_string();
+                notes.push((label.to_string(), code, line));
+            } else {
+                notes.push((label.to_string(), None, "winget did not start".into()));
             }
+            let _ = std::fs::remove_file(&log);
         }
         let t = check(&app);
         match picks.iter().find(|(n, ..)| !t.have.iter().any(|h| h == n)) {
-            Some((_, _, label)) => Err(format!("{label} did not install. Try again, or install it from its website.")),
+            Some((_, _, label)) => {
+                // Show winget's reason, so the user (and a bug report) can see what went wrong.
+                let why = notes.iter().find(|(l, ..)| l == label).map(|(_, code, line)| match code {
+                    Some(c) if !line.is_empty() => format!(" winget: {line} (code {c})"),
+                    Some(c) => format!(" winget code {c}."),
+                    None => format!(" {line}."),
+                }).unwrap_or_default();
+                Err(format!("{label} did not install.{why}").chars().take(220).collect())
+            }
             None => Ok(t),
         }
     })

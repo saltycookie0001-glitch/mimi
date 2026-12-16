@@ -20,7 +20,7 @@ The installer is not code-signed, so Windows SmartScreen may say "Windows protec
 
 **Greeting voice:** Mimi says hello when Windows starts ("Good morning!", "Good afternoon!", "Good evening!"), and introduces herself the very first time. Turn it off in the tray menu ("Greeting voice"). The voice was made with [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) (Apache-2.0).
 
-**File converter:** the first time you convert a type of file, Mimi offers to install the free tools it needs (Python, Pandoc, LibreOffice, ImageMagick or FFmpeg) with winget. LibreOffice is large (about 350 MB) and Windows may ask for permission.
+**File converter:** Python ships with Mimi (the official embeddable Python, fetched and signature-checked at build time by `scripts/fetch-python.ts`). The first time you convert a type of file, Mimi offers to install the free tools it needs (Pandoc, LibreOffice, ImageMagick or FFmpeg) with winget. LibreOffice is large (about 350 MB) and Windows may ask for permission.
 
 **Spotify:** you can see and control what plays in the Spotify app with no setup (Music card). The full Spotify panel needs Spotify Premium and your own free Spotify developer app, because Spotify allows only 5 users per app. Click Spotify on the main menu: Mimi shows the 3 steps.
 

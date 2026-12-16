@@ -33,3 +33,6 @@ HANDOFF.md
 spotify.json
 calendar.json
 alarms.json
+
+# Embeddable Python, downloaded by scripts/fetch-python.ts
+src-tauri/python/
