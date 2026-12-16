@@ -5,6 +5,7 @@ mod lyrics;
 mod media;
 mod convert;
 mod greeting;
+mod settings;
 mod updater;
 #[cfg(windows)]
 mod convert_setup;
@@ -119,8 +120,16 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     let sp_item = MenuItem::with_id(app, "spotify", sp_label(spotify::is_connected(app)), true, None::<&str>)?;
     let voice = CheckMenuItem::with_id(app, "voice", "Greeting voice", true, greeting::enabled(app), None::<&str>)?;
     let upd = MenuItem::with_id(app, "update", "Check for updates", true, None::<&str>)?;
+    let set = MenuItem::with_id(app, "settings", "Settings…", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit Mimi", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&auto, &voice, &sp_item, &upd, &quit])?;
+    let menu = Menu::with_items(app, &[&set, &auto, &voice, &sp_item, &upd, &quit])?;
+    // A change in the Settings panel ticks the tray items too.
+    let (v2, a2) = (voice.clone(), auto.clone());
+    app.listen("settings", move |ev| {
+        let p = ev.payload();
+        let _ = v2.set_checked(p.contains("\"voice\":true"));
+        let _ = a2.set_checked(p.contains("\"autostart\":true"));
+    });
     let item = sp_item.clone();
     app.listen("spotify-status", move |ev| {
         let on = ev.payload().contains("\"connected\":true");
@@ -132,8 +141,12 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     }
     tray.on_menu_event(move |app, ev| match ev.id().as_ref() {
         "quit" => app.exit(0),
+        "settings" => {
+            let _ = app.emit("open-settings", ());
+        }
         "voice" => {
             let _ = voice.set_checked(greeting::toggle(app));
+            settings::changed(app);
         }
         "update" => {
             let (app, upd) = (app.clone(), upd.clone());
@@ -162,11 +175,13 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
         "autostart" => {
             let al = app.autolaunch();
             let on = al.is_enabled().unwrap_or(false);
-            let res = if on { al.disable() } else { al.enable() };
+            // A dev build must never put target\debug\mimi.exe into Windows startup.
+            let res = if on { al.disable() } else if cfg!(debug_assertions) { Ok(()) } else { al.enable() };
             if let Err(e) = res {
                 eprintln!("mimi: autostart change failed: {e}");
             }
             let _ = auto.set_checked(al.is_enabled().unwrap_or(on));
+            settings::changed(app);
         }
         _ => {}
     })
@@ -208,6 +223,9 @@ pub fn run() {
             updater::update_pending,
             updater::update_install,
             greeting::greeting,
+            settings::settings_get,
+            settings::settings_set,
+            updater::update_check,
             spotify::spotify_api,
             convert::convert_file,
             convert::convert_browse,

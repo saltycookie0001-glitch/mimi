@@ -124,9 +124,9 @@ button.li:hover { background: #ffffff10; }
 #c-sleep:hover { background: #ffffff22; color: var(--txt); }
 #c-sleep.on { color: var(--accent); background: #ffffff10; }
 #alarms .row { gap: 8px; }
-#al-input, #al-cal-input, #ss-id { flex: 1; min-width: 0; height: 32px; border: 0; border-radius: 12px; padding: 0 12px; outline: none;
+#al-input, #al-cal-input, #ss-id, #st-cal-in { flex: 1; min-width: 0; height: 32px; border: 0; border-radius: 12px; padding: 0 12px; outline: none;
   background: #ffffff12; color: var(--txt); font: 700 12px Nunito, sans-serif; user-select: text; }
-#al-input:focus, #al-cal-input:focus, #ss-id:focus { box-shadow: 0 0 0 2px var(--accent); }
+#al-input:focus, #al-cal-input:focus, #ss-id:focus, #st-cal-in:focus { box-shadow: 0 0 0 2px var(--accent); }
 #al-input::placeholder, #al-cal-input::placeholder { color: #9C95A899; }
 .al-quick { margin-top: 8px; height: 26px; }
 #al-msg { font-size: 11px; text-align: right; }
@@ -283,3 +283,15 @@ button.li:hover { background: #ffffff10; }
 #mimi.talking .eye { animation: talk .16s ease-in-out infinite alternate; }
 @keyframes talk { to { transform: scaleY(.6) translateY(2px); } }
 @media (prefers-reduced-motion: reduce) { #mimi.talking .eye { animation: none; } }
+/* Settings panel (settings.ts) */
+.st-list { display: grid; gap: 2px; margin-top: 6px; }
+.st-row { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 4px 0 6px; font: 800 13px Nunito, sans-serif; cursor: default; }
+.st-row small { display: block; font-weight: 600; font-size: 11px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.st-row > .grow { min-width: 0; }
+#home-set { margin-left: 4px; }
+/* An on/off switch from a checkbox */
+.sw { appearance: none; flex: none; width: 36px; height: 20px; margin: 0; border-radius: 10px; background: #ffffff1f; position: relative; cursor: pointer; transition: background .2s; }
+.sw::after { content: ''; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: var(--dim); transition: transform .2s var(--spring), background .2s; }
+.sw:checked { background: var(--accent); }
+.sw:checked::after { transform: translateX(16px); background: var(--ink); }
+.sw:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
