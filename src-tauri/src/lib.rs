@@ -1,0 +1,189 @@
+mod alarms;
+mod audio;
+mod calendar;
+mod lyrics;
+mod media;
+mod convert;
+#[cfg(windows)]
+mod drop;
+mod sleep;
+mod spotify;
+mod status;
+mod system;
+
+use serde::Serialize;
+use std::{sync::mpsc, thread, time::Duration};
+use tauri::{
+    AppHandle, Emitter, Listener, Manager, PhysicalPosition, State, WebviewWindow,
+    menu::{CheckMenuItem, Menu, MenuItem},
+    tray::TrayIconBuilder,
+};
+use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
+use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
+
+/// Ctrl+Alt+M tucks Mimi away or brings it back (the page owns the tuck state).
+/// If another program already owns the keys, Mimi runs without the hotkey.
+fn register_hotkey(app: &AppHandle) {
+    let keys = Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyM);
+    let plugin = tauri_plugin_global_shortcut::Builder::new()
+        .with_handler(move |app, sc, ev| {
+            if *sc == keys && ev.state() == ShortcutState::Pressed {
+                let _ = app.emit("hotkey-tuck", ());
+            }
+        })
+        .build();
+    // ponytail: the error only goes to stderr, which a release build does not show.
+    // Upgrade: show it in the future Settings panel.
+    let res = app
+        .plugin(plugin)
+        .map_err(|e| e.to_string())
+        .and_then(|_| app.global_shortcut().register(keys).map_err(|e| e.to_string()));
+    if let Err(e) = res {
+        eprintln!("mimi: Ctrl+Alt+M hotkey not available: {e}");
+    }
+}
+
+/// Sends play/pause/skip/seek actions to the media thread.
+struct MediaTx(mpsc::Sender<String>);
+
+#[tauri::command]
+fn media_control(action: String, tx: State<MediaTx>) {
+    let _ = tx.0.send(action);
+}
+
+#[derive(Clone, Serialize, PartialEq)]
+struct Cursor {
+    x: f64,
+    y: f64,
+}
+
+/// Puts the window at the top center of the primary monitor.
+fn place_window(win: &WebviewWindow) -> tauri::Result<()> {
+    if let Some(m) = win.primary_monitor()? {
+        let size = win.outer_size()?;
+        let x = m.position().x + (m.size().width as i32 - size.width as i32) / 2;
+        win.set_position(PhysicalPosition::new(x, m.position().y))?;
+    }
+    Ok(())
+}
+
+/// The window ignores the mouse most of the time (clicks pass through to the desktop),
+/// so the webview cannot see the cursor. Rust reads the global cursor and sends it,
+/// in CSS pixels relative to the window, about 60 times a second when it moves.
+fn spawn_cursor_loop(app: AppHandle, win: WebviewWindow) {
+    thread::spawn(move || {
+        let mut last = Cursor { x: f64::NAN, y: f64::NAN };
+        loop {
+            thread::sleep(Duration::from_millis(16));
+            let (Ok(c), Ok(p), Ok(s)) = (app.cursor_position(), win.outer_position(), win.scale_factor()) else {
+                continue;
+            };
+            let cur = Cursor { x: ((c.x - p.x as f64) / s).round(), y: ((c.y - p.y as f64) / s).round() };
+            if cur != last {
+                let _ = win.emit("cursor", &cur);
+                last = cur;
+            }
+        }
+    });
+}
+
+fn build_tray(app: &AppHandle) -> tauri::Result<()> {
+    let enabled = app.autolaunch().is_enabled().unwrap_or(false);
+    let auto = CheckMenuItem::with_id(app, "autostart", "Start with Windows", true, enabled, None::<&str>)?;
+    let sp_label = |on: bool| if on { "Disconnect Spotify" } else { "Connect Spotify" };
+    let sp_item = MenuItem::with_id(app, "spotify", sp_label(spotify::is_connected(app)), true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", "Quit Mimi", true, None::<&str>)?;
+    let menu = Menu::with_items(app, &[&auto, &sp_item, &quit])?;
+    let item = sp_item.clone();
+    app.listen("spotify-status", move |ev| {
+        let on = ev.payload().contains("\"connected\":true");
+        let _ = item.set_text(sp_label(on));
+    });
+    let mut tray = TrayIconBuilder::with_id("mimi").tooltip("Mimi").menu(&menu);
+    if let Some(icon) = app.default_window_icon() {
+        tray = tray.icon(icon.clone());
+    }
+    tray.on_menu_event(move |app, ev| match ev.id().as_ref() {
+        "quit" => app.exit(0),
+        "spotify" => {
+            if spotify::is_connected(app) {
+                let _ = spotify::logout(app, &app.state::<spotify::Spotify>());
+            } else {
+                let app = app.clone();
+                tauri::async_runtime::spawn(async move {
+                    if let Err(e) = spotify::connect(app.clone()).await {
+                        let _ = app.emit("spotify-error", e);
+                    }
+                });
+            }
+        }
+        "autostart" => {
+            let al = app.autolaunch();
+            let on = al.is_enabled().unwrap_or(false);
+            let res = if on { al.disable() } else { al.enable() };
+            if let Err(e) = res {
+                eprintln!("mimi: autostart change failed: {e}");
+            }
+            let _ = auto.set_checked(al.is_enabled().unwrap_or(on));
+        }
+        _ => {}
+    })
+    .build(app)?;
+    Ok(())
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    let (tx, rx) = mpsc::channel::<String>();
+    let sleep_tx = tx.clone();
+    tauri::Builder::default()
+        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
+        .manage(convert::Converted::default())
+        .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, None))
+        .manage(MediaTx(tx))
+        .manage(spotify::Spotify::default())
+        .invoke_handler(tauri::generate_handler![
+            media_control,
+            audio::volume_step,
+            lyrics::lyrics,
+            alarms::alarms_list,
+            alarms::alarm_add,
+            alarms::alarm_done,
+            alarms::alarm_delete,
+            alarms::alarm_snooze,
+            calendar::calendar_set,
+            calendar::calendar_status,
+            spotify::spotify_status,
+            status::status_now,
+            sleep::sleep_timer_set,
+            sleep::sleep_timer_now,
+            spotify::spotify_login,
+            spotify::spotify_logout,
+            spotify::spotify_api,
+            convert::convert_file,
+            convert::convert_browse,
+            convert::convert_open,
+            #[cfg(windows)]
+            drop::drop_attach
+        ])
+        .setup(move |app| {
+            let win = app.get_webview_window("main").expect("main window is in tauri.conf.json");
+            place_window(&win)?;
+            win.set_ignore_cursor_events(true)?;
+            win.show()?;
+            spawn_cursor_loop(app.handle().clone(), win.clone());
+            system::spawn_fullscreen_watch(win);
+            audio::spawn(app.handle().clone());
+            alarms::spawn(app.handle());
+            calendar::spawn(app.handle());
+            status::spawn(app.handle().clone());
+            media::spawn(app.handle().clone(), rx);
+            sleep::spawn(app.handle().clone(), sleep_tx);
+            build_tray(app.handle())?;
+            register_hotkey(app.handle());
+            Ok(())
+        })
+        .run(tauri::generate_context!())
+        .expect("error while running Mimi");
+}

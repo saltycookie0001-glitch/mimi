@@ -1,0 +1,166 @@
+// File converter ("Gulp"): drag a file onto Mimi (or Browse), pick what it becomes, Mimi chews
+// (converts in Rust with the converting-files skill) and hands back the new file as a ticket.
+import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+
+type Phase = "" | "pick" | "chew" | "ticket";
+export type ConvMode = "gulp" | "convert" | "chew" | "ticket";
+
+// Targets per source type: [extension, what it is for]. The first ones show; "More" shows all.
+const DOC: [string, string][] = [["pdf", "to share"], ["docx", "Word"], ["odt", "LibreOffice"], ["txt", "plain text"], ["md", "notes"], ["html", "web page"], ["rtf", "rich text"], ["epub", "e-book"]];
+const GROUPS: [string[], [string, string][]][] = [
+  [["docx", "doc", "odt", "rtf", "md", "markdown", "html", "htm", "txt", "rst", "epub", "tex"], DOC],
+  [["xlsx", "xls", "ods"], [["pdf", "to share"], ["csv", "plain table"], ["xlsx", "Excel"], ["ods", "LibreOffice"], ["md", "notes"], ["html", "web page"]]],
+  [["csv", "tsv"], [["xlsx", "Excel"], ["ods", "LibreOffice"], ["pdf", "to share"]]],
+  [["pptx", "ppt", "odp"], [["pdf", "to share"], ["pptx", "PowerPoint"], ["odp", "LibreOffice"]]],
+  [["png", "jpg", "jpeg", "webp", "bmp", "gif", "tif", "tiff", "avif", "heic", "ico"],
+    [["png", "sharp"], ["jpg", "small photo"], ["webp", "web, tiny"], ["pdf", "document"], ["avif", "smallest"], ["ico", "icon"], ["gif", "old web"], ["bmp", "raw"], ["tiff", "print"], ["mp4", "video"]]],
+  [["mp3", "wav", "flac", "ogg", "oga", "m4a", "aac", "opus", "wma"], [["mp3", "plays anywhere"], ["wav", "no loss, big"], ["flac", "no loss"], ["m4a", "Apple"], ["ogg", "open"], ["opus", "tiny voice"]]],
+  [["mp4", "mkv", "webm", "mov", "avi", "flv", "m4v"], [["mp4", "plays anywhere"], ["gif", "animation"], ["mp3", "just the sound"], ["webm", "web"], ["mkv", "keep all"], ["mov", "Apple"], ["png", "one picture"]]],
+];
+const SAME: Record<string, string> = { jpeg: "jpg", htm: "html", markdown: "md", tif: "tiff" };
+const TILE_ROW = 58, SHOWN = 5;
+
+const $ = <T extends HTMLElement>(s: string) => document.querySelector(s) as T;
+const mimi = $("#mimi"), title = $("#cv-title"), fileEl = $("#cv-file"), tiles = $("#cv-tiles"), drop = $("#cv-drop");
+const chewText = $("#chew-text"), ticket = $("#ticket");
+const tkIc = $("#tk-ic"), tkName = $("#tk-name"), tkSub = $("#tk-sub"), tkOpen = $("#tk-open"), tkFolder = $("#tk-folder");
+
+let phase: Phase = "", gulping = false, file = "", more = false;
+let result = { name: "", ext: "", sub: "", ok: true };
+let ticketTimer = 0, gulpTimer = 0, hooks = { layout: () => {}, open: () => {}, canEat: () => true };
+
+const base = (p: string) => p.split(/[\\/]/).pop() || p;
+const extOf = (p: string) => { const m = /\.([^.\\/]+)$/.exec(p); return m ? m[1].toLowerCase() : ""; };
+const norm = (e: string) => SAME[e] ?? e;
+const size = (b: number) => (b < 1024 ? `${b} B` : b < 1048576 ? `${Math.round(b / 1024)} KB` : `${(b / 1048576).toFixed(1)} MB`);
+
+/** The formats this file can become; the last one picked for this type comes first. */
+function targets(src: string): [string, string][] {
+  const g = GROUPS.find(([from]) => from.includes(src));
+  if (!g) return [];
+  // LibreOffice has no Markdown export, and Pandoc cannot read ods or xls (tested 2026-12-16).
+  let list = g[1].filter(([t]) => t !== norm(src) && !(t === "mp4" && src !== "gif") && !(t === "md" && (src === "ods" || src === "xls")));
+  const last = localStorage.getItem("mimi.conv." + src);
+  const i = list.findIndex(([t]) => t === last);
+  if (i > 0) list = [list[i], ...list.slice(0, i), ...list.slice(i + 1)];
+  return list;
+}
+
+export function mode(): ConvMode | null {
+  // With the pick panel open, Mimi keeps its size and lights the drop box (the target stays under the cursor).
+  if (gulping && phase !== "pick") return "gulp";
+  return phase === "pick" ? "convert" : phase === "chew" ? "chew" : phase === "ticket" ? "ticket" : null;
+}
+export function mood(m: string) {
+  return m === "gulp" ? "m-surprised" : m === "chew" ? "m-focused" : m === "convert" || m === "ticket" ? "m-happy" : "";
+}
+/** Height of the pick panel (the "convert" mode). */
+export function height() {
+  if (!file) return 172;
+  const n = Math.min(targets(extOf(file)).length, more ? 99 : SHOWN + 1);
+  return 92 + Math.max(1, Math.ceil(n / 3)) * TILE_ROW;
+}
+/** main.ts calls this when Mimi leaves the pick panel (the mouse left): drop the half-done pick. */
+export function leftPick() { if (phase === "pick") { phase = ""; file = ""; } }
+/** True when (x, y) is over the ticket, so the window keeps the mouse there. */
+export function overTicket(x: number, y: number) {
+  if (phase !== "ticket") return false;
+  const r = ticket.getBoundingClientRect();
+  return x >= r.left - 6 && x <= r.right + 6 && y >= r.top - 6 && y <= r.bottom + 6;
+}
+
+function paint() {
+  const src = extOf(file), list = file ? targets(src) : [];
+  title.textContent = !file ? "Feed me a file" : list.length ? "What should it become?" : "I can't eat this one";
+  fileEl.textContent = file ? base(file) : "Drop a file on me, or browse";
+  drop.style.display = file ? "none" : "";
+  drop.classList.toggle("hot", gulping);
+  drop.textContent = gulping ? "Yum! Let go" : "Drop it on me";
+  const shown = more || list.length <= SHOWN + 1 ? list : list.slice(0, SHOWN);
+  tiles.replaceChildren(...shown.map(([t, what]) => tile(t.toUpperCase(), what, () => go(t))));
+  if (shown.length < list.length) tiles.append(tile("More", `${list.length - SHOWN} other types`, () => { more = true; paint(); hooks.layout(); }));
+  chewText.textContent = phase === "chew" ? `chewing ${base(file)}…` : "";
+  mimi.classList.toggle("chewing", phase === "chew");
+  ticket.classList.toggle("on", phase === "ticket");
+  ticket.classList.toggle("bad", !result.ok);
+  tkIc.textContent = result.ok ? result.ext.toUpperCase() : "!";
+  tkName.textContent = result.name;
+  tkSub.textContent = result.sub;
+  tkOpen.style.display = tkFolder.style.display = result.ok ? "" : "none";
+}
+function tile(big: string, small: string, onClick: () => void) {
+  const b = document.createElement("button");
+  b.className = "tile";
+  const t = document.createElement("b"), s = document.createElement("small");
+  t.textContent = big; s.textContent = small;
+  b.append(t, s);
+  b.addEventListener("click", onClick);
+  return b;
+}
+
+function choose(path: string) {
+  file = path; more = false; phase = "pick";
+  hideTicket();
+  hooks.open();
+  paint(); hooks.layout();
+}
+async function go(target: string) {
+  const src = extOf(file), from = file;
+  localStorage.setItem("mimi.conv." + src, target);
+  phase = "chew";
+  paint(); hooks.layout();
+  try {
+    const [out, bytes] = await invoke<[string, number]>("convert_file", { input: from, target });
+    result = { name: base(out), ext: target, sub: `${size(bytes)} · next to the original`, ok: true };
+  } catch (e) {
+    result = { name: "Couldn't convert it", ext: "", sub: String(e).slice(0, 90), ok: false };
+  }
+  phase = "ticket"; file = "";
+  paint(); hooks.layout();
+  armTicket(20000);
+}
+function armTicket(ms: number) { clearTimeout(ticketTimer); ticketTimer = window.setTimeout(hideTicket, ms); }
+function hideTicket() {
+  clearTimeout(ticketTimer);
+  if (phase !== "ticket") return;
+  phase = "";
+  paint(); hooks.layout();
+}
+
+export function init(h: typeof hooks) {
+  hooks = h;
+  paint();
+  for (const b of document.querySelectorAll(".conv-open")) b.addEventListener("click", () => { file = ""; phase = "pick"; hooks.open(); paint(); hooks.layout(); });
+  // Back: leave the pick panel; Mimi stays open and shows Spotify, the music card or home again.
+  $("#cv-back").addEventListener("click", () => { phase = ""; file = ""; more = false; paint(); hooks.layout(); });
+  $("#cv-browse").addEventListener("click", () => invoke<string | null>("convert_browse").then((p) => p && choose(p), () => {}));
+  tkOpen.addEventListener("click", () => { invoke("convert_open", { folder: false }).catch(() => {}); hideTicket(); });
+  tkFolder.addEventListener("click", () => { invoke("convert_open", { folder: true }).catch(() => {}); hideTicket(); });
+  $("#tk-close").addEventListener("click", hideTicket);
+  // The ticket stays while the mouse is on it, and folds away a little after it leaves.
+  ticket.addEventListener("pointerenter", () => clearTimeout(ticketTimer));
+  ticket.addEventListener("pointerleave", () => phase === "ticket" && armTicket(6000));
+  // Files dragged over Mimi come from Rust (src-tauri/src/drop.rs), not from Tauri's own drop
+  // events: those never reached Mimi (wry misses the WebView2 window under the cursor).
+  void listen<{ kind: "enter" | "over" | "leave" | "drop"; paths: string[] }>("file-drag", ({ payload: p }) => {
+    const busy = phase === "chew" || !hooks.canEat();
+    if (p.kind === "enter" || p.kind === "over") {
+      if (busy) return;
+      // Rust repeats "over" (every 300 ms) during a drag: if it stops with no "leave", close the mouth again.
+      clearTimeout(gulpTimer);
+      gulpTimer = window.setTimeout(() => { if (gulping) { gulping = false; paint(); hooks.layout(); } }, 3000);
+      if (!gulping) { gulping = true; paint(); hooks.layout(); }
+    } else {
+      clearTimeout(gulpTimer);
+      gulping = false;
+      // ponytail: one file at a time (the first one). Upgrade: a list like design B for many files.
+      if (p.kind === "drop" && !busy && p.paths[0]) choose(p.paths[0]); else { paint(); hooks.layout(); }
+    }
+  });
+  // Register the drop target once the webview windows exist, and again a little later in case
+  // WebView2 makes its inner window late.
+  const attach = () => invoke("drop_attach").catch(() => {});
+  attach();
+  setTimeout(attach, 1500);
+}
