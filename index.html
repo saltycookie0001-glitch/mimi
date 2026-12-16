@@ -25,7 +25,7 @@
         <!-- hover with no music: next alarm, opens the alarm panel -->
         <!-- main menu: the owner picks a section (Music, Spotify, Convert, Alarm) -->
         <div id="home" class="panel">
-          <div class="row home-top"><span class="t1 grow">What shall we do?</span><button id="home-update" class="chip wide"></button><span id="home-net" class="stat"></span><span id="home-hp" class="stat"></span></div>
+          <div class="row home-top"><span class="t1 grow">What shall we do?</span><button id="home-update" class="chip wide"></button><span id="home-net" class="stat"></span><span id="home-hp" class="stat"></span><button id="home-set" class="chip" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div>
           <div class="menu">
             <button id="m-music" class="mtile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg><b>Music</b><small>now playing</small></button>
             <button id="m-spot" class="mtile"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#1ED760"/><path d="M7 9.6c3.4-1 7-.7 10 1M7.6 12.8c2.9-.8 5.7-.5 8.2.9M8.2 15.8c2.3-.6 4.5-.4 6.4.7" stroke="#0b0b0f" stroke-width="1.7" fill="none" stroke-linecap="round"/></svg><b>Spotify</b><small>your player</small></button>
@@ -135,6 +135,18 @@
         <i id="chew-bar"></i>
 
         <!-- Spotify mod: the owner's Spotify player through the Web API (Premium) -->
+        <!-- Settings: the tray switches, Spotify, Google Calendar and updates in one place (settings.ts) -->
+        <div id="settings" class="panel">
+          <div class="row"><button id="st-back" class="btn" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><span class="t1 grow">Settings</span><span id="st-ver" class="t2"></span></div>
+          <div class="st-list">
+            <label class="st-row"><span class="grow">Greeting voice<small>Mimi says hello when Windows starts</small></span><input id="st-voice" type="checkbox" class="sw" /></label>
+            <label class="st-row"><span class="grow">Start with Windows<small>Mimi opens when you sign in</small></span><input id="st-auto" type="checkbox" class="sw" /></label>
+            <div class="st-row"><span class="grow">Spotify<small id="st-sp-state"></small></span><button id="st-sp" class="chip wide"></button></div>
+            <div class="st-row"><span class="grow">Google Calendar<small id="st-cal-state"></small></span><button id="st-cal" class="chip wide"></button></div>
+            <div id="st-cal-edit" class="st-row"><input id="st-cal-in" type="text" spellcheck="false" autocomplete="off" placeholder="Paste the secret iCal address" /><button id="st-cal-save" class="chip wide">Save</button></div>
+            <div class="st-row"><span class="grow">Updates<small id="st-up-state"></small></span><button id="st-up" class="chip wide">Check</button></div>
+          </div>
+        </div>
         <!-- Spotify setup: each user makes a free Spotify app and pastes its Client ID -->
         <div id="sp-setup" class="panel">
           <div class="row"><button id="ss-back" class="btn" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><span class="t1 grow">Connect Spotify</span><span class="t2">needs Premium</span></div>

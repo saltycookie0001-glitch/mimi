@@ -7,6 +7,8 @@ use tauri::{AppHandle, Emitter};
 use tauri_plugin_updater::{Update, UpdaterExt};
 
 static PENDING: Mutex<Option<Update>> = Mutex::new(None);
+/// One install at a time (the main-menu chip and the Settings button can both start one).
+static INSTALLING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// Checks now. Returns the new version, or None when Mimi is up to date.
 /// A found update is announced to the page ("update-ready") and kept for update_install.
@@ -37,6 +39,12 @@ pub fn spawn(app: &AppHandle) {
     });
 }
 
+/// "Check for updates" in the Settings panel: the new version, or None when up to date.
+#[tauri::command]
+pub async fn update_check(app: AppHandle) -> Result<Option<String>, String> {
+    check(&app).await
+}
+
 /// The waiting update's version, for a page that loaded after the check.
 #[tauri::command]
 pub fn update_pending() -> Option<String> {
@@ -47,7 +55,11 @@ pub fn update_pending() -> Option<String> {
 /// Emits "update-progress" (0..100) while it downloads.
 #[tauri::command]
 pub async fn update_install(app: AppHandle) -> Result<(), String> {
+    use std::sync::atomic::Ordering;
     let up = PENDING.lock().unwrap().clone().ok_or("No update is waiting.")?;
+    if INSTALLING.swap(true, Ordering::SeqCst) {
+        return Err("The update is already installing.".into());
+    }
     let (mut got, mut last) = (0u64, 0u64);
     let progress = |n: usize, total: Option<u64>| {
         got += n as u64;
@@ -57,7 +69,10 @@ pub async fn update_install(app: AppHandle) -> Result<(), String> {
             let _ = app.emit("update-progress", pct);
         }
     };
-    up.download_and_install(progress, || {}).await.map_err(|e| e.to_string())?;
+    if let Err(e) = up.download_and_install(progress, || {}).await {
+        INSTALLING.store(false, Ordering::SeqCst);
+        return Err(e.to_string());
+    }
     // On Windows the installer usually closes Mimi itself; this covers the rest.
     app.restart();
 }

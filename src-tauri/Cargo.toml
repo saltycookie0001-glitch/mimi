@@ -1,6 +1,6 @@
 [package]
 name = "mimi"
-version = "0.2.2"
+version = "0.2.3"
 description = "Mimi, a Dynamic Island with eyes for Windows"
 authors = ["Mimi contributors"]
 edition = "2024"
