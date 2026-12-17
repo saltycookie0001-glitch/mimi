@@ -45,7 +45,7 @@ html, body { margin: 0; background: transparent; overflow: hidden; user-select: 
 .btn { width: 30px; height: 30px; border: 0; padding: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center;
   background: #ffffff10; color: var(--txt); flex-shrink: 0; cursor: pointer; transition: transform .15s, background .15s; }
 .btn:hover { background: #ffffff22; }
-.btn:active { transform: scale(.9); }
+.btn:active { transform: scale(1.06, .88); }
 .btn.main { background: var(--accent); color: var(--ink); }
 .btn svg, .cover svg { width: 16px; height: 16px; }
 .cover svg { width: 22px; height: 22px; color: #fff; }
@@ -71,7 +71,7 @@ html, body { margin: 0; background: transparent; overflow: hidden; user-select: 
   display: flex; align-items: center; justify-content: center; gap: 5px; cursor: pointer; font: 700 11px Nunito, sans-serif;
   flex-shrink: 0; transition: background .15s, color .15s, transform .15s; position: relative; }
 .chip:hover { background: #ffffff22; color: var(--txt); }
-.chip:active { transform: scale(.9); }
+.chip:active { transform: scale(1.06, .88); }
 .chip.on { color: var(--accent); }
 .chip.wide { padding: 0 10px; }
 .chip svg { width: 14px; height: 14px; }

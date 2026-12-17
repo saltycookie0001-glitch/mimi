@@ -56,6 +56,8 @@ export const ruHtml: Record<keyof typeof enHtml, string> = {
   "common.back": "Назад",
   "conv.browse": "Обзор…",
   "set.greeting_voice": "Голосовое приветствие",
+  "set.volume": "Громкость",
+  "set.windows_sound": "Звук Windows",
   "set.mimi_says_hello_when": "Mimi здоровается при запуске Windows",
   "set.start_with_windows": "Запуск с Windows",
   "set.mimi_opens_when_you": "Mimi открывается при входе в систему",

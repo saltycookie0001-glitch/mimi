@@ -155,11 +155,19 @@ function frame() {
   raf = requestAnimationFrame(frame);
 }
 
+// A switch knob stretches while it slides (squash.css); the flag clears when the animation ends.
+document.addEventListener("change", (e) => {
+  const t = e.target as HTMLElement;
+  if (!t.classList?.contains("sw")) return;
+  t.dataset.pop = "1";
+  setTimeout(() => delete t.dataset.pop, 400);
+});
+
 // ---- mouse wheel = Windows volume ----
 let wheelAt = 0, volTimer = 0;
 mimi.addEventListener("wheel", (e) => {
   // The Up-next list scrolls normally; a sideways scroll is not a volume change.
-  if ((e.target as Element).closest("#sp-list, #alarms") || !e.deltaY) return; // the alarm drums use the wheel
+  if ((e.target as Element).closest("#sp-list, #alarms, #settings, #ak-out, #sh-notes") || !e.deltaY) return; // the alarm drums and the scrolling panels use the wheel
   e.preventDefault();
   const now = performance.now();
   if (now - wheelAt < 60) return; // touchpads send many small events

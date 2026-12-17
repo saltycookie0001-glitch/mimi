@@ -3,6 +3,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import * as prefs from "./prefs";
+import * as volume from "./volume";
 import { t, tp, te, getPref, type Pref } from "./i18n";
 import { choose } from "./i18n/boot";
 
@@ -24,7 +25,7 @@ export const active = () => on;
 export function setActive(v: boolean) {
   if (on === v) return hooks.layout(); // e.g. the tray asks again while an alarm covers the panel
   on = v;
-  if (v) hooks.open();
+  if (v) { hooks.open(); volume.sync(); }
   else { editing = false; for (const p of parts) p.reset(); }
   paint();
   hooks.layout();
@@ -99,6 +100,7 @@ function saveCal() {
 export function init(h: typeof hooks) {
   hooks = h;
   $("#st-back").addEventListener("click", () => setActive(false));
+  volume.init();
   setSwitch("voice", voice);
   setSwitch("autostart", auto);
   // Language: Auto / English / Русский. The words change at once (i18n/boot.ts repaints and says "mimi-lang").

@@ -15,6 +15,8 @@ import "./styles/fx.css";
 import "./styles/focus.css";
 import "./styles/seasons.css";
 import "./styles/home.css";
+import "./styles/squash.css";
+import "./styles/volume.css";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import * as spotify from "./spotify";

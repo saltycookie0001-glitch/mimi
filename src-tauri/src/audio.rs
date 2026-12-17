@@ -8,6 +8,10 @@ use tauri::AppHandle;
 pub enum AudioCmd {
     /// Change the volume by a step (-0.2..0.2); the new level (0..1, or -1) goes back.
     Step(f32, Sender<f32>),
+    /// Read the level (0..1, or -1).
+    Get(Sender<f32>),
+    /// Set the level (0..1); the level that is now set (or -1) goes back.
+    Set(f32, Sender<f32>),
     /// Make sure an alarm is heard: unmute and raise a low volume. Remembers the old state.
     Boost,
     /// Put back the volume and mute state that `Boost` changed.
@@ -31,6 +35,32 @@ pub async fn volume_step(delta: f32) -> Result<f32, String> {
         .await
         .map_err(|e| e.to_string())?
         .map_err(|e| e.to_string())
+}
+
+/// A level the slider may send: NaN becomes 0, the rest is held in 0..1.
+fn clamp01(x: f32) -> f32 {
+    if x.is_nan() { 0.0 } else { x.clamp(0.0, 1.0) }
+}
+
+async fn ask(cmd: impl FnOnce(Sender<f32>) -> AudioCmd) -> Result<f32, String> {
+    let (reply, rx) = mpsc::channel();
+    TX.get().ok_or("audio not ready")?.send(cmd(reply)).map_err(|e| e.to_string())?;
+    tauri::async_runtime::spawn_blocking(move || rx.recv_timeout(std::time::Duration::from_secs(1)))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())
+}
+
+/// The Windows master volume now (0..1, or -1 when there is no device).
+#[tauri::command]
+pub async fn volume_get() -> Result<f32, String> {
+    ask(AudioCmd::Get).await
+}
+
+/// Set the Windows master volume (the Settings slider).
+#[tauri::command]
+pub async fn volume_set(level: f32) -> Result<f32, String> {
+    ask(|r| AudioCmd::Set(clamp01(level), r)).await
 }
 
 #[cfg(windows)]
@@ -71,6 +101,13 @@ pub fn spawn(app: AppHandle) {
                         v.SetMasterVolumeLevelScalar(next, std::ptr::null()).ok()?;
                         Some(next)
                     });
+                    let _ = reply.send(lvl.unwrap_or(-1.0));
+                }
+                Ok(AudioCmd::Get(reply)) => {
+                    let _ = reply.send(dev.as_ref().and_then(|(_, v)| unsafe { v.GetMasterVolumeLevelScalar().ok() }).unwrap_or(-1.0));
+                }
+                Ok(AudioCmd::Set(level, reply)) => {
+                    let lvl = dev.as_ref().and_then(|(_, v)| unsafe { v.SetMasterVolumeLevelScalar(level, std::ptr::null()).ok().map(|_| level) });
                     let _ = reply.send(lvl.unwrap_or(-1.0));
                 }
                 Ok(AudioCmd::Boost) => {
@@ -114,3 +151,16 @@ pub fn spawn(app: AppHandle) {
 
 #[cfg(not(windows))]
 pub fn spawn(_app: AppHandle) {}
+
+#[cfg(test)]
+mod tests {
+    use super::clamp01;
+
+    #[test]
+    fn level_is_held_in_range() {
+        assert_eq!(clamp01(-0.5), 0.0);
+        assert_eq!(clamp01(1.7), 1.0);
+        assert_eq!(clamp01(0.42), 0.42);
+        assert_eq!(clamp01(f32::NAN), 0.0);
+    }
+}

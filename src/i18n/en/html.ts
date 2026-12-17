@@ -55,6 +55,8 @@ export const enHtml = {
   "common.back": "Back",
   "conv.browse": "Browse…",
   "set.greeting_voice": "Greeting voice",
+  "set.volume": "Volume",
+  "set.windows_sound": "Windows sound",
   "set.mimi_says_hello_when": "Mimi says hello when Windows starts",
   "set.start_with_windows": "Start with Windows",
   "set.mimi_opens_when_you": "Mimi opens when you sign in",

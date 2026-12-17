@@ -259,6 +259,8 @@ pub fn run() {
             lang::lang_os,
             lang::lang_set,
             audio::volume_step,
+            audio::volume_get,
+            audio::volume_set,
             lyrics::lyrics,
             alarms::alarms_list,
             alarms::alarm_add,
