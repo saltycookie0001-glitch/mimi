@@ -1,0 +1,28 @@
+import type { enG } from "../en/g";
+
+export const ruG: Record<keyof typeof enG, string> = {
+  "home.meeting": "Встреча",
+  "home.meeting_sub": "событие",
+  "set.google_account": "Аккаунт Google",
+  "gc.log_in_again": "Войди снова",
+  "gc.connect_title": "Подключить Google",
+  "gc.free": "бесплатно",
+  "gc.step1": "Создай проект в Cloud и включи Calendar API",
+  "gc.step2": "Экран согласия: External, ты в тестерах",
+  "gc.step3": "Создай OAuth-клиент типа Desktop app",
+  "gc.secret_ph": "Вставь Client secret",
+  "gc.continue": "Нажми «Продолжить» в браузере…",
+  "gc.note_testing": "Тестовый режим: вход раз в 7 дней",
+  "gc.need_login": "Подключи Google, чтобы сохранить событие",
+  "gc.need_fields": "Вставь Client ID и секрет",
+  "gc.title_ph": "Название встречи",
+  "gc.need_title": "Сначала введи название",
+  "gc.len": "{n} мин",
+  "gc.meet": "Добавить ссылку Meet",
+  "gc.saving": "Сохраняю…",
+  "gc.saved": "Сохранено в Google Календаре",
+  "gc.saved_no_meet": "Сохранено. Ссылка Meet ещё не готова",
+  "gc.copy_meet": "Копировать ссылку",
+  "gc.new": "Ещё",
+  "gc.day_aria": "День",
+};

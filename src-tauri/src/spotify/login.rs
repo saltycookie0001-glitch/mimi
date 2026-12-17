@@ -15,11 +15,11 @@ const REDIRECT: &str = "http://127.0.0.1:43821/callback";
 const SCOPES: &str = "user-read-playback-state user-modify-playback-state user-read-currently-playing \
     user-library-read user-library-modify playlist-read-private playlist-read-collaborative";
 
-fn b64url(data: &[u8]) -> String {
+pub(crate) fn b64url(data: &[u8]) -> String {
     base64(data).replace('+', "-").replace('/', "_").trim_end_matches('=').to_string()
 }
 
-fn random(n: usize) -> Result<String, String> {
+pub(crate) fn random(n: usize) -> Result<String, String> {
     let mut buf = vec![0u8; n];
     getrandom::fill(&mut buf).map_err(|e| e.to_string())?;
     Ok(b64url(&buf))

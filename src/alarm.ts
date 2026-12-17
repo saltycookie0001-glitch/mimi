@@ -8,7 +8,7 @@ import * as wheels from "./alarm-wheels";
 import * as join from "./join";
 
 export type Alarm = { id: string; label: string; at: number; days: number[]; source: string; stage: number; link?: string };
-type Cal = { connected: boolean; ok: boolean; events: number; error: string };
+type Cal = { connected: boolean; ok: boolean; events: number; error: string; ical: boolean };
 export type NoticeStage = "soon" | "near" | "go";
 /** A chip button and/or a colour dot on the notice (used by Join, and later features). */
 export type NoticeExtra = { action?: { label: string; run: () => void }; swatch?: string };
@@ -24,7 +24,7 @@ let alarms: Alarm[] = [];
 let ringing: Alarm | null = null;
 let notice: Notice | null = null;
 let panel = false;
-let cal: Cal = { connected: false, ok: false, events: 0, error: "" };
+let cal: Cal = { connected: false, ok: false, events: 0, error: "", ical: false };
 let onLayout = () => {};
 let noticeTimer = 0;
 
@@ -182,8 +182,8 @@ function renderPanel() {
   list.replaceChildren(...rows);
   list.style.setProperty("--rows", String(rows.length));
   calState.textContent = !cal.connected ? t("alarm.cal_link") : cal.ok ? tp("alarm.cal_ok", cal.events) : t("alarm.cal_offline");
-  calInput.style.display = cal.connected ? "none" : "";
-  calBtn.textContent = cal.connected ? t("alarm.disconnect") : t("alarm.connect");
+  calInput.style.display = cal.ical ? "none" : "";
+  calBtn.textContent = cal.ical ? t("alarm.disconnect") : t("alarm.connect");
 }
 function say(text: string) { msg.textContent = text; window.setTimeout(() => { if (msg.textContent === text) msg.textContent = ""; }, 4000); }
 
@@ -204,7 +204,7 @@ for (const b of document.querySelectorAll<HTMLButtonElement>("[data-min]")) {
   b.addEventListener("click", () => add(`in ${b.dataset.min} min ${input.value || t("alarm.timer")}`));
 }
 calBtn.addEventListener("click", () => {
-  const url = cal.connected ? "" : calInput.value;
+  const url = cal.ical ? "" : calInput.value;
   say(url ? t("alarm.connecting") : t("alarm.cal_off"));
   invoke("calendar_set", { url }).then(() => { calInput.value = ""; }, (e) => say(te(e)));
 });

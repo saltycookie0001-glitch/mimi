@@ -9,6 +9,7 @@ import * as alarm from "./alarm";
 import * as pet from "./pet";
 import * as shelf from "./shelf";
 import * as ask from "./ask";
+import * as gcal from "./gcal";
 import * as sounds from "./sounds";
 
 let render: () => void = () => {};
@@ -23,6 +24,7 @@ export function closeMimi() {
   settings.setActive(false);
   shelf.setActive(false);
   ask.setActive(false);
+  gcal.setActive(false);
   convert.leftPick();
   alarm.closePanel(false);
   render();
@@ -41,7 +43,7 @@ export function init(r: () => void) {
   render = r;
   // The window only gets the mouse while the cursor is over Mimi, so any press here is on Mimi.
   document.addEventListener("pointerdown", (e) => {
-    if (e.button !== 0 || (e.target as Element).closest("button, input, label, #sp-list, #ticket, #notice, #al-wheels, .sh-thumb, #ak-out")) return;
+    if (e.button !== 0 || (e.target as Element).closest("button, input, label, #sp-list, #ticket, #notice, #al-wheels, #gcal, .sh-thumb, #ak-out")) return;
     // Read the target now: pointer capture sends pointerup to <html>, not to the eyes.
     S.drag = { x: e.clientX, y: e.clientY, face: !!(e.target as Element).closest(".face-wrap") };
     document.documentElement.setPointerCapture(e.pointerId);

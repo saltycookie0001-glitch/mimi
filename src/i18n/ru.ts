@@ -5,5 +5,6 @@ import { ruCore } from "./ru/core";
 import { ruA } from "./ru/a";
 import { ruB } from "./ru/b";
 import { ruC } from "./ru/c";
+import { ruG } from "./ru/g";
 
-export const ru: Record<keyof typeof en, string> = { ...ruHtml, ...ruCore, ...ruA, ...ruB, ...ruC };
+export const ru: Record<keyof typeof en, string> = { ...ruHtml, ...ruCore, ...ruA, ...ruB, ...ruC, ...ruG };

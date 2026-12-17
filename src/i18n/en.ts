@@ -4,5 +4,6 @@ import { enCore } from "./en/core";
 import { enA } from "./en/a";
 import { enB } from "./en/b";
 import { enC } from "./en/c";
+import { enG } from "./en/g";
 
-export const en = { ...enHtml, ...enCore, ...enA, ...enB, ...enC } as const;
+export const en = { ...enHtml, ...enCore, ...enA, ...enB, ...enC, ...enG } as const;

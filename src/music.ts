@@ -167,7 +167,7 @@ document.addEventListener("change", (e) => {
 let wheelAt = 0, volTimer = 0;
 mimi.addEventListener("wheel", (e) => {
   // The Up-next list scrolls normally; a sideways scroll is not a volume change.
-  if ((e.target as Element).closest("#sp-list, #alarms, #settings, #ak-out, #sh-notes") || !e.deltaY) return; // the alarm drums and the scrolling panels use the wheel
+  if ((e.target as Element).closest("#sp-list, #alarms, #settings, #gcal, #ak-out, #sh-notes") || !e.deltaY) return; // the alarm drums and the scrolling panels use the wheel
   e.preventDefault();
   const now = performance.now();
   if (now - wheelAt < 60) return; // touchpads send many small events

@@ -41,6 +41,7 @@ export const enC = {
   "whatsnew.n_0_2_7": "Shelf, weather, Ask Mimi",
   "whatsnew.n_0_2_8": "Calmer Settings, music fix",
   "whatsnew.n_0_2_9": "Volume slider in Settings",
+  "whatsnew.n_0_2_10": "Google Calendar meetings",
   "seasons.birthday": "Happy birthday! 🎂",
   "seasons.newyear": "Happy New Year! 🎉",
   "pcmood.busy": "Busy PC: CPU {n}%",

@@ -8,7 +8,7 @@ import { t, tp, te, getPref, type Pref } from "./i18n";
 import { choose } from "./i18n/boot";
 
 type Settings = { voice: boolean; autostart: boolean; version: string };
-type Cal = { connected: boolean; ok: boolean; events: number; error: string };
+type Cal = { connected: boolean; ok: boolean; events: number; error: string; via: "" | "api" | "ical"; ical: boolean };
 
 const $ = <T extends HTMLElement>(s: string) => document.querySelector(s) as T;
 const voice = $<HTMLInputElement>("#st-voice"), auto = $<HTMLInputElement>("#st-auto"), ver = $("#st-ver");
@@ -17,7 +17,7 @@ const calState = $("#st-cal-state"), calBtn = $<HTMLButtonElement>("#st-cal"), c
 const calIn = $<HTMLInputElement>("#st-cal-in"), calSave = $<HTMLButtonElement>("#st-cal-save");
 const upState = $("#st-up-state"), upBtn = $<HTMLButtonElement>("#st-up");
 
-let on = false, editing = false, spotOn = false, cal: Cal = { connected: false, ok: false, events: 0, error: "" };
+let on = false, editing = false, spotOn = false, cal: Cal = { connected: false, ok: false, events: 0, error: "", via: "", ical: false };
 let version = "", pending: string | null = null, upBusy = false, upFail = "", upMsg: "" | "ok" | "offline" = "", upStep: "" | "update" | "check" = "", connecting = false;
 let hooks = { layout: () => {}, open: () => {} };
 
@@ -47,10 +47,10 @@ function paint() {
   ver.textContent = version ? `Mimi ${version}` : "";
   spState.textContent = spotOn ? t("set.connected") : t("set.not_connected");
   spBtn.textContent = spotOn ? t("set.disconnect") : t("alarm.connect");
-  calState.textContent = connecting ? t("set.connecting") : !cal.connected ? t("set.not_connected") : cal.ok ? tp("set.cal_soon", cal.events) : cal.error ? t("set.cal_retry") : t("set.connected");
+  calState.textContent = connecting ? t("set.connecting") : !cal.connected ? t("set.not_connected") : cal.ok ? tp(cal.via === "api" ? "set.cal_api" : "set.cal_soon", cal.events) : cal.error ? t("set.cal_retry") : t("set.connected");
   calBtn.textContent = editing ? t("set.cancel") : cal.connected ? t("set.change") : t("alarm.connect");
   calEdit.style.display = editing ? "" : "none";
-  calSave.textContent = cal.connected && !calIn.value.trim() ? t("set.disconnect") : t("set.save");
+  calSave.textContent = cal.ical && !calIn.value.trim() ? t("set.disconnect") : t("set.save");
   if (!upBusy) {
     upState.textContent = upFail ? t("set.up_failed", { why: upFail }) : pending ? t("set.up_ready", { v: pending }) : upMsg === "ok" ? t("set.up_to_date", { v: version }) : upMsg === "offline" ? t("set.no_github") : t("set.up_auto");
     upBtn.textContent = pending ? t("set.install") : t("set.check");
@@ -92,7 +92,7 @@ function saveCal() {
   paint();
   invoke("calendar_set", { url }).then(() => {
     calIn.value = ""; editing = false;
-    if (!url) cal = { connected: false, ok: false, events: 0, error: "" };
+    if (!url) cal = { ...cal, ical: false, connected: cal.via === "api", ok: cal.via === "api" && cal.ok };
     paint(); hooks.layout();
   }, (e) => { connecting = false; paint(); calState.textContent = te(e).slice(0, 70); });
 }

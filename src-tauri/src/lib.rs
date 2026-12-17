@@ -12,6 +12,7 @@ mod audio;
 mod breaks;
 mod calendar;
 mod focus;
+mod gcal;
 mod lang;
 mod lyrics;
 mod media;
@@ -252,6 +253,7 @@ pub fn run() {
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec![greeting::AUTOSTART_ARG])))
         .manage(MediaTx(tx))
         .manage(spotify::Spotify::default())
+        .manage(gcal::Gcal::default())
         .manage(shelf::Shelf::default())
         .invoke_handler(tauri::generate_handler![
             media_control,
@@ -301,6 +303,12 @@ pub fn run() {
             tour::tour_due,
             tour::tour_done,
             whatsnew::whats_new,
+            gcal::gcal_status,
+            gcal::gcal_login,
+            gcal::gcal_logout,
+            gcal::gcal_create,
+            gcal::gcal_open_page,
+            gcal::gcal_open_link,
             spotify::spotify_status,
             status::status_now,
             sleep::sleep_timer_set,

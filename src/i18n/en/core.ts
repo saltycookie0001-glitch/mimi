@@ -9,6 +9,8 @@ export const enCore = {
   "set.change": "Change",
   "set.cal_soon.one": "Connected · {n} meeting soon",
   "set.cal_soon.other": "Connected · {n} meetings soon",
+  "set.cal_api.one": "Via Google account · {n} meeting soon",
+  "set.cal_api.other": "Via Google account · {n} meetings soon",
   "set.cal_retry": "Connected · offline, retrying",
   "set.up_ready": "Version {v} is ready",
   "set.up_auto": "Checks by itself every 6 hours",

@@ -1,7 +1,7 @@
 //! Spotify Web API link. The owner signs in once in the browser (PKCE, no client secret),
 //! Mimi keeps the refresh token, and the UI calls `/me/...` endpoints through `spotify_api`.
 
-mod login;
+pub(crate) mod login;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;

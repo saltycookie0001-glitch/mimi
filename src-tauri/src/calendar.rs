@@ -1,9 +1,14 @@
-//! Google Calendar link through the calendar's private iCal address (no login, no cost).
+//! Google Calendar link: the Google login (gcal/read.rs) or the calendar's private iCal address (no login, no cost).
 //! Every 10 minutes Mimi reads it and makes an alarm for each meeting in the next 2 days.
 
 mod ical;
 
 pub use ical::CalEvent;
+
+#[cfg(test)]
+pub(crate) fn ical_events(text: &str) -> Vec<CalEvent> {
+    ical::upcoming(text)
+}
 
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -24,6 +29,10 @@ pub struct CalStatus {
     ok: bool,
     events: usize,
     error: String,
+    /// "api" (Google login), "ical" (secret address) or "" (nothing worked yet).
+    via: &'static str,
+    /// An iCal address is saved (the Settings button can change or remove it).
+    ical: bool,
 }
 
 static PATH: OnceLock<PathBuf> = OnceLock::new();
@@ -146,6 +155,51 @@ fn test_meeting(mut ev: Vec<CalEvent>) -> Vec<CalEvent> {
     ev
 }
 
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Src {
+    Api,
+    Ical,
+}
+
+impl Src {
+    fn name(self) -> &'static str {
+        if self == Src::Api { "api" } else { "ical" }
+    }
+}
+
+/// Which sources to try, in order. A Google login ("on") comes first and the iCal address is the fallback;
+/// an expired login leaves only the iCal address; with neither there are no events.
+fn sources(gcal_state: &str, ical_set: bool) -> Vec<Src> {
+    let mut v = vec![];
+    if gcal_state == "on" {
+        v.push(Src::Api);
+    }
+    if ical_set {
+        v.push(Src::Ical);
+    }
+    v
+}
+
+/// Reads the secret iCal address. The address is checked again at every fetch (its name may point somewhere else by now).
+fn from_ical(http: &reqwest::blocking::Client, url: &str) -> Result<Vec<CalEvent>, String> {
+    if !reqwest::Url::parse(url).is_ok_and(|u| public_host(&u) && resolves_public(&u)) {
+        return Err("The address points to a private or unknown host.".into());
+    }
+    let text = http.get(url).send().and_then(|r| r.error_for_status()).and_then(|r| r.text()).map_err(|e| e.without_url().to_string())?;
+    // A login or error page can come back as "200 OK": that is not a calendar.
+    if !text.contains("BEGIN:VCALENDAR") {
+        return Err("The address did not return a calendar.".into());
+    }
+    Ok(ical::upcoming(&text))
+}
+
+/// Asks the reader thread for a new look now (after a login, a logout or a new meeting).
+pub fn refresh() {
+    if let Some(n) = NUDGE.get() {
+        let _ = n.send(());
+    }
+}
+
 pub fn spawn(app: &AppHandle) {
     if let Ok(dir) = app.path().app_config_dir() {
         let _ = PATH.set(dir.join("calendar.json"));
@@ -161,31 +215,32 @@ pub fn spawn(app: &AppHandle) {
             .build().unwrap_or_default();
         loop {
             let url = load().ical_url;
-            let st = if url.is_empty() {
+            let gs = crate::gcal::state();
+            let order = sources(gs, !url.is_empty());
+            let st = if order.is_empty() {
                 crate::alarms::set_calendar(test_meeting(vec![]));
                 CalStatus::default()
             } else {
-                // The pasted address is checked again at every fetch (its name may point somewhere else by now).
-                let first = reqwest::Url::parse(&url).ok().filter(|u| public_host(u) && resolves_public(u));
-                let got = match first {
-                    Some(_) => http.get(&url).send().and_then(|r| r.error_for_status()).and_then(|r| r.text()).map_err(|e| e.without_url().to_string()),
-                    None => Err("The address points to a private or unknown host.".to_string()),
-                };
-                match got {
-                    // A login or error page can come back as "200 OK": that is not a calendar.
-                    Ok(text) if !text.contains("BEGIN:VCALENDAR") => {
-                        CalStatus { connected: true, ok: false, events: 0, error: "The address did not return a calendar.".into() }
+                // The first source that works wins. When all fail, the old calendar alarms stay (network down).
+                let mut st = CalStatus { connected: true, ..Default::default() };
+                for src in order {
+                    let got = match src {
+                        Src::Api => tauri::async_runtime::block_on(crate::gcal::list_events(&app)),
+                        Src::Ical => from_ical(&http, &url),
+                    };
+                    match got {
+                        Ok(ev) => {
+                            let ev = test_meeting(ev);
+                            st = CalStatus { connected: true, ok: true, events: ev.len(), error: String::new(), via: src.name(), ical: false };
+                            crate::alarms::set_calendar(ev);
+                            break;
+                        }
+                        Err(e) => st.error = e,
                     }
-                    Ok(text) => {
-                        let ev = test_meeting(ical::upcoming(&text));
-                        let n = ev.len();
-                        crate::alarms::set_calendar(ev);
-                        CalStatus { connected: true, ok: true, events: n, error: String::new() }
-                    }
-                    // Keep the old calendar alarms when the network is down.
-                    Err(e) => CalStatus { connected: true, ok: false, events: 0, error: e },
                 }
+                st
             };
+            let st = CalStatus { ical: !url.is_empty(), ..st };
             *STATUS.lock().unwrap() = Some(st.clone());
             let _ = app.emit("calendar", st);
             let _ = rx.recv_timeout(Duration::from_secs(600));
@@ -195,7 +250,16 @@ pub fn spawn(app: &AppHandle) {
 
 #[cfg(test)]
 mod tests {
-    use super::valid;
+    use super::{sources, valid, Src};
+
+    #[test]
+    fn source_order() {
+        assert_eq!(sources("on", true), [Src::Api, Src::Ical]);
+        assert_eq!(sources("on", false), [Src::Api]);
+        assert_eq!(sources("expired", true), [Src::Ical]);
+        assert_eq!(sources("off", true), [Src::Ical]);
+        assert!(sources("expired", false).is_empty() && sources("off", false).is_empty());
+    }
 
     #[test]
     fn calendar_address_is_public_https() {

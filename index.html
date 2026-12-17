@@ -35,6 +35,7 @@
             <button id="m-spot" class="mtile"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#1ED760"/><path d="M7 9.6c3.4-1 7-.7 10 1M7.6 12.8c2.9-.8 5.7-.5 8.2.9M8.2 15.8c2.3-.6 4.5-.4 6.4.7" stroke="#0b0b0f" stroke-width="1.7" fill="none" stroke-linecap="round"/></svg><b data-i18n="home.spotify">Spotify</b><small data-i18n="home.your_player">your player</small></button>
             <button class="mtile conv-open"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg><b data-i18n="home.convert">Convert</b><small data-i18n="home.any_file">any file</small></button>
             <button id="home-alarm" class="mtile"><i>⏰</i><b data-i18n="home.alarm">Alarm</b><small id="home-next" data-i18n="home.add_alarm">Add alarm</small></button>
+            <button id="m-meet" class="mtile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M8 2v4M16 2v4M3 10h18M8 15h4"/></svg><b data-i18n="home.meeting">Meeting</b><small data-i18n="home.meeting_sub">new event</small></button>
             <button id="m-ask" class="mtile" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg><b data-i18n="home.ask">Ask</b><small data-i18n="home.anything">anything</small></button>
             <button id="m-shelf" class="mtile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="14" rx="3"/><circle cx="9" cy="8.5" r="1.5"/><path d="M4 15l5-4 4 3 3-2 4 3M3 21h18"/></svg><b data-i18n="home.shelf">Shelf</b><small id="m-shelf-n" data-i18n="home.empty">empty</small></button>
           </div>
@@ -166,6 +167,7 @@
             <label class="st-row"><span class="grow"><span data-i18n="set.break_reminder">Break reminder</span><small data-i18n="set.every_20_min_look">Every 20 min: look far away for 20 s</small></span><input type="checkbox" class="sw" data-pref="breaks" data-def="1" /></label>
             <div class="st-row"><span class="grow"><span data-i18n="home.spotify">Spotify</span><small id="st-sp-state"></small></span><button id="st-sp" class="chip wide"></button></div>
             <div class="st-row"><span class="grow"><span data-i18n="set.google_calendar">Google Calendar</span><small id="st-cal-state"></small></span><button id="st-cal" class="chip wide"></button></div>
+            <div class="st-row"><span class="grow"><span data-i18n="set.google_account">Google account</span><small id="st-gc-state"></small></span><button id="st-gc" class="chip wide"></button></div>
             <div id="st-cal-edit" class="st-row" data-sub><input id="st-cal-in" type="text" spellcheck="false" autocomplete="off" placeholder="Paste the secret iCal address" data-i18n-ph="alarm.paste_the_secret_ical_ph" /><button id="st-cal-save" class="chip wide" data-i18n="set.save">Save</button></div>
             <div class="st-row"><span class="grow"><span data-i18n="set.weather">Weather</span><small id="st-wx-state"></small></span><button id="st-wx" class="chip wide" data-i18n="alarm.set">Set</button></div>
             <div id="st-wx-edit" class="st-row st-edit" data-sub hidden>
@@ -197,6 +199,26 @@
           </ol>
           <div class="row"><input id="ss-id" placeholder="Paste Client ID" maxlength="40" spellcheck="false" autocomplete="off" data-i18n-ph="ssu.paste_client_id_ph" /><button id="ss-go" class="chip wide" data-i18n="alarm.connect">Connect</button></div>
           <div id="ss-msg" class="t2"></div>
+        </div>
+        <!-- Google account setup and the Meeting form (gcal.ts) -->
+        <div id="gcal" class="panel">
+          <div id="gc-setup" hidden>
+            <div class="row"><button id="gc-sback" class="btn" aria-label="Back" data-i18n-aria="common.back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><span class="t1 grow" data-i18n="gc.connect_title">Connect Google</span><span class="t2" data-i18n="gc.free">free</span></div>
+            <ol class="ss-steps gc-steps">
+              <li><span class="grow" data-i18n="gc.step1">Make a Cloud project and turn on Calendar API</span><button class="chip wide" data-gc-open="1" data-i18n="ssu.open">Open</button></li>
+              <li><span class="grow" data-i18n="gc.step2">Consent screen: External, add yourself as test user</span><button class="chip wide" data-gc-open="2" data-i18n="ssu.open">Open</button></li>
+              <li><span class="grow" data-i18n="gc.step3">Make an OAuth client, type Desktop app</span><button class="chip wide" data-gc-open="3" data-i18n="ssu.open">Open</button></li>
+            </ol>
+            <div class="row"><input id="gc-id" class="st-in" type="text" maxlength="300" spellcheck="false" autocomplete="off" placeholder="Paste Client ID" data-i18n-ph="ssu.paste_client_id_ph" /><input id="gc-secret" class="st-in" type="password" maxlength="300" spellcheck="false" autocomplete="new-password" placeholder="Paste Client secret" data-i18n-ph="gc.secret_ph" /></div>
+            <div class="row gc-line"><span id="gc-msg" class="t2 grow"></span><button id="gc-go" class="chip wide" data-i18n="alarm.connect">Connect</button></div>
+          </div>
+          <div id="gc-form" hidden>
+            <div class="row"><button id="gc-fback" class="btn" aria-label="Back" data-i18n-aria="common.back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><input id="gc-title" class="st-in" type="text" maxlength="200" spellcheck="false" autocomplete="off" placeholder="Meeting title" data-i18n-ph="gc.title_ph" /></div>
+            <div class="row gc-when"><div id="gc-day" class="step"><button class="chip" aria-label="Day back" data-i18n-aria="alarm.day_back_aria">‹</button><b></b><button class="chip" aria-label="Day forward" data-i18n-aria="alarm.day_forward_aria">›</button></div><span class="gc-sp"></span><div id="gc-h" class="step"><button class="chip" aria-label="Hour back" data-i18n-aria="alarm.hour_back_aria">‹</button><b></b><button class="chip" aria-label="Hour forward" data-i18n-aria="alarm.hour_forward_aria">›</button></div><span class="gc-colon">:</span><div id="gc-m" class="step"><button class="chip" aria-label="Minute back" data-i18n-aria="alarm.minute_back_aria">‹</button><b></b><button class="chip" aria-label="Minute forward" data-i18n-aria="alarm.minute_forward_aria">›</button></div></div>
+            <div id="gc-len" class="row gc-len"><button class="chip" data-min="15"></button><button class="chip" data-min="30"></button><button class="chip" data-min="45"></button><button class="chip" data-min="60"></button><button class="chip" data-min="90"></button></div>
+            <div id="gc-foot" class="row gc-line"><label class="gc-meet"><input id="gc-meet" type="checkbox" class="sw" /><span data-i18n="gc.meet">Add Meet link</span></label><span id="gc-fmsg" class="t2 grow"></span><button id="gc-save" class="chip wide" data-i18n="set.save">Save</button></div>
+            <div id="gc-done" hidden><div class="row gc-line"><span id="gc-done-t" class="t1 grow"></span></div><div class="row gc-line"><button id="gc-open" class="chip wide" data-i18n="ssu.open">Open</button><button id="gc-copy" class="chip wide" hidden data-i18n="gc.copy_meet">Copy Meet link</button><button id="gc-new" class="chip wide" data-i18n="gc.new">New</button></div></div>
+          </div>
         </div>
         <!-- first-start tour: three tips (tour.ts) -->
         <div id="tour" class="panel">

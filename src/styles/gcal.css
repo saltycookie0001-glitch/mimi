@@ -1,0 +1,23 @@
+/* Google account setup and Meeting form (gcal.ts) */
+#gcal [hidden] { display: none !important; }
+#gcal .row { gap: 8px; }
+.gc-steps { margin: 8px 0 10px; }
+.gc-steps li::before { background: #8FB8FF26; color: #8FB8FF; }
+.gc-steps .grow { min-width: 0; line-height: 1.25; }
+#gc-setup > .row + .gc-line, #gc-form > .gc-line { margin-top: 8px; }
+.gc-line { min-height: 28px; }
+.gc-when { margin-top: 10px; gap: 4px !important; }
+.gc-sp { flex: 1; }
+.gc-colon { font-weight: 800; color: var(--dim); }
+#gc-day b { min-width: 70px; }
+#gc-h b, #gc-m b { min-width: 22px; font-size: 14px; }
+.gc-len { margin-top: 10px; }
+.gc-len .chip { flex: 1; color: var(--txt); }
+.gc-len .chip[aria-pressed="true"] { background: var(--accent); color: var(--ink); }
+.gc-meet { display: flex; align-items: center; gap: 8px; flex-shrink: 0; font: 700 12px Nunito, sans-serif; color: var(--txt); cursor: pointer; }
+#gc-save, #gc-go { background: var(--accent); color: var(--ink); }
+#gc-save:disabled, #gc-go:disabled { opacity: .6; }
+#gc-fmsg, #gc-msg { min-width: 0; }
+#gc-done .t1 { font-size: 13px; }
+#gc-done .gc-line { margin-top: 8px; }
+#gc-done .gc-line + .gc-line { margin-top: 6px; }

@@ -257,7 +257,7 @@ pub(super) fn upcoming(text: &str) -> Vec<CalEvent> {
             let title = if e.summary.trim().is_empty() { "Meeting".to_string() } else { e.summary.chars().take(80).collect() };
             let texts: Vec<&str> = e.link_texts.iter().map(String::as_str).collect();
             let link = crate::meeting::find_meeting_link(&texts).unwrap_or_default();
-            out.push(CalEvent { id: format!("cal:{}:{}", e.uid, ms / 60_000), title, at: ms, link });
+            out.push(CalEvent { id: format!("cal:{}:{}", e.uid.strip_suffix("@google.com").unwrap_or(&e.uid), ms / 60_000), title, at: ms, link });
         }
     }
     out

@@ -3,7 +3,7 @@
 //! The tile on the main menu shows only while the address answers. Nothing is kept: no history, no log.
 //! Network rules: net.rs. The key: cred.rs (Windows Credential Manager only). The 60 s status probe sends no key.
 
-mod cred;
+pub(crate) mod cred;
 mod net;
 
 use net::{Endpoint, Probe, parse_base};

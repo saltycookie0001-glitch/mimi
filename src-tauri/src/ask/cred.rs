@@ -22,7 +22,15 @@ pub fn set(key: &str) -> Result<(), String> {
     if !key_ok(key) {
         return Err("The key looks wrong: visible letters, digits and symbols only (no spaces), up to 400 characters.".into());
     }
-    let (mut target, mut user) = (wide(TARGET), wide("Mimi"));
+    set_at(TARGET, key, MAX_KEY)
+}
+
+/// Saves one visible-ASCII secret under its own Credential Manager target (the Google login uses this too).
+pub fn set_at(target: &str, key: &str, max: usize) -> Result<(), String> {
+    if key.is_empty() || key.len() > max || !key.bytes().all(|b| (0x21..=0x7e).contains(&b)) {
+        return Err("The value looks wrong.".into());
+    }
+    let (mut target, mut user) = (wide(target), wide("Mimi"));
     let mut blob = key.as_bytes().to_vec();
     let cred = CREDENTIALW {
         Type: CRED_TYPE_GENERIC,
@@ -39,20 +47,25 @@ pub fn set(key: &str) -> Result<(), String> {
     res.map_err(|_| "Windows could not save the key.".to_string())
 }
 
-/// The saved key, or None. Only net.rs calls this.
+/// The saved key, or None. Only ask.rs (snapshot) calls this.
 pub fn get() -> Option<String> {
-    let target = wide(TARGET);
+    get_at(TARGET, MAX_KEY)
+}
+
+/// The value saved under `target`, or None.
+pub fn get_at(target: &str, max: usize) -> Option<String> {
+    let target = wide(target);
     let mut out: *mut CREDENTIALW = std::ptr::null_mut();
     // SAFETY: Windows fills `out` with a block that CredFree releases; the blob is copied before that.
     unsafe {
         CredReadW(PCWSTR(target.as_ptr()), CRED_TYPE_GENERIC, None, &mut out).ok()?;
         let c = &*out;
         let size = c.CredentialBlobSize as usize;
-        let key = (!c.CredentialBlob.is_null() && size <= MAX_KEY)
+        let key = (!c.CredentialBlob.is_null() && size <= max)
             .then(|| std::slice::from_raw_parts(c.CredentialBlob, size).to_vec())
             .and_then(|b| String::from_utf8(b).ok())
-            .filter(|k| key_ok(k));
-        if !c.CredentialBlob.is_null() && size <= MAX_KEY {
+            .filter(|k| !k.is_empty() && k.bytes().all(|b| (0x21..=0x7e).contains(&b)));
+        if !c.CredentialBlob.is_null() && size <= max {
             std::ptr::write_bytes(c.CredentialBlob, 0, size); // wipe Windows' copy before it is freed
         }
         CredFree(out as *const _);
@@ -62,7 +75,11 @@ pub fn get() -> Option<String> {
 
 /// Is a key saved? Does not copy the key.
 pub fn present() -> bool {
-    let target = wide(TARGET);
+    present_at(TARGET)
+}
+
+pub fn present_at(target: &str) -> bool {
+    let target = wide(target);
     let mut out: *mut CREDENTIALW = std::ptr::null_mut();
     // SAFETY: Windows fills `out` on success; it is freed at once, unread.
     unsafe {
@@ -76,7 +93,11 @@ pub fn present() -> bool {
 
 /// Removes the key. "Not saved" is fine; any other failure is an error (the caller must not go on as if it was gone).
 pub fn clear() -> Result<(), String> {
-    let target = wide(TARGET);
+    clear_at(TARGET)
+}
+
+pub fn clear_at(target: &str) -> Result<(), String> {
+    let target = wide(target);
     // SAFETY: plain call.
     match unsafe { CredDeleteW(PCWSTR(target.as_ptr()), CRED_TYPE_GENERIC, None) } {
         Err(e) if e.code() != ERROR_NOT_FOUND.to_hresult() => Err("Windows could not remove the saved key.".into()),
