@@ -30,7 +30,7 @@ export function setActive(v: boolean) {
   hooks.layout();
 }
 /** Panel height: header, one row each, the address field while it is open. The 380 px window is the limit: then the list scrolls. */
-export const height = () => Math.min(376, 70 + 38 * (document.querySelectorAll(".st-row:not([data-sub])").length + (editing ? 1 : 0)) + parts.reduce((n, p) => n + p.height(), 0));
+export const height = () => Math.min(376, 72 + 40 * (document.querySelectorAll(".st-row:not([data-sub])").length + (editing ? 1 : 0)) + parts.reduce((n, p) => n + p.height(), 0));
 /** A Settings row with its own open field (weather, Ask Mimi): its extra height, and what to do when Settings closes. */
 export const addPart = (p: { height: () => number; reset: () => void }) => { parts.push(p); };
 const parts: { height: () => number; reset: () => void }[] = [];

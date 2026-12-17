@@ -40,6 +40,7 @@ export const ruC: Record<keyof typeof enC, string> = {
   "whatsnew.fallback": "Пара мелких правок",
   "whatsnew.n_0_2_6": "Меньше ошибок конвертера",
   "whatsnew.n_0_2_7": "Полка, погода, Спроси Mimi",
+  "whatsnew.n_0_2_8": "Тихие Настройки, музыка",
   "seasons.birthday": "С днём рождения! 🎂",
   "seasons.newyear": "С Новым годом! 🎉",
   "pcmood.busy": "ПК занят: процессор {n}%",

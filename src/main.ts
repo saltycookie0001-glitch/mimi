@@ -15,6 +15,7 @@ import "./styles/fx.css";
 import "./styles/focus.css";
 import "./styles/seasons.css";
 import "./styles/home.css";
+import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import * as spotify from "./spotify";
 import * as music from "./music";
@@ -192,7 +193,9 @@ listen<{ x: number; y: number }>("cursor", ({ payload: { x, y } }) => {
   if (S.hovered && !S.tucked && S.mode !== "card" && S.mode !== "alarms" && S.mode !== "ring" && S.mode !== "spotify" && S.mode !== "spsetup" && S.mode !== "settings" && S.mode !== "convert" && S.mode !== "shelf" && S.mode !== "tour" && S.mode !== "ask") pet.stroke(x);
 });
 
-listen<Media>("media", ({ payload }) => {
+let gotMedia = false;
+const onMedia = (payload: Media | null) => {
+  gotMedia = true;
   const wasPlaying = !!S.media?.playing;
   if (S.media?.title !== payload?.title || S.media?.duration !== payload?.duration) seek.cancel(); // never seek the new song to an old time
   S.media = payload; S.mediaAt = performance.now();
@@ -202,7 +205,10 @@ listen<Media>("media", ({ payload }) => {
   renderMedia(); render();
   if (!!S.media?.playing !== wasPlaying) daily.refresh();
   if (S.media?.playing && !wasPlaying) { setMood("m-surprised"); setTimeout(render, 700); }
-});
+};
+listen<Media>("media", ({ payload }) => onMedia(payload));
+// Events sent before a WebView reload are lost: ask for the latest state once (a newer event wins).
+invoke<Media | null>("media_now").then((m) => { if (m && !gotMedia) onMedia(m); }).catch(() => {});
 
 (function blink() {
   setTimeout(() => {

@@ -2,7 +2,7 @@
 //! Windows media flyout) and runs play/pause/skip actions on it.
 
 use serde::Serialize;
-use std::sync::mpsc::Receiver;
+use std::sync::{mpsc::Receiver, Mutex};
 use tauri::AppHandle;
 
 #[derive(Clone, Serialize, PartialEq, Debug)]
@@ -16,6 +16,14 @@ pub struct MediaInfo {
     pub duration: f64,
     /// Album art as a data: URL, or "" when the player gives none.
     pub art: String,
+}
+
+/// Latest state sent to the UI, so a reloaded WebView can read it at once (memory only).
+static LATEST: Mutex<Option<MediaInfo>> = Mutex::new(None);
+
+#[tauri::command]
+pub fn media_now() -> Option<MediaInfo> {
+    LATEST.lock().unwrap_or_else(|e| e.into_inner()).clone()
 }
 
 #[cfg(windows)]
@@ -100,6 +108,7 @@ pub fn spawn(app: AppHandle, rx: Receiver<String>) {
             }
             if now != last {
                 crate::stats::feed(&now);
+                LATEST.lock().unwrap_or_else(|e| e.into_inner()).clone_from(&now);
                 let _ = app.emit("media", &now);
                 last = now;
             }

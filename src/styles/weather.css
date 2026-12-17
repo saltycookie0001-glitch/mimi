@@ -1,7 +1,7 @@
 /* Weather chip (weather.ts) and the Settings parts with an open field (weather-settings.ts, ask-settings.ts) */
 #home-wx[hidden] { display: none; }
 #home-wx { gap: 4px; }
-.st-row.st-edit { display: grid; align-items: stretch; gap: 6px; min-height: 0; padding: 4px 4px 8px 6px; }
+.st-row.st-edit { display: grid; align-items: stretch; gap: 6px; min-height: 0; padding: 4px 4px 8px 4px; }
 .st-row.st-edit[hidden] { display: none; }
 .st-line { display: flex; align-items: center; gap: 6px; }
 .st-line small, .st-edit small { min-height: 14px; }

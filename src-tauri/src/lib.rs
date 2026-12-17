@@ -255,6 +255,7 @@ pub fn run() {
         .manage(shelf::Shelf::default())
         .invoke_handler(tauri::generate_handler![
             media_control,
+            media::media_now,
             lang::lang_os,
             lang::lang_set,
             audio::volume_step,
