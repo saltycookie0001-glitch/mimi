@@ -75,7 +75,7 @@ pub fn pc_now() -> Option<Payload> {
 }
 
 #[cfg(windows)]
-mod sys {
+pub(crate) mod sys {
     use w62::Win32::Foundation::FILETIME;
     use w62::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
     use w62::Win32::System::Threading::GetSystemTimes;
@@ -102,7 +102,7 @@ mod sys {
 }
 
 #[cfg(not(windows))]
-mod sys {
+pub(crate) mod sys {
     pub fn cpu_times() -> Option<(u64, u64)> {
         None
     }
@@ -112,7 +112,7 @@ mod sys {
 }
 
 /// CPU percent between two readings; None when no time passed.
-fn cpu_percent(a: (u64, u64), b: (u64, u64)) -> Option<u8> {
+pub(crate) fn cpu_percent(a: (u64, u64), b: (u64, u64)) -> Option<u8> {
     let (idle, busy) = (b.0.saturating_sub(a.0), b.1.saturating_sub(a.1));
     let total = idle + busy;
     (total > 0).then(|| (busy * 100 / total).min(100) as u8)

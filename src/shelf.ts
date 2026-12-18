@@ -8,6 +8,8 @@ import * as sounds from "./sounds";
 import { cleanNote, formatCount, ocrMessage, shelfLayout, type Chip } from "./shelf-util";
 import { t, te } from "./i18n";
 import { itemEl, noteEl, type Item } from "./shelf-view";
+import * as beam from "./beam";
+import { BEAM_H, dropPath } from "./beam-util";
 
 const POP_MS = 7000;
 let hooks = { layout: () => {}, open: () => {}, checkHover: () => {}, hovered: () => false, close: () => {}, mode: () => "" };
@@ -21,7 +23,7 @@ const notes = () => items.filter((i) => i.kind === "note");
 export const active = () => on;
 export const popping = () => Date.now() < popUntil;
 export const dragging = () => !!dragId;
-export const height = () => shelfLayout(shots().length, notes().length).height;
+export const height = () => (beam.active() ? BEAM_H : shelfLayout(shots().length, notes().length).height);
 
 export function setActive(v: boolean) {
   if (on === v) return hooks.layout();
@@ -94,7 +96,7 @@ function paint() {
     return;
   }
   for (const it of pics) {
-    list.append(itemEl(it, { chip, pin, del, open, press }, busy.has(it.id)));
+    list.append(itemEl(it, { chip, pin, del, open, phone, press }, busy.has(it.id)));
   }
 }
 
@@ -133,6 +135,7 @@ async function chip(id: string, c: Chip) {
 
 const pin = (id: string, v: boolean) => { keep(); invoke("shelf_pin", { id, on: v }).catch(() => {}); };
 const del = (id: string) => { keep(); invoke("shelf_delete", { id }).catch(() => {}); };
+const phone = (id: string) => { keep(); void beam.begin({ id }); };
 const open = (id: string) => { keep(); invoke("shelf_open", { id }).catch((e) => say(te(e).slice(0, 60))); };
 
 /** Press on a thumbnail: a move of more than 8 px starts a real file drag to other programs. */
@@ -156,6 +159,25 @@ function press(id: string, e: PointerEvent) {
   window.addEventListener("pointerup", stop);
 }
 
+/** Files dragged from Explorer onto the open shelf go to the phone (Rust sends "file-drag", src-tauri/src/drop.rs). */
+function watchDrops() {
+  const panel = $("#shelf");
+  let off = 0;
+  const clear = () => { clearTimeout(off); panel.classList.remove("drop"); say(""); };
+  void listen<{ kind: "enter" | "over" | "leave" | "drop"; paths: string[] }>("file-drag", ({ payload: p }) => {
+    if (!on || beam.active()) return;
+    if (p.kind === "enter" || p.kind === "over") {
+      clearTimeout(off);
+      off = window.setTimeout(clear, 3000); // Rust repeats "over"; no "leave" means the drag is gone
+      if (!panel.classList.contains("drop")) { panel.classList.add("drop"); say(t("beam.drop"), 60000); }
+    } else {
+      clear();
+      const path = dropPath(p.paths);
+      if (p.kind === "drop" && path) void beam.begin({ path });
+    }
+  });
+}
+
 function pop() {
   popUntil = Date.now() + POP_MS;
   hooks.layout();
@@ -171,7 +193,10 @@ function pop() {
 
 export function init(h: typeof hooks) {
   hooks = h;
-  $("#sh-back").addEventListener("click", () => setActive(false));
+  beam.init({ say, layout: () => hooks.layout(), pop: () => { if (!on) pop(); } });
+  $("#sh-back").addEventListener("click", () => (beam.active() ? beam.stop() : setActive(false)));
+  $("#sh-from").addEventListener("click", () => { keep(); void beam.begin(); });
+  watchDrops();
   fix.addEventListener("click", () => { invoke("shelf_ocr_fix").catch(() => {}); say(""); });
   noteIn.addEventListener("keydown", (e) => {
     if (e.key === "Enter") addNote();

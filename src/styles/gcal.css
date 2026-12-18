@@ -18,6 +18,12 @@
 #gc-save, #gc-go { background: var(--accent); color: var(--ink); }
 #gc-save:disabled, #gc-go:disabled { opacity: .6; }
 #gc-fmsg, #gc-msg { min-width: 0; }
+/* Meetings list */
+#gc-rows { margin-top: 8px; max-height: calc(4 * 34px); overflow-y: auto; scrollbar-width: none; }
+#gc-rows .li { height: 34px; }
+#gc-lmsg { flex-shrink: 0; max-width: 55%; font-size: 11px; }
+.gc-join { background: var(--accent); color: var(--ink); height: 26px; flex-shrink: 0; }
+#gc-meetings { color: var(--txt); flex-shrink: 0; }
 #gc-done .t1 { font-size: 13px; }
 #gc-done .gc-line { margin-top: 8px; }
 #gc-done .gc-line + .gc-line { margin-top: 6px; }

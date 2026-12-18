@@ -1,0 +1,17 @@
+/* System panel (sysmon.ts): the mint CPU line is the one bright element. No animation, so reduced motion needs nothing. */
+#sysmon .t1 { font-weight: 600; }
+.sm-top { display: flex; align-items: center; gap: 14px; margin-top: 10px; height: 64px; }
+.sm-fig { border-radius: 10px; outline: none; }
+.sm-fig:focus-visible, #sm-chart:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sm-fig[hidden] { display: none; }
+.sm-fig small { display: block; font-size: 10px; font-weight: 700; color: var(--dim); }
+.sm-fig b { display: block; font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sm-big { width: 84px; flex-shrink: 0; }
+.sm-big b { font-size: 38px; line-height: 40px; font-weight: 800; letter-spacing: -.02em; }
+#sm-chart { flex: 1; min-width: 0; height: 64px; border-radius: 6px; }
+#sm-chart .grid { stroke: #ffffff14; stroke-width: 1; vector-effect: non-scaling-stroke; fill: none; }
+#sm-line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.sm-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 10px; margin-top: 14px; padding: 0 4px; }
+.sm-grid .sm-fig { padding: 2px 4px; }
+/* Home menu with more than 5 tiles: two rows, so Russian labels keep their room (main.ts adds .two) */
+.menu.two { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }

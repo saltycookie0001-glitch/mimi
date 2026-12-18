@@ -2,6 +2,7 @@
 //! Copies live in %APPDATA%\com.mimi.island\shelf\ (index.json + files + thumbnails); Mimi never
 //! touches the owner's originals. clip.rs watches, dragout.rs drags files out, ocr.rs reads text.
 
+pub mod beam;
 pub mod clip;
 mod dragout;
 pub mod notes;
@@ -223,7 +224,8 @@ fn sweep(dir: &Path, list: &[Item]) {
         let name = e.file_name().to_string_lossy().into_owned();
         let orphan_thumb = name.strip_suffix(".t.jpg").is_some_and(|id| !list.iter().any(|i| i.id == id));
         let empty = e.metadata().is_ok_and(|m| m.is_file() && m.len() == 0) && !name.starts_with("index.json");
-        if orphan_thumb || empty {
+        let part = name.starts_with(".beam-") && name.ends_with(".part"); // an unfinished phone upload
+        if orphan_thumb || empty || part {
             let _ = std::fs::remove_file(e.path());
         }
     }

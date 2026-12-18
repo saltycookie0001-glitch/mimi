@@ -218,6 +218,7 @@ pub fn link_of(id: &str) -> Option<String> {
 
 /// Replaces the calendar alarms with fresh events from the calendar.
 pub fn set_calendar(events: Vec<CalEvent>) {
+    crate::meeting::remember(&events);
     let mut s = store();
     let ids: Vec<&String> = events.iter().map(|e| &e.id).collect();
     s.dismissed.retain(|d| ids.contains(&d));

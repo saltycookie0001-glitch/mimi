@@ -11,6 +11,7 @@ import * as shelf from "./shelf";
 import * as ask from "./ask";
 import * as gcal from "./gcal";
 import * as sounds from "./sounds";
+import { shouldTuck } from "./tuck-rule";
 
 let render: () => void = () => {};
 
@@ -52,8 +53,8 @@ export function init(r: () => void) {
     if (!S.drag) return;
     if (e.buttons === 0) { S.drag = null; return; } // the release happened elsewhere (Alt-Tab, Win key)
     const dy = e.clientY - S.drag.y;
-    // Tuck only when the drag reaches the screen's top edge: a hand drifting up during a click must not hide Mimi.
-    if (!S.tucked && dy < -10 && e.clientY <= 4 && S.mode !== "ring") { S.drag = null; setTucked(true); }
+    // Tuck only on a deliberate drag (>= 24 px up) that reaches the top edge: the island sits at the top, so a press is already near it (tuck-rule.ts).
+    if (!S.tucked && shouldTuck(S.drag.y, e.clientY) && S.mode !== "ring") { S.drag = null; setTucked(true); }
     else if (S.tucked && dy > 12) { S.drag = null; setTucked(false); pet.pet(false); }
   });
   document.addEventListener("pointerup", (e) => {

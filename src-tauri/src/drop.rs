@@ -4,7 +4,7 @@
 //! delivered a drop to Mimi (found 2026-12-16 with GetProp "OleDropTargetInterface").
 //! Mimi registers its own target on every webview child window after the page loads,
 //! and sends "file-drag" events: { kind: enter | over | leave | drop, paths }.
-use std::{cell::Cell, ffi::OsString, os::windows::ffi::OsStringExt, ptr, time::{Duration, Instant}};
+use std::{cell::Cell, ffi::OsString, os::windows::ffi::OsStringExt, ptr, sync::Mutex, time::{Duration, Instant}};
 
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
@@ -18,6 +18,14 @@ use w62::Win32::System::Ole::{
 use w62::Win32::System::SystemServices::MODIFIERKEYS_FLAGS;
 use w62::Win32::UI::Shell::{DragQueryFileW, HDROP};
 use w62::Win32::UI::WindowsAndMessaging::EnumChildWindows;
+
+/// The paths of the last drop on Mimi. The phone transfer (shelf/beam/cmd.rs) sends only a file that was dropped here,
+/// so a script in the page cannot ask Mimi to publish any other file.
+static LAST: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+pub fn was_dropped(path: &str) -> bool {
+    LAST.lock().unwrap_or_else(|e| e.into_inner()).iter().any(|p| p == path)
+}
 
 #[derive(Clone, Serialize)]
 struct Drag {
@@ -102,7 +110,9 @@ impl IDropTarget_Impl for Target_Impl {
         // COPY: the source (Explorer) must never delete or move the original file.
         unsafe { *effect = self.effect(*effect) };
         if self.files.replace(false) {
-            self.send("drop", paths(data));
+            let dropped = paths(data);
+            *LAST.lock().unwrap_or_else(|e| e.into_inner()) = dropped.clone();
+            self.send("drop", dropped);
         }
         Ok(())
     }

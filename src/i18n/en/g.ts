@@ -24,4 +24,7 @@ export const enG = {
   "gc.copy_meet": "Copy Meet link",
   "gc.new": "New",
   "gc.day_aria": "Day",
+  "gc.meetings": "Meetings",
+  "gc.join": "Join",
+  "gc.no_meetings": "No meetings in the next 2 days",
 } as const;

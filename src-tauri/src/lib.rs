@@ -18,6 +18,7 @@ mod lyrics;
 mod media;
 mod meeting;
 mod pcstate;
+mod sysmon;
 mod pick;
 mod quicknote;
 mod convert;
@@ -272,12 +273,15 @@ pub fn run() {
             calendar::calendar_set,
             calendar::calendar_status,
             meeting::meeting_join,
+        meeting::meetings_list,
             pick::pick_start,
             pick::pick_cancel,
             breaks::breaks_enable,
             breaks::breaks_taken,
             pcstate::pc_now,
             pcstate::pc_enable,
+            sysmon::sysmon_start,
+            sysmon::sysmon_stop,
             activity::yawn_enable,
             winwatch::winwatch_enable,
             focus::focus_status,
@@ -339,6 +343,9 @@ pub fn run() {
             shelf::ocr::shelf_ocr,
             shelf::ocr::shelf_ocr_fix,
             shelf::clip::clipboard_write,
+            shelf::beam::cmd::beam_adapters,
+            shelf::beam::cmd::beam_start,
+            shelf::beam::cmd::beam_stop,
             #[cfg(windows)]
             convert_setup::convert_tools,
             #[cfg(windows)]
@@ -378,6 +385,11 @@ pub fn run() {
             pick::spawn_test(app.handle());
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("error while running Mimi");
+        .build(tauri::generate_context!())
+        .expect("error while building Mimi")
+        .run(|_, event| {
+            if let tauri::RunEvent::Exit = event {
+                shelf::beam::cmd::shutdown(); // closes a phone link that is still open
+            }
+        });
 }

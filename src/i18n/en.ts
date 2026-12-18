@@ -5,5 +5,7 @@ import { enA } from "./en/a";
 import { enB } from "./en/b";
 import { enC } from "./en/c";
 import { enG } from "./en/g";
+import { enS } from "./en/s";
+import { enBeam } from "./en/beam";
 
-export const en = { ...enHtml, ...enCore, ...enA, ...enB, ...enC, ...enG } as const;
+export const en = { ...enHtml, ...enCore, ...enA, ...enB, ...enC, ...enG, ...enS, ...enBeam } as const;

@@ -1,5 +1,5 @@
 // Mode sizes and shared icons (constants only).
-export type Mode = "idle" | "sleep" | "mini" | "card" | "home" | "alarms" | "notice" | "ring" | "tucked" | "spotify" | "spsetup" | "settings" | "gulp" | "convert" | "chew" | "ticket" | "shelf" | "tour" | "ask" | "gcal";
+export type Mode = "idle" | "sleep" | "mini" | "card" | "home" | "alarms" | "notice" | "ring" | "tucked" | "spotify" | "spsetup" | "settings" | "gulp" | "convert" | "chew" | "ticket" | "shelf" | "tour" | "ask" | "gcal" | "sysmon";
 
 export const SIZE: Record<Mode, { w: number; h: number; r: number; accent: string }> = {
   idle: { w: 132, h: 40, r: 20, accent: "#7CE8C3" },
@@ -17,6 +17,7 @@ export const SIZE: Record<Mode, { w: number; h: number; r: number; accent: strin
   tour: { w: 400, h: 96, r: 28, accent: "#7CE8C3" }, // first-start tour (tour.ts)
   ask: { w: 450, h: 112, r: 30, accent: "#7CE8C3" }, // Ask Mimi (ask.ts sets the real height)
   gcal: { w: 450, h: 176, r: 30, accent: "#8FB8FF" }, // Google account setup and Meeting form (gcal.ts sets the real height)
+  sysmon: { w: 450, h: 236, r: 30, accent: "#7CE8C3" }, // System monitor (sysmon.ts)
   spsetup: { w: 450, h: 188, r: 30, accent: "#1ED760" }, // Spotify setup (spotify-setup.ts)
   // file converter (convert.ts): mouth open, pick panel (height from convert.ts), chewing, ticket
   gulp: { w: 150, h: 64, r: 30, accent: "#8FB8FF" },

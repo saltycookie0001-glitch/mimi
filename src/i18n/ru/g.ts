@@ -25,4 +25,7 @@ export const ruG: Record<keyof typeof enG, string> = {
   "gc.copy_meet": "Копировать ссылку",
   "gc.new": "Ещё",
   "gc.day_aria": "День",
+  "gc.meetings": "Встречи",
+  "gc.join": "Войти",
+  "gc.no_meetings": "Нет встреч в ближайшие 2 дня",
 };

@@ -5,16 +5,18 @@ import { listen } from "@tauri-apps/api/event";
 import * as prefs from "./prefs";
 import { dayLabel } from "./alarm-parse";
 import { t, te } from "./i18n";
+import * as meetings from "./meetings";
 import { DONE_EXTRA, FORM_H, SETUP_H, TITLE_MAX, bump, buttonKey, defaultWhen, payload, stateKey, type Gs, type Unit, type When } from "./gcal-util";
 
 type Created = { link: string; meet: string | null };
-type View = "setup" | "form";
+type View = "setup" | "form" | "list";
 
 const $ = <T extends HTMLElement>(s: string) => document.querySelector(s) as T;
 const setup = $("#gc-setup"), form = $("#gc-form"), tile = $("#m-meet");
 const idIn = $<HTMLInputElement>("#gc-id"), secIn = $<HTMLInputElement>("#gc-secret"), go = $<HTMLButtonElement>("#gc-go"), setupMsg = $("#gc-msg");
 const title = $<HTMLInputElement>("#gc-title"), meetSw = $<HTMLInputElement>("#gc-meet"), save = $<HTMLButtonElement>("#gc-save"), formMsg = $("#gc-fmsg");
 const foot = $("#gc-foot"), done = $("#gc-done"), doneText = $("#gc-done-t"), copyBtn = $<HTMLButtonElement>("#gc-copy");
+const listEl = $("#gc-list"), listBtn = $("#gc-meetings");
 const rowState = $("#st-gc-state"), rowBtn = $<HTMLButtonElement>("#st-gc");
 
 let hooks = { layout: () => {}, open: () => {} };
@@ -22,7 +24,7 @@ let on = false, view: View = "form", back: View | "" = "", state: Gs = "off", lo
 let when: When = defaultWhen(), len = 30, result: Created | null = null, rowMsg = "", setupSaid: (() => string) | null = null, copyTimer = 0;
 
 export const active = () => on;
-export const height = () => (view === "setup" ? SETUP_H : FORM_H + (result ? DONE_EXTRA : 0));
+export const height = () => (view === "setup" ? SETUP_H : view === "list" ? meetings.height() : FORM_H + (result ? DONE_EXTRA : 0));
 
 export function setActive(v: boolean) {
   if (on === v) return hooks.layout();
@@ -43,9 +45,9 @@ function open(v: View, returnTo: View | "" = "") {
   if (v === "form") setTimeout(() => title.focus(), 250); // after the panel shows
 }
 
-/** Back from the setup goes to the form it came from; otherwise the panel closes (Settings or the menu shows again). */
+/** Back from the setup goes to the form it came from; the list goes back to the form; otherwise the panel closes (Settings or the menu shows again). */
 function leave() {
-  if (view === "setup" && back === "form") { view = "form"; paint(); hooks.layout(); } else setActive(false);
+  if (view === "list" || (view === "setup" && back === "form")) { view = "form"; paint(); hooks.layout(); } else setActive(false);
 }
 
 function reset() {
@@ -58,6 +60,8 @@ function sayStep(f: (() => string) | null) { setupSaid = f; setupMsg.textContent
 function paint() {
   setup.hidden = view !== "setup" || !on;
   form.hidden = view !== "form" || !on;
+  listEl.hidden = view !== "list" || !on;
+  meetings.setShown(view === "list" && on);
   rowState.textContent = rowMsg || t(stateKey(state));
   rowBtn.textContent = t(buttonKey(state));
   go.textContent = t(state === "expired" ? "gc.log_in_again" : "alarm.connect");
@@ -129,6 +133,9 @@ export function init(h: typeof hooks) {
   title.maxLength = TITLE_MAX;
   meetSw.checked = prefs.getBool("gcal_meet", true);
   tile.addEventListener("click", () => open("form"));
+  meetings.init(() => { if (view === "list") hooks.layout(); });
+  listBtn.addEventListener("click", () => { view = "list"; back = "form"; paint(); hooks.layout(); });
+  $("#gc-lback").addEventListener("click", leave);
   $("#gc-sback").addEventListener("click", leave);
   $("#gc-fback").addEventListener("click", () => setActive(false));
   for (const b of document.querySelectorAll<HTMLElement>("[data-gc-open]")) b.addEventListener("click", () => invoke("gcal_open_page", { step: Number(b.dataset.gcOpen) }).catch((e) => sayStep(() => te(e))));

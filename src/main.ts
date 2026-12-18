@@ -18,6 +18,8 @@ import "./styles/home.css";
 import "./styles/squash.css";
 import "./styles/volume.css";
 import "./styles/gcal.css";
+import "./styles/sysmon.css";
+import "./styles/beam.css";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import * as spotify from "./spotify";
@@ -35,6 +37,7 @@ import * as spotmod from "./spotify-mode";
 import * as spsetup from "./spotify-setup";
 import * as gcal from "./gcal";
 import * as settings from "./settings";
+import * as sysmon from "./sysmon";
 import * as update from "./update";
 import * as homefit from "./home-fit";
 import * as i18n from "./i18n/boot";
@@ -69,7 +72,7 @@ const mMusic = $("#m-music"), mSpot = $("#m-spot"); // main menu tiles
 // Which element each mode shows, and its CSS display.
 const PANELS: [Mode, HTMLElement, string][] = [
   ["mini", mini, "flex"], ["card", card, "block"], ["home", $("#home"), "block"],
-  ["alarms", $("#alarms"), "block"], ["spotify", $("#spot"), "block"], ["spsetup", $("#sp-setup"), "block"], ["settings", $("#settings"), "block"], ["convert", $("#conv"), "block"], ["chew", $("#chew"), "flex"], ["notice", $("#notice"), "flex"], ["ring", $("#ring"), "flex"], ["shelf", $("#shelf"), "block"], ["tour", $("#tour"), "flex"], ["ask", $("#ask"), "block"], ["gcal", $("#gcal"), "block"],
+  ["alarms", $("#alarms"), "block"], ["spotify", $("#spot"), "block"], ["spsetup", $("#sp-setup"), "block"], ["settings", $("#settings"), "block"], ["convert", $("#conv"), "block"], ["chew", $("#chew"), "flex"], ["notice", $("#notice"), "flex"], ["ring", $("#ring"), "flex"], ["shelf", $("#shelf"), "block"], ["tour", $("#tour"), "flex"], ["ask", $("#ask"), "block"], ["gcal", $("#gcal"), "block"], ["sysmon", $("#sysmon"), "block"],
 ];
 
 // ---- state (shared object in state.ts) ----
@@ -92,6 +95,7 @@ function wantedMode(): Mode {
   if (S.open && gcal.active()) return "gcal";
   if (S.open && settings.active()) return "settings";
   if (S.open && ask.active()) return "ask";
+  if (S.open && sysmon.active()) return "sysmon";
   if ((S.open && shelf.active()) || (shelf.popping() && !S.open)) return "shelf"; // a snip pops it open for a few seconds
   if (S.open && spotmod.active()) return "spotify";
   if (((S.open && S.showCard) || music.popping()) && S.media) return "card";
@@ -111,8 +115,8 @@ function render() {
   homefit.fit();
   const s = SIZE[next];
   mimi.style.width = (next === "home" && tiles > 4 ? 470 : next === "mini" && music.extraHeight() ? 310 : next === "tucked" && S.hovered ? 96 : s.w) + "px"; // wider for a lyric line
-  mimi.style.height = (next === "tucked" && S.hovered ? 10 : next === "convert" ? convert.height() : next === "settings" ? settings.height() : next === "shelf" ? shelf.height() : next === "ask" ? ask.height() : next === "gcal" ? gcal.height() : next === "card" || next === "spotify" ? s.h + (next === "card" ? music.extraHeight() : 0) + spotify.extraHeight() : next === "alarms" ? alarm.panelHeight() : s.h) + "px";
-  mimi.classList.toggle("card", next === "card" || next === "alarms" || next === "spotify" || next === "convert" || next === "home" || next === "spsetup" || next === "settings" || next === "shelf" || next === "tour" || next === "ask" || next === "gcal");
+  mimi.style.height = (next === "tucked" && S.hovered ? 10 : next === "home" && tiles > 5 ? s.h + 68 : next === "convert" ? convert.height() : next === "settings" ? settings.height() : next === "shelf" ? shelf.height() : next === "ask" ? ask.height() : next === "gcal" ? gcal.height() : next === "card" || next === "spotify" ? s.h + (next === "card" ? music.extraHeight() : 0) + spotify.extraHeight() : next === "alarms" ? alarm.panelHeight() : s.h) + "px";
+  mimi.classList.toggle("card", next === "card" || next === "alarms" || next === "spotify" || next === "convert" || next === "home" || next === "spsetup" || next === "settings" || next === "shelf" || next === "tour" || next === "ask" || next === "gcal" || next === "sysmon");
   mimi.classList.toggle("gulp", next === "gulp");
   mimi.classList.toggle("ringing", next === "ring");
   mimi.classList.toggle("tucked", next === "tucked");
@@ -145,13 +149,14 @@ function render() {
     // or the window can keep catching clicks under a cursor that is now outside Mimi.
     setTimeout(checkHover, 650); // after the .55 s size transition in styles.css
     const cardChanged = (S.mode === "card") !== (next === "card");
-    const leftSpot = S.mode === "spotify", leftSetup = S.mode === "spsetup" && next !== "spsetup", leftSettings = S.mode === "settings" && next !== "settings" && next !== "spsetup" && next !== "gcal", leftGcal = S.mode === "gcal" && next !== "gcal", leftShelf = S.mode === "shelf" && next !== "shelf", leftAsk = S.mode === "ask" && next !== "ask";
+    const leftSpot = S.mode === "spotify", leftSetup = S.mode === "spsetup" && next !== "spsetup", leftSettings = S.mode === "settings" && next !== "settings" && next !== "spsetup" && next !== "gcal", leftGcal = S.mode === "gcal" && next !== "gcal", leftShelf = S.mode === "shelf" && next !== "shelf", leftAsk = S.mode === "ask" && next !== "ask", leftSysmon = S.mode === "sysmon" && next !== "sysmon";
     S.mode = next;
     if (leftSpot) spotmod.setActive(false); // Mimi closed or showed something else
     if (leftSetup) spsetup.setActive(false);
     if (leftSettings) settings.setActive(false);
     if (leftShelf) shelf.setActive(false);
     if (leftAsk) ask.setActive(false);
+    if (leftSysmon) sysmon.setActive(false);
     if (leftGcal) gcal.setActive(false);
     // After `mode = next`: cardShown can call render() again through the layout callback.
     if (cardChanged) spotify.cardShown(next === "card");
@@ -196,7 +201,7 @@ listen<{ x: number; y: number }>("cursor", ({ payload: { x, y } }) => {
   if (!glance.active()) look(x, y); // the eyes first look at a window that just opened
   S.lastCur = { x, y };
   checkHover();
-  if (S.hovered && !S.tucked && S.mode !== "card" && S.mode !== "alarms" && S.mode !== "ring" && S.mode !== "spotify" && S.mode !== "spsetup" && S.mode !== "settings" && S.mode !== "convert" && S.mode !== "shelf" && S.mode !== "tour" && S.mode !== "ask" && S.mode !== "gcal") pet.stroke(x);
+  if (S.hovered && !S.tucked && S.mode !== "card" && S.mode !== "alarms" && S.mode !== "ring" && S.mode !== "spotify" && S.mode !== "spsetup" && S.mode !== "settings" && S.mode !== "convert" && S.mode !== "shelf" && S.mode !== "tour" && S.mode !== "ask" && S.mode !== "gcal" && S.mode !== "sysmon") pet.stroke(x);
 });
 
 let gotMedia = false;
@@ -228,7 +233,7 @@ spotify.init(render);
 spotmod.init(render);
 convert.init({
   layout: render,
-  canEat: () => !S.tucked && !shelf.dragging() && S.mode !== "ring" && S.mode !== "alarms" && S.mode !== "notice",
+  canEat: () => !S.tucked && !shelf.dragging() && !shelf.active() && S.mode !== "ring" && S.mode !== "alarms" && S.mode !== "notice",
   open: () => { S.open = true; },
 });
 // Main menu: Music shows the song card (only while something plays).
@@ -249,6 +254,7 @@ function menuButtons() {
   mMusic.style.display = S.media || daily.tile() ? "" : "none";
   $("#m-music-sub").textContent = S.media ? t("home.now_playing") : daily.tile();
   tiles = [...document.querySelectorAll<HTMLElement>(".menu .mtile")].filter((t) => !t.hidden && t.style.display !== "none").length;
+  document.querySelector(".menu")!.classList.toggle("two", tiles > 5); // 6 or more tiles: two rows (sysmon.css)
   mSpot.querySelector("small")!.textContent = spotify.connected() ? t("home.your_player") : t("home.connect");
 }
 for (const b of document.querySelectorAll(".spot-open")) b.addEventListener("click", () => { spotmod.setActive(!spotmod.active()); S.open = true; render(); });
@@ -266,6 +272,7 @@ whatsnew.init();
 weather.init(render);
 picker.init({ checkHover, close: gesture.closeMimi });
 ask.init({ layout: render, open: () => { S.open = true; } });
+sysmon.init({ layout: render, open: () => { S.open = true; } });
 pcmood.init(render);
 daily.init(render);
 sounds.init(() => !!S.media?.playing);

@@ -2,7 +2,10 @@
 //! The page never sends a URL: it sends the alarm id, Rust looks the link up and checks it again
 //! against a short host list before the browser opens it.
 
+use crate::calendar::CalEvent;
 use reqwest::Url;
+use serde::Serialize;
+use std::sync::Mutex;
 use tauri::AppHandle;
 use tauri_plugin_opener::OpenerExt;
 
@@ -63,10 +66,51 @@ pub fn find_meeting_link(texts: &[&str]) -> Option<String> {
     None
 }
 
-/// "Join" on a notice or the ringing panel. The link comes from the stored alarm, never from the page.
+/// The meetings of the last calendar read (the Meetings list). Alarms drop a meeting once it rang; this list keeps it.
+static LIST: Mutex<Vec<CalEvent>> = Mutex::new(Vec::new());
+const HOUR_MS: i64 = 3_600_000;
+const AHEAD_MS: i64 = 2 * 86_400_000;
+
+/// Called with every calendar read (also an empty one: no account means no meetings).
+pub fn remember(events: &[CalEvent]) {
+    *LIST.lock().unwrap_or_else(|e| e.into_inner()) = events.to_vec();
+}
+
+/// One row of the Meetings list. The page never gets the link, only whether Join works.
+#[derive(Serialize, Debug, PartialEq)]
+pub struct Row {
+    pub id: String,
+    pub title: String,
+    pub at: i64,
+    pub join: bool,
+}
+
+/// Meetings from 1 hour ago to 2 days ahead, soonest first. Join shows only for a link that passes the allow list.
+fn rows(events: &[CalEvent], now: i64) -> Vec<Row> {
+    let mut v: Vec<Row> = events
+        .iter()
+        .filter(|e| e.at >= now - HOUR_MS && e.at <= now + AHEAD_MS)
+        .map(|e| Row { id: e.id.clone(), title: e.title.clone(), at: e.at, join: allowed(&e.link) })
+        .collect();
+    v.sort_by_key(|r| r.at);
+    v
+}
+
+#[tauri::command]
+pub fn meetings_list() -> Vec<Row> {
+    rows(&LIST.lock().unwrap_or_else(|e| e.into_inner()), crate::alarms::now_ms())
+}
+
+/// The link of a meeting id: the list first, the stored alarm second. Both were found by find_meeting_link.
+fn link_for(id: &str) -> Option<String> {
+    let listed = LIST.lock().unwrap_or_else(|e| e.into_inner()).iter().find(|e| e.id == id).map(|e| e.link.clone());
+    listed.filter(|l| allowed(l)).or_else(|| crate::alarms::link_of(id))
+}
+
+/// "Join" on a notice, the ringing panel or the Meetings list. The link comes from Rust, never from the page.
 #[tauri::command]
 pub fn meeting_join(app: AppHandle, id: String) -> Result<(), String> {
-    let link = crate::alarms::link_of(&id).filter(|l| allowed(l)).ok_or("This meeting has no link.")?;
+    let link = link_for(&id).filter(|l| allowed(l)).ok_or("This meeting has no link.")?;
     // Open the parsed form: what was checked is exactly what opens.
     let link = Url::parse(&link).map_err(|e| e.to_string())?.to_string();
     // Test hook: write the host to this file instead of opening a browser.
@@ -138,6 +182,38 @@ mod tests {
         let desc = "agenda https://evil.com/x https://zoom.us/j/55 https://meet.google.com/zzz-zzzz-zzz";
         assert_eq!(find_meeting_link(&[loc, desc]).as_deref(), Some("https://zoom.us/j/55"));
         assert_eq!(find_meeting_link(&["Room 4B", "no links here", ""]), None);
+    }
+
+    fn ev(id: &str, at: i64, link: &str) -> CalEvent {
+        CalEvent { id: id.into(), title: id.into(), at, link: link.into() }
+    }
+
+    #[test]
+    fn list_window_order_and_join_flag() {
+        const NOW: i64 = 1_800_000_000_000;
+        let events = [
+            ev("late", NOW + 3_600_000, "https://meet.google.com/aaa-bbbb-ccc"),
+            ev("running", NOW - 1_800_000, "https://meet.google.com/ddd-eeee-fff"),
+            ev("evil", NOW + 60_000, "https://meet.google.com.evil.com/x"),
+            ev("nolink", NOW + 120_000, ""),
+            ev("old", NOW - 2 * HOUR_MS, "https://meet.google.com/old-old-old"),
+            ev("far", NOW + AHEAD_MS + 1, "https://meet.google.com/far-far-far"),
+        ];
+        let r = rows(&events, NOW);
+        let ids: Vec<&str> = r.iter().map(|x| x.id.as_str()).collect();
+        assert_eq!(ids, ["running", "evil", "nolink", "late"]);
+        assert_eq!(r.iter().map(|x| x.join).collect::<Vec<_>>(), [true, false, false, true]);
+        assert!(rows(&[], NOW).is_empty());
+    }
+
+    #[test]
+    fn javascript_and_userinfo_never_become_join() {
+        for bad in ["javascript:alert(1)", "http://meet.google.com/abc", "https://meet.google.com.evil.com/x", "https://meet.google.com@evil.com/x", "https://meet.google.com:evil@evil.com/x"] {
+            assert!(!allowed(bad), "{bad}");
+            assert_eq!(find_meeting_link(&[bad]), None, "{bad}");
+        }
+        // A link inside another URL's query is not "allowed" as a whole (only the clean inner link would be found).
+        assert!(!allowed("https://evil.com/?u=https://meet.google.com/a"));
     }
 
     #[test]

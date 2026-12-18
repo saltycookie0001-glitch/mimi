@@ -3,7 +3,7 @@ import { t } from "./i18n";
 import { chipsFor, fileExt, isThumb, type Chip } from "./shelf-util";
 
 export type Item = { id: string; kind: string; name: string; file: string; pinned: boolean; thumb: string; text?: string };
-export type Actions = { chip(id: string, c: Chip): void; pin(id: string, on: boolean): void; del(id: string): void; open(id: string): void; press(id: string, e: PointerEvent): void };
+export type Actions = { chip(id: string, c: Chip): void; pin(id: string, on: boolean): void; del(id: string): void; open(id: string): void; phone(id: string): void; press(id: string, e: PointerEvent): void };
 
 const label = (c: Chip) => t(`shelf.chip_${c}` as const);
 const PIN = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M9 3h6l-1 6 3 3v2h-4v7l-1 1-1-1v-7H7v-2l3-3z"/></svg>';
@@ -58,6 +58,11 @@ export function itemEl(it: Item, a: Actions, busy: boolean): HTMLElement {
   del.setAttribute("aria-label", del.title);
   del.addEventListener("click", () => a.del(it.id));
   thumb.append(pin, del);
+  if (it.file) {
+    const ph = el("button", "chip sh-phone", t("beam.to_phone"));
+    ph.addEventListener("click", () => a.phone(it.id));
+    thumb.append(ph);
+  }
   thumb.addEventListener("pointerdown", (e) => { if (e.button === 0 && !(e.target as Element).closest("button")) a.press(it.id, e); });
   thumb.addEventListener("dblclick", () => a.open(it.id));
   const chips = el("div", "sh-chips");
