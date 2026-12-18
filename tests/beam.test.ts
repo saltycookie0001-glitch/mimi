@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { BEAM_H, adapterLabel, dropPath, ended, firewallHint, isQr, mmss, statusText, type Status } from "../src/beam-util";
 import { setPref } from "../src/i18n";
 
-const st = (state: Status["state"], n = 0, seen = false): Status => ({ state, n, seen });
+const st = (state: Status["state"], n = 0, seen = false): Status => ({ state, n, seen, desk: "none" });
 
 test("mmss counts down and never goes below zero", () => {
   expect([300, 61, 59.2, 0, -4].map(mmss)).toEqual(["5:00", "1:01", "1:00", "0:00", "0:00"]);

@@ -3,6 +3,7 @@
 //! http.rs parses requests, recv.rs names and writes files, net.rs picks the address, qr.rs draws the code, cmd.rs is the Tauri side.
 //! One session at a time. The server binds the chosen LAN address only (never 0.0.0.0) and ends after 5 minutes.
 pub mod cmd;
+pub mod desk;
 mod http;
 pub mod net;
 mod qr;
@@ -40,6 +41,15 @@ pub enum State {
     Received,
 }
 
+/// The Desktop copy of the last received file.
+#[derive(Clone, Copy, PartialEq, Debug, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Desk {
+    None,
+    Ok,
+    Fail,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Status {
     pub state: State,
@@ -47,6 +57,7 @@ pub struct Status {
     pub n: u32,
     /// A request with the right link arrived (the PC firewall let the phone in).
     pub seen: bool,
+    pub desk: Desk,
 }
 
 pub struct Cfg {
@@ -54,6 +65,8 @@ pub struct Cfg {
     /// Send mode: the file (already canonical), its name and size. None: receive mode.
     pub send: Option<(PathBuf, String, u64)>,
     pub dest: PathBuf,
+    /// Receive mode: also copy each file here (the Desktop). None: no copy.
+    pub desk: Option<PathBuf>,
     pub ttl: Duration,
     pub file_max: u64,
     pub session_max: u64,
@@ -63,7 +76,7 @@ pub struct Cfg {
 
 impl Cfg {
     pub fn new(ip: Ipv4Addr, send: Option<(PathBuf, String, u64)>, dest: PathBuf) -> Self {
-        Cfg { ip, send, dest, ttl: Duration::from_secs(300), file_max: recv::MAX_FILE, session_max: recv::MAX_SESSION, head_wait: Duration::from_secs(3), idle: Duration::from_secs(30) }
+        Cfg { ip, send, dest, desk: None, ttl: Duration::from_secs(300), file_max: recv::MAX_FILE, session_max: recv::MAX_SESSION, head_wait: Duration::from_secs(3), idle: Duration::from_secs(30) }
     }
 }
 
@@ -74,6 +87,7 @@ pub struct Shared {
     addr: String,
     send: Option<(PathBuf, String, u64)>,
     dest: PathBuf,
+    desk: Option<PathBuf>,
     head_wait: Duration,
     idle: Duration,
     quota: recv::Quota,
@@ -162,6 +176,7 @@ pub fn start(cfg: Cfg, notify: impl Fn(&Status) + Send + Sync + 'static, on_file
         addr,
         send: cfg.send,
         dest: cfg.dest,
+        desk: cfg.desk,
         head_wait: cfg.head_wait,
         idle: cfg.idle,
         quota: recv::Quota::new(cfg.file_max, cfg.session_max),
@@ -169,7 +184,7 @@ pub fn start(cfg: Cfg, notify: impl Fn(&Status) + Send + Sync + 'static, on_file
         peers: Mutex::new(HashMap::new()),
         pin: Mutex::new(None),
         conns: AtomicUsize::new(0),
-        status: Mutex::new(Status { state: State::Waiting, n: 0, seen: false }),
+        status: Mutex::new(Status { state: State::Waiting, n: 0, seen: false, desk: Desk::None }),
         notify: Box::new(notify),
         on_file: Box::new(on_file),
     });
@@ -305,9 +320,20 @@ fn upload(sh: &Shared, h: &Head, rd: &mut impl Read, w: &mut TcpStream) {
         Ok(p) => {
             let shown = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or(name);
             (sh.on_file)(&p, &shown, len);
+            let desk = match &sh.desk {
+                None => Desk::None,
+                Some(d) => match desk::copy_to(d, &p, &shown) {
+                    Ok(_) => Desk::Ok,
+                    Err(e) => {
+                        eprintln!("beam: Desktop copy failed ({:?})", e.kind()); // no path in the log
+                        Desk::Fail
+                    }
+                },
+            };
             sh.update(|s| {
                 s.n += 1;
                 s.state = State::Received;
+                s.desk = desk;
             });
             reply(w, 201, "text/plain", b"ok", "");
         }

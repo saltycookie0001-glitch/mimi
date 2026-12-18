@@ -20,5 +20,8 @@ export const enBeam = {
   "beam.no_wifi": "No Wi-Fi found",
   "beam.pick": "Pick the network your phone uses",
   "beam.firewall": "Nothing yet? Allow Mimi in the Windows Firewall for private networks",
+  "beam.desk_note": "Files also go to your Desktop",
+  "beam.desk_saved": "Saved to Desktop",
+  "beam.desk_fail": "Could not save to Desktop",
   "beam.drop": "Drop a file to send it to your phone",
 } as const;

@@ -88,7 +88,11 @@ pub fn beam_start(app: AppHandle, ip: String, id: Option<String>, path: Option<S
         old.stop();
     }
     let (a1, a2) = (app.clone(), app.clone());
-    let h = start(Cfg::new(ip, send, dest), move |s| { let _ = a1.emit("beam", s.clone()); }, move |p, n, b| add_received(&a2, p, n, b)).map_err(|e| e.to_string())?;
+    let mut cfg = Cfg::new(ip, send, dest);
+    if cfg.send.is_none() {
+        cfg.desk = super::desk::desktop_dir(); // receive mode: the Desktop is always the second target
+    }
+    let h = start(cfg, move |s| { let _ = a1.emit("beam", s.clone()); }, move |p, n, b| add_received(&a2, p, n, b)).map_err(|e| e.to_string())?;
     let out = info(&h, name);
     *slot = Some(h);
     Ok(out)

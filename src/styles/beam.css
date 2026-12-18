@@ -1,9 +1,9 @@
 /* Phone transfer: QR panel inside the shelf (beam.ts) */
-#sh-beam[hidden], #bm-pick[hidden], #bm-main[hidden], #bm-fw[hidden] { display: none; }
+#sh-beam[hidden], #bm-pick[hidden], #bm-main[hidden], #bm-fw[hidden], #bm-desk[hidden] { display: none; }
 #shelf.beam #sh-items, #shelf.beam #sh-notes, #shelf.beam .sh-noterow, #shelf.beam #sh-from { display: none; }
 #bm-pick { flex-wrap: wrap; }
 #bm-main { align-items: flex-start; gap: 12px; }
-#bm-qr { width: 148px; height: 148px; flex: none; border-radius: 12px; background: #fff; transition: opacity .2s; }
+#bm-qr { width: auto; height: auto; flex: none; border-radius: 4px; background: #fff; image-rendering: pixelated; transition: opacity .2s; } /* the SVG is whole 4px modules: show it 1:1, never scaled */
 #bm-qr.off { opacity: .2; }
 .bm-side { display: grid; gap: 3px; align-content: start; min-width: 0; }
 .bm-side .t2 { white-space: normal; }

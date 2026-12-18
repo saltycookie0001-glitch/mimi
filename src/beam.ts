@@ -3,13 +3,13 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { $ } from "./state";
 import { t, te } from "./i18n";
-import { adapterLabel, ended, firewallHint, isQr, mmss, statusText, type Adapter, type Info, type Status } from "./beam-util";
+import { adapterLabel, deskText, ended, firewallHint, isQr, mmss, statusText, type Adapter, type Info, type Status } from "./beam-util";
 
 type Src = { id?: string; path?: string };
 let hooks = { say: (_t: string, _ms?: number) => {}, layout: () => {}, pop: () => {} };
 let view = false, picking: Adapter[] = [], src: Src = {}, info: Info | null = null, status: Status | null = null, endsAt = 0, startedAt = 0, timer = 0;
 const root = $("#shelf"), box = $("#sh-beam"), pickEl = $("#bm-pick"), main = $("#bm-main"), qr = $<HTMLImageElement>("#bm-qr");
-const url = $("#bm-url"), what = $("#bm-what"), state = $("#bm-state"), time = $("#bm-time"), fw = $("#bm-fw"), stopBtn = $("#bm-stop");
+const url = $("#bm-url"), what = $("#bm-what"), state = $("#bm-state"), time = $("#bm-time"), desk = $("#bm-desk"), fw = $("#bm-fw"), stopBtn = $("#bm-stop");
 
 export const active = () => view;
 
@@ -34,6 +34,8 @@ export function paint() {
   qr.classList.toggle("off", over);
   what.textContent = info.name ? t("beam.sending", { name: info.name }) : t("beam.receiving");
   state.textContent = statusText(status, l);
+  desk.hidden = !!info.name;
+  desk.textContent = deskText(status);
   url.textContent = over ? "" : info.url;
   time.textContent = over ? "" : t("beam.closes_in", { time: mmss(l) });
   fw.hidden = over || !firewallHint(status, Date.now() - startedAt);

@@ -36,6 +36,7 @@ import { $, S, win, type Media } from "./state";
 import * as gesture from "./gesture";
 import { renderMedia, currentPos, tick, wave } from "./mediacard";
 import { SIZE, type Mode } from "./consts";
+import { shouldWobble } from "./wobble-util";
 import * as spotmod from "./spotify-mode";
 import * as spsetup from "./spotify-setup";
 import * as gcal from "./gcal";
@@ -141,8 +142,8 @@ function render() {
       el.style.display = on ? display : "none";
       if (on) setTimeout(() => el.classList.add("show"), 180);
     }
-    if (!(S.mode === "idle" && next === "sleep") && !(S.mode === "sleep" && next === "idle") && next !== "tucked" && S.mode !== "tucked") {
-      // Only the eyes bounce (owner's wish): the island and the open menu stay still.
+    if (shouldWobble(S.mode, next) && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      // Only the eyes bounce, and only for small changes: no wobble when the island opens to a panel or closes from one.
       faceWrap.querySelector(".face")?.animate(
         [{ transform: "scale(1,1)" }, { transform: "scale(1.15,.75)" }, { transform: "scale(.94,1.12)" }, { transform: "scale(1,1)" }],
         { duration: 620, easing: "ease-out", composite: "add" },
