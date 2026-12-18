@@ -124,15 +124,10 @@ button.li:hover { background: #ffffff10; }
 #c-sleep:hover { background: #ffffff22; color: var(--txt); }
 #c-sleep.on { color: var(--accent); background: #ffffff10; }
 #alarms .row { gap: 8px; }
-#al-input, #al-cal-input, #ss-id, #st-cal-in, #sh-note { flex: 1; min-width: 0; height: 32px; border: 0; border-radius: 12px; padding: 0 12px; outline: none;
+#ae-name, #al-cal-input, #ss-id, #st-cal-in, #sh-note { flex: 1; min-width: 0; height: 32px; border: 0; border-radius: 12px; padding: 0 12px; outline: none;
   background: #ffffff12; color: var(--txt); font: 700 12px Nunito, sans-serif; user-select: text; }
-#al-input:focus, #al-cal-input:focus, #ss-id:focus, #st-cal-in:focus, #sh-note:focus { box-shadow: 0 0 0 2px var(--accent); }
-#al-input::placeholder, #al-cal-input::placeholder { color: #9C95A899; }
-.al-quick { margin-top: 8px; height: 26px; }
-#al-msg { font-size: 11px; text-align: right; }
-#al-list { margin-top: 8px; height: calc(var(--rows, 1) * 34px); }
-#al-list .li { height: 34px; }
-.al-time { font-size: 14px !important; color: var(--accent); width: 50px; flex-shrink: 0; font-variant-numeric: tabular-nums; }
+#ae-name:focus, #al-cal-input:focus, #ss-id:focus, #st-cal-in:focus, #sh-note:focus { box-shadow: 0 0 0 2px var(--accent); }
+#ae-name::placeholder, #al-cal-input::placeholder { color: #9C95A899; }
 .al-cal { margin-top: 8px; height: 30px; }
 .al-cal .t2 { flex-shrink: 0; font-size: 11px; }
 
@@ -140,28 +135,9 @@ button.li:hover { background: #ffffff10; }
 #mimi.near { animation: shake .5s ease-in-out 3; }
 #mimi.near::after { opacity: 1; animation: pulse .6s ease-in-out infinite alternate; }
 @keyframes pulse { from { opacity: .4 } to { opacity: 1 } }
-
-/* SIREN: police lights, glow and panicked shaking */
-#lights { position: absolute; inset: 0; opacity: 0; pointer-events: none; transition: opacity .3s; z-index: 0;
-  background: radial-gradient(circle at 12% 30%, #FF2D4Bcc, transparent 55%), radial-gradient(circle at 88% 30%, #2D7BFFcc, transparent 55%); }
-#mimi.ringing #lights { opacity: 1; animation: police .5s steps(1) infinite; }
-@keyframes police {
-  0% { background: radial-gradient(circle at 12% 30%, #FF2D4Bdd, transparent 58%), radial-gradient(circle at 88% 30%, #2D7BFF22, transparent 50%); }
-  50% { background: radial-gradient(circle at 12% 30%, #FF2D4B22, transparent 50%), radial-gradient(circle at 88% 30%, #2D7BFFdd, transparent 58%); }
-}
-#mimi.ringing { animation: shake .35s ease-in-out infinite, glow .5s steps(1) infinite; }
 @keyframes shake { 0%, 100% { translate: 0 } 25% { translate: -3px 0 } 75% { translate: 3px 0 } }
-@keyframes glow { 0% { box-shadow: 0 0 26px #FF2D4B99 } 50% { box-shadow: 0 0 26px #2D7BFF99 } }
-#mimi.ringing::after { width: 70%; opacity: 1; height: 3px; }
-#ring { align-items: center; gap: 10px; }
-#r-title { font-size: 19px; text-shadow: 0 1px 8px #0008; }
-#r-sub { color: var(--txt); font-weight: 800; }
-.go { height: 38px; padding: 0 18px; border: 0; border-radius: 19px; background: #fff; color: #E0243F; cursor: pointer;
-  font: 900 14px Nunito, sans-serif; flex-shrink: 0; box-shadow: 0 2px 12px #0006; animation: bounce .7s ease-in-out infinite alternate; }
-.go:hover { background: #FFE4E8; }
-@keyframes bounce { from { transform: scale(1) } to { transform: scale(1.07) } }
-#ring .chip { color: var(--txt); background: #ffffff22; height: 30px; border-radius: 15px; }
-@media (prefers-reduced-motion: reduce) { #mimi.ringing, .go, #mimi.near { animation: none; } }
+@media (prefers-reduced-motion: reduce) { #mimi.near { animation: none; } }
+
 
 /* ---- status chips (home), offline dot ---- */
 #home { gap: 6px; }
@@ -259,29 +235,6 @@ button.li:hover { background: #ffffff10; }
 .mtile svg, .mtile i { width: 18px; height: 18px; font-style: normal; font-size: 15px; line-height: 18px; }
 .mtile b { font-size: 12px; font-weight: 800; }
 .mtile small { font-size: 10px; font-weight: 700; color: var(--dim); max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* ---- alarm time drums (alarm-wheels.ts) ---- */
-#al-wheels { margin-top: 8px; gap: 6px; align-items: flex-end; height: 92px; }
-.al-col { display: flex; flex-direction: column; align-items: center; gap: 2px; }
-.al-cap { font-size: 9px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
-.drum { position: relative; width: 58px; height: 78px; border-radius: 14px; background: #ffffff08; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: ns-resize; }
-.drum:hover { background: #ffffff12; }
-.drum.day { width: 92px; }
-.drum.off { opacity: .35; }
-.drum > * { position: relative; will-change: transform; }
-/* the gold band stays still; only the values slide through it */
-.drum::before { content: ''; position: absolute; left: 4px; right: 4px; top: 24px; height: 30px; border-radius: 10px; background: #FFC86124; }
-.drum .near { height: 20px; width: 100%; border: 0; background: none; color: var(--dim); font: 700 12px Nunito, sans-serif; opacity: .6; cursor: pointer; }
-.drum .near:hover { opacity: 1; }
-.drum .cur { height: 30px; width: calc(100% - 8px); color: var(--accent); font-size: 19px; font-weight: 800;
-  display: flex; align-items: center; justify-content: center; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.drum.day .cur { font-size: 14px; }
-.al-colon { align-self: center; margin-top: 14px; font-size: 19px; font-weight: 800; color: var(--accent); }
-.al-rep { margin-left: auto; display: flex; flex-direction: column; gap: 4px; }
-.al-rep .chip { height: 24px; }
-.al-rep .chip.on { background: var(--txt); color: var(--ink); }
-#al-in { font-size: 11px; flex-shrink: 0; }
-#al-in.bad { color: #FF6B7A; }
-.al-set { background: var(--accent) !important; color: var(--ink) !important; }
 /* Converter first use: one wide Install tile (convert.ts, missing tools). */
 #cv-tiles .tile.wide { grid-column: 1 / -1; }
 #cv-tiles .tile:disabled { cursor: default; background: #ffffff0D; color: var(--txt); transform: none; }

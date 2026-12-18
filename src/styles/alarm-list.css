@@ -1,0 +1,23 @@
+/* Alarm list (alarm-list.ts): "Next alarm" card, Later rows, calendar row */
+#alarms [hidden] { display: none !important; }
+.al-cap { font-size: 11px; font-weight: 600; color: var(--dim); line-height: 14px; }
+#al-hero { display: flex; align-items: center; gap: 16px; height: 84px; padding: 0 16px; border-radius: 16px; background: #ffffff0D; }
+.al-hl { flex: none; }
+.al-big { display: block; padding: 0; border: 0; background: none; color: var(--accent); font: 800 44px/48px Nunito, sans-serif; font-variant-numeric: tabular-nums; cursor: pointer; border-radius: 8px; }
+.al-big:active { transform: scale(1.04, .94); }
+#al-h-in { font-size: 20px; font-weight: 800; line-height: 24px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#al-head { height: 28px; margin-top: 8px; }
+#al-new { height: 28px; border-radius: 14px; padding: 0 12px; color: var(--txt); }
+#al-msg { font-size: 11px; text-align: right; }
+#al-later { overflow-y: auto; scrollbar-width: thin; scrollbar-color: #ffffff22 transparent; margin-top: 8px; }
+.al-row { display: flex; align-items: center; gap: 12px; height: 36px; padding-right: 8px; }
+.al-open { flex: 1; min-width: 0; height: 36px; display: flex; align-items: center; gap: 12px; padding: 0 8px; border: 0; border-radius: 10px; background: none;
+  color: var(--txt); font: inherit; text-align: left; cursor: pointer; }
+.al-open:hover { background: #ffffff0D; }
+.al-open:active { transform: scale(1.02, .94); }
+.al-open:focus-visible, .al-big:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.al-t { flex: none; width: 44px; font-size: 14px; font-weight: 800; color: var(--accent); font-variant-numeric: tabular-nums; }
+.al-n { flex: 1; min-width: 0; font-size: 12px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.al-n small { font-size: 12px; font-weight: 600; color: var(--dim); }
+.al-row.off .al-t, .al-row.off .al-n { color: var(--dim); }
+@media (prefers-reduced-motion: reduce) { .al-big:active, .al-open:active { transform: none; } }

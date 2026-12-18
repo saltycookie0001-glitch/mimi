@@ -7,9 +7,9 @@ export const SIZE: Record<Mode, { w: number; h: number; r: number; accent: strin
   mini: { w: 230, h: 40, r: 20, accent: "#FF8A65" },
   card: { w: 450, h: 112, r: 32, accent: "#FF8A65" },
   home: { w: 440, h: 128, r: 30, accent: "#7CE8C3" }, // the main menu
-  alarms: { w: 470, h: 200, r: 30, accent: "#FFC861" },
+  alarms: { w: 470, h: 200, r: 30, accent: "#7CE8C3" },
   notice: { w: 400, h: 44, r: 22, accent: "#FFC861" },
-  ring: { w: 470, h: 96, r: 34, accent: "#FF4D5E" },
+  ring: { w: 470, h: 124, r: 30, accent: "#7CE8C3" },
   tucked: { w: 72, h: 7, r: 4, accent: "#7CE8C3" },
   spotify: { w: 450, h: 112, r: 32, accent: "#1ED760" },
   settings: { w: 450, h: 280, r: 30, accent: "#7CE8C3" }, // settings.ts sets the real height

@@ -20,6 +20,9 @@ import "./styles/volume.css";
 import "./styles/gcal.css";
 import "./styles/sysmon.css";
 import "./styles/beam.css";
+import "./styles/alarm-list.css";
+import "./styles/alarm-edit.css";
+import "./styles/alarm-ring.css";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import * as spotify from "./spotify";
@@ -116,7 +119,7 @@ function render() {
   const s = SIZE[next];
   mimi.style.width = (next === "home" && tiles > 4 ? 470 : next === "mini" && music.extraHeight() ? 310 : next === "tucked" && S.hovered ? 96 : s.w) + "px"; // wider for a lyric line
   mimi.style.height = (next === "tucked" && S.hovered ? 10 : next === "home" && tiles > 5 ? s.h + 68 : next === "convert" ? convert.height() : next === "settings" ? settings.height() : next === "shelf" ? shelf.height() : next === "ask" ? ask.height() : next === "gcal" ? gcal.height() : next === "card" || next === "spotify" ? s.h + (next === "card" ? music.extraHeight() : 0) + spotify.extraHeight() : next === "alarms" ? alarm.panelHeight() : s.h) + "px";
-  mimi.classList.toggle("card", next === "card" || next === "alarms" || next === "spotify" || next === "convert" || next === "home" || next === "spsetup" || next === "settings" || next === "shelf" || next === "tour" || next === "ask" || next === "gcal" || next === "sysmon");
+  mimi.classList.toggle("card", next === "card" || next === "alarms" || next === "ring" || next === "spotify" || next === "convert" || next === "home" || next === "spsetup" || next === "settings" || next === "shelf" || next === "tour" || next === "ask" || next === "gcal" || next === "sysmon");
   mimi.classList.toggle("gulp", next === "gulp");
   mimi.classList.toggle("ringing", next === "ring");
   mimi.classList.toggle("tucked", next === "tucked");

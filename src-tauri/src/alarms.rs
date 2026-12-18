@@ -11,6 +11,8 @@ use std::sync::{LazyLock, Mutex, MutexGuard, OnceLock};
 use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager};
 
+pub mod cmd;
+
 const SOON_MS: i64 = 10 * 60_000;
 const NEAR_MS: i64 = 2 * 60_000;
 /// A meeting with a link gets a "Join" notice this long before it starts.
@@ -45,6 +47,9 @@ pub struct Alarm {
     /// The "Join" notice (1 minute before) was already sent.
     #[serde(default)]
     pub joined: bool,
+    /// Switched off by the owner: never warns or rings. Old files without it load as "on".
+    #[serde(default)]
+    pub off: bool,
 }
 
 #[derive(Default, Serialize, Deserialize)]
@@ -67,7 +72,7 @@ fn store() -> MutexGuard<'static, Store> {
 /// True when an alarm rings in at most `within_ms` (a warning or a ring is on screen).
 pub fn due_within(within_ms: i64) -> bool {
     let now = now_ms();
-    store().alarms.iter().any(|a| a.at - now <= within_ms)
+    store().alarms.iter().any(|a| !a.off && a.at - now <= within_ms)
 }
 
 pub fn now_ms() -> i64 {
@@ -170,6 +175,19 @@ fn join_due(left: i64, has_link: bool, joined: bool) -> bool {
     has_link && !joined && left > 0 && left <= JOIN_MS
 }
 
+/// 0 = waiting, 1 = "soon" (10 min), 2 = "near" (2 min), 3 = ring, from the time left in ms.
+fn stage_for(left: i64) -> u8 {
+    if left <= 0 { 3 } else if left <= NEAR_MS { 2 } else if left <= SOON_MS { 1 } else { 0 }
+}
+
+/// Snooze: ring again in `minutes` (1 to 30), straight to the "near" stage (no new 10/2-minute warnings).
+fn snooze_alarm(a: &mut Alarm, now: i64, minutes: u32) {
+    a.planned.get_or_insert(a.at);
+    a.at = now + minutes.clamp(1, 30) as i64 * 60_000;
+    a.stage = 2;
+    a.joined = false; // the second ring offers Join again
+}
+
 fn tick(app: &AppHandle) {
     let mut s = store();
     let now = now_ms();
@@ -178,13 +196,17 @@ fn tick(app: &AppHandle) {
     let mut i = 0;
     while i < s.alarms.len() {
         let a = &mut s.alarms[i];
+        if a.off {
+            i += 1;
+            continue;
+        }
         let left = a.at - now;
         if join_due(left, !a.link.is_empty() && a.source == "calendar", a.joined) {
             a.joined = true;
             events.push(("join", a.clone()));
             dirty = true;
         }
-        let stage = if left <= 0 { 3 } else if left <= NEAR_MS { 2 } else if left <= SOON_MS { 1 } else { 0 };
+        let stage = stage_for(left);
         if stage > a.stage {
             if stage == 3 && left < -LATE_MS {
                 // Far too late (the PC was off or asleep): do not ring, but tell the owner.
@@ -249,6 +271,7 @@ pub fn set_calendar(events: Vec<CalEvent>) {
                 planned: None,
                 link: link.clone(),
                 joined: false,
+                off: false,
             }),
         }
     }
@@ -271,7 +294,7 @@ pub fn alarm_add(label: String, at: i64, days: Vec<u8>) -> Result<Alarm, String>
     let mut rnd = [0u8; 6];
     let _ = getrandom::fill(&mut rnd);
     let id = format!("m{}", rnd.iter().map(|b| format!("{b:02x}")).collect::<String>());
-    let alarm = Alarm { id, label: if label.is_empty() { "Alarm".into() } else { label }, at, days, source: "manual".into(), stage: 0, planned: None, link: String::new(), joined: false };
+    let alarm = Alarm { id, label: if label.is_empty() { "Alarm".into() } else { label }, at, days, source: "manual".into(), stage: 0, planned: None, link: String::new(), joined: false, off: false };
     let mut s = store();
     s.alarms.push(alarm.clone());
     s.alarms.sort_by_key(|a| a.at);
@@ -306,10 +329,7 @@ pub fn alarm_delete(id: String) {
 pub fn alarm_snooze(id: String, minutes: u32) {
     let mut s = store();
     if let Some(a) = s.alarms.iter_mut().find(|a| a.id == id) {
-        a.planned.get_or_insert(a.at);
-        a.at = now_ms() + minutes.clamp(1, 30) as i64 * 60_000;
-        a.stage = 2; // ring again directly, without the 10/2-minute warnings
-        a.joined = false; // the second ring offers Join again
+        snooze_alarm(a, now_ms(), minutes);
         changed(&s);
     }
 }
@@ -327,6 +347,21 @@ mod tests {
         assert!(!join_due(-5_000, true, false));
         assert!(!join_due(30_000, true, true)); // already sent
         assert!(!join_due(30_000, false, false)); // no link
+    }
+
+    #[test]
+    fn snooze_rings_again_after_the_minutes() {
+        let now = 1_000_000_000;
+        let mut a = Alarm { id: "x".into(), label: "x".into(), at: now - 5_000, days: vec![1], source: "manual".into(), stage: 3, planned: None, link: String::new(), joined: true, off: false };
+        snooze_alarm(&mut a, now, 5);
+        assert_eq!((a.at, a.stage, a.planned, a.joined), (now + 300_000, 2, Some(now - 5_000), false));
+        assert!(stage_for(a.at - now) <= a.stage); // tick sends nothing: stage 3 is needed to ring
+        assert!(stage_for(a.at - (now + 299_999)) <= a.stage);
+        assert_eq!(stage_for(a.at - (now + 300_000)), 3); // 5 min later it rings again
+        assert_eq!(stage_for(10 * 60_000 + 1), 0);
+        assert_eq!(stage_for(10 * 60_000), 1);
+        snooze_alarm(&mut a, now, 99); // limit 30 min
+        assert_eq!(a.at, now + 30 * 60_000);
     }
 
     #[test]

@@ -10,7 +10,6 @@
     <div id="anchor">
       <div id="mimi">
         <canvas id="fx" aria-hidden="true"></canvas>
-        <div id="lights"></div>
         <div class="face-wrap">
           <div class="face"><div class="eye"></div><div class="eye"></div></div>
           <i class="shades"></i>
@@ -57,48 +56,71 @@
         <!-- 10 / 2 minute warning -->
         <div id="notice" class="panel"><i id="n-sw" hidden></i><span id="n-text" class="t1 grow"></span><button id="n-action" class="chip wide" hidden></button></div>
 
-        <!-- the alarm rings -->
+        <!-- the alarm rings: time, name, Snooze, slide to stop (alarm-ring.ts) -->
         <div id="ring" class="panel">
-          <div class="grow">
-            <div id="r-title" class="t1"></div>
-            <div id="r-sub" class="t2"></div>
+          <div class="row r-top">
+            <div id="r-time" class="r-time"></div>
+            <div class="grow"><div id="r-title" class="t1"></div><div id="r-sub" class="t2"></div></div>
+            <button id="r-join" class="chip wide" hidden data-i18n="ring.join">Join</button>
+            <button id="r-snooze" class="chip wide" data-i18n="ring.snooze_5_min">Snooze 5 min</button>
           </div>
-          <button id="r-join" class="chip wide" hidden data-i18n="ring.join">Join</button>
-          <button id="r-snooze" class="chip wide" data-i18n="ring.snooze_2_min">Snooze 2 min</button>
-          <button id="r-go" class="go" data-i18n="ring.i_m_going">I'm going!</button>
+          <div id="r-track" tabindex="0" role="button" data-keep>
+            <span id="r-fill"></span>
+            <span id="r-label" data-i18n="ring.slide">Slide to stop</span>
+            <span id="r-knob"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h9M8.5 4l4 4-4 4"/></svg></span>
+          </div>
         </div>
 
-        <!-- alarm panel -->
-        <div id="alarms" class="panel">
-          <div class="row">
-            <input id="al-input" type="text" maxlength="120" spellcheck="false" autocomplete="off"
-              placeholder="Name it · or type: in 25 min Tea" data-i18n-ph="alarm.name_it_or_type_ph" />
-          </div>
-          <!-- time drums: roll the mouse wheel over Day, Hour, Minute (alarm-wheels.ts) -->
-          <div id="al-wheels" class="row">
-            <div class="al-col"><span class="al-cap" data-i18n="alarm.day">Day</span><div class="drum day" data-unit="d"><button class="near" aria-label="Day back" data-i18n-aria="alarm.day_back_aria"></button><b class="cur"></b><button class="near" aria-label="Day forward" data-i18n-aria="alarm.day_forward_aria"></button></div></div>
-            <div class="al-col"><span class="al-cap" data-i18n="alarm.hour">Hour</span><div class="drum" data-unit="h"><button class="near" aria-label="Hour back" data-i18n-aria="alarm.hour_back_aria"></button><b class="cur"></b><button class="near" aria-label="Hour forward" data-i18n-aria="alarm.hour_forward_aria"></button></div></div>
-            <span class="al-colon">:</span>
-            <div class="al-col"><span class="al-cap" data-i18n="alarm.minute">Minute</span><div class="drum" data-unit="m"><button class="near" aria-label="Minute back" data-i18n-aria="alarm.minute_back_aria"></button><b class="cur"></b><button class="near" aria-label="Minute forward" data-i18n-aria="alarm.minute_forward_aria"></button></div></div>
-            <div class="al-rep">
-              <button class="chip wide" data-rep="Once" data-i18n="alarm.once">Once</button>
-              <button class="chip wide" data-rep="Daily" data-i18n="alarm.daily">Daily</button>
-              <button class="chip wide" data-rep="Weekdays" data-i18n="alarm.weekdays">Weekdays</button>
+        <!-- alarm panel: list view and edit view (alarm-list.ts, alarm-edit.ts) -->
+        <div id="alarms" class="panel" data-keep>
+          <div id="al-lv">
+            <div id="al-hero" hidden data-keep>
+              <div class="al-hl"><div class="al-cap" data-i18n="alarm.next">Next alarm</div><button id="al-h-open" class="al-big" data-keep></button></div>
+              <div class="grow"><div id="al-h-in"></div><div id="al-h-sub" class="t2"></div></div>
+              <input id="al-h-sw" type="checkbox" class="sw" aria-label="Alarm on or off" data-i18n-aria="alarm.toggle_aria" />
             </div>
-          </div>
-          <div class="row al-quick">
-            <button class="chip wide" data-min="5" data-i18n="alarm.5_min">+5 min</button>
-            <button class="chip wide" data-min="25" data-i18n="alarm.25_min">+25 min</button>
-            <button class="chip wide" data-min="60">+1 h</button>
-            <span id="al-msg" class="t2 grow"></span>
-            <span id="al-in" class="t2"></span>
-            <button id="al-add" class="chip wide al-set" data-i18n="alarm.set">Set</button>
-          </div>
-          <div id="al-list"></div>
+            <div id="al-head" class="row">
+              <span id="al-later-cap" class="al-cap"></span>
+              <span id="al-msg" class="t2 grow"></span>
+              <button id="al-new" class="chip wide"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M8 3v10M3 8h10"/></svg><span data-i18n="alarm.new">New alarm</span></button>
+            </div>
+            <div id="al-later"></div>
           <div class="row al-cal">
             <span id="al-cal-state" class="t2"></span>
             <input id="al-cal-input" type="text" spellcheck="false" autocomplete="off" placeholder="Paste the secret iCal address" data-i18n-ph="alarm.paste_the_secret_ical_ph" />
             <button id="al-cal-save" class="chip wide" data-i18n="alarm.connect">Connect</button>
+          </div>
+          </div>
+          <div id="al-ev" hidden data-keep>
+            <div class="ae-main">
+              <div class="ae-time">
+            <div class="ae-col"><button id="ae-h-up" class="ae-step" aria-label="Hour forward" data-i18n-aria="alarm.hour_forward_aria"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10l4-4 4 4"/></svg></button><div id="ae-h" class="ae-big" tabindex="0" role="spinbutton" data-keep aria-label="Hour" data-i18n-aria="alarm.hour"></div><button id="ae-h-dn" class="ae-step" aria-label="Hour back" data-i18n-aria="alarm.hour_back_aria"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l4 4 4-4"/></svg></button></div>
+                <div class="ae-colon">:</div>
+            <div class="ae-col"><button id="ae-m-up" class="ae-step" aria-label="Minute forward" data-i18n-aria="alarm.minute_forward_aria"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10l4-4 4 4"/></svg></button><div id="ae-m" class="ae-big" tabindex="0" role="spinbutton" data-keep aria-label="Minute" data-i18n-aria="alarm.minute"></div><button id="ae-m-dn" class="ae-step" aria-label="Minute back" data-i18n-aria="alarm.minute_back_aria"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l4 4 4-4"/></svg></button></div>
+              </div>
+              <div class="ae-side">
+                <input id="ae-name" type="text" maxlength="120" spellcheck="false" autocomplete="off" placeholder="Name it · or type: in 25 min Tea" data-i18n-ph="alarm.name_it_or_type_ph" />
+                <div><div class="al-cap" data-i18n="alarm.repeat_on">Repeat on</div><div id="ae-days"></div></div>
+                <div class="row">
+                  <button class="chip wide" data-rep="once" data-i18n="alarm.once">Once</button>
+                  <button class="chip wide" data-rep="daily" data-i18n="alarm.daily">Daily</button>
+                  <button class="chip wide" data-rep="weekdays" data-i18n="alarm.weekdays">Weekdays</button>
+                </div>
+              </div>
+            </div>
+            <div class="row ae-mid">
+              <button class="chip wide" data-min="5" data-i18n="alarm.5_min">+5 min</button>
+              <button class="chip wide" data-min="25" data-i18n="alarm.25_min">+25 min</button>
+              <button class="chip wide" data-min="60" data-i18n="alarm.1_h">+1 h</button>
+              <span class="grow"></span>
+              <div id="ae-day" class="step"><button class="chip" aria-label="Day back" data-i18n-aria="alarm.day_back_aria">‹</button><b></b><button class="chip" aria-label="Day forward" data-i18n-aria="alarm.day_forward_aria">›</button></div>
+            </div>
+            <div class="row ae-foot">
+              <button id="ae-del" class="chip ghost" data-i18n="alarm.delete">Delete</button>
+              <span id="ae-note" class="t2 grow"></span>
+              <button id="ae-cancel" class="chip ghost" data-i18n="set.cancel">Cancel</button>
+              <button id="ae-save" class="chip wide set" data-i18n="set.save">Save</button>
+            </div>
           </div>
         </div>
 

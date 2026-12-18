@@ -270,6 +270,8 @@ pub fn run() {
             alarms::alarm_done,
             alarms::alarm_delete,
             alarms::alarm_snooze,
+            alarms::cmd::alarm_update,
+            alarms::cmd::alarm_set_off,
             calendar::calendar_set,
             calendar::calendar_status,
             meeting::meeting_join,

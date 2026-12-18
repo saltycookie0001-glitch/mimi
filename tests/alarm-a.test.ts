@@ -35,7 +35,7 @@ test("plurals and join text in both languages", () => {
     expect(tp("sp.songs", 1)).toBe("1 song");
     expect(joinText("  ")).toBe("📹 Meeting in 1 min");
     setPref("ru");
-    expect([1, 2, 5, 21].map((n) => tp("alarm.cal_ok", n))).toEqual(["📅 Календарь ✓ скоро 1 встреча", "📅 Календарь ✓ скоро 2 встречи", "📅 Календарь ✓ скоро 5 встреч", "📅 Календарь ✓ скоро 21 встреча"]);
+    expect([1, 2, 5, 21].map((n) => tp("alarm.cal_ok", n))).toEqual(["Календарь подключён, скоро 1 встреча", "Календарь подключён, скоро 2 встречи", "Календарь подключён, скоро 5 встреч", "Календарь подключён, скоро 21 встреча"]);
     expect(t("join.meeting")).toBe("Встреча");
   } finally { setPref("en"); }
 });

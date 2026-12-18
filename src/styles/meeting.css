@@ -5,6 +5,3 @@
 #n-action[hidden], #n-sw[hidden], #r-join[hidden] { display: none; }
 #n-sw { width: 14px; height: 14px; border-radius: 50%; flex-shrink: 0; box-shadow: inset 0 0 0 1px #ffffff40; }
 #r-join { background: var(--txt); color: var(--ink); }
-#ring #r-join { background: var(--txt); color: var(--ink); }
-#ring:has(#r-join:not([hidden])) { gap: 6px; }
-#ring:has(#r-join:not([hidden])) .go { padding: 0 14px; }

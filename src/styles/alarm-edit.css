@@ -1,0 +1,33 @@
+/* Alarm edit view (alarm-edit.ts): HH:MM steppers, name, day circles, chips, buttons */
+.ae-main { display: flex; gap: 14px; height: 138px; }
+.ae-time { display: flex; align-items: center; gap: 4px; flex: none; }
+.ae-col { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.ae-step { width: 28px; height: 20px; padding: 0; border: 0; border-radius: 10px; background: #ffffff10; color: var(--dim); display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.ae-step:hover { background: #ffffff22; color: var(--txt); }
+.ae-step svg { width: 14px; height: 14px; }
+.ae-big { width: 60px; font-size: 44px; font-weight: 800; line-height: 48px; text-align: center; color: var(--accent); font-variant-numeric: tabular-nums; border-radius: 12px; outline: none; cursor: ns-resize; }
+.ae-colon { font-size: 36px; font-weight: 800; line-height: 48px; color: var(--dim); }
+.ae-big:focus-visible, .ae-step:focus-visible, .dc:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ae-side { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 12px; }
+#ae-name { flex: none; width: 100%; }
+#ae-days { display: flex; justify-content: space-between; gap: 4px; margin-top: 4px; }
+.dc { width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: #ffffff10; color: var(--dim); font: 800 11px Nunito, sans-serif; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.dc:hover { background: #ffffff22; color: var(--txt); }
+.dc.on { background: var(--accent); color: var(--ink); }
+.ae-side .row { gap: 6px; }
+.ae-side .chip.wide { padding: 0 8px; }
+.ae-side .chip.on { background: var(--txt); color: var(--ink); }
+.ae-mid { margin-top: 12px; height: 24px; gap: 6px; }
+#ae-day { gap: 4px; }
+#ae-day b { min-width: 76px; color: var(--txt); }
+.ae-foot { margin-top: 12px; height: 28px; }
+.chip.ghost { background: none; padding: 0 8px; }
+.chip.ghost:hover { background: #ffffff10; }
+#ae-del { padding-left: 0; }
+.chip.set { height: 28px; border-radius: 14px; padding: 0 16px; background: var(--accent); color: var(--ink); }
+.chip.set:hover { background: var(--accent); color: var(--ink); filter: brightness(1.1); }
+#ae-note { text-align: center; font-size: 12px; }
+#ae-note.bad { color: #FF6B7A; }
+#al-ev.ro .ae-main, #al-ev.ro .ae-mid { opacity: .4; pointer-events: none; }
+.ae-step:active, .dc:active { transform: scale(1.06, .88); }
+@media (prefers-reduced-motion: reduce) { .ae-step:active, .dc:active { transform: none; } }
