@@ -76,6 +76,15 @@ export const RU_ERRORS: Record<string, string> = {
   "Unknown step.": "Неизвестный шаг.",
   "Google sent too much data.": "Google прислал слишком много данных.",
   "Bad address.": "Неверный адрес.",
+  "Google login was removed. Log in again.": "Вход в Google удалён. Войди снова.",
+  "Not available.": "Недоступно.",
+  "Google Calendar kept refusing the event.": "Google Календарь упорно отклоняет событие.",
+  "Connect Google in Settings.": "Подключи Google в Настройках.",
+  "That alarm cannot go to Google Calendar.": "Этот будильник нельзя отправить в Google Календарь.",
+  "The repeat days are not valid.": "Дни повтора неверны.",
+  "Your time zone is unknown.": "Часовой пояс неизвестен.",
+  "That alarm is gone.": "Этот будильник удалён.",
+  "This alarm cannot be changed.": "Этот будильник нельзя изменить.",
 };
 
 export const RU_ERROR_PATTERNS: [RegExp, (m: RegExpExecArray) => string][] = [

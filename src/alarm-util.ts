@@ -2,7 +2,7 @@
 import { lang, locale, t } from "./i18n";
 import { dayLabel, weekday } from "./alarm-parse";
 
-export type Alarm = { id: string; label: string; at: number; days: number[]; source: string; stage: number; link?: string; off?: boolean };
+export type Alarm = { id: string; label: string; at: number; days: number[]; source: string; stage: number; link?: string; off?: boolean; gcal?: boolean; gcal_id?: string };
 export type Kind = "once" | "daily" | "weekdays" | "custom";
 
 export const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6];

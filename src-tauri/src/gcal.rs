@@ -11,6 +11,7 @@
 mod api;
 mod login;
 mod read;
+pub(crate) mod sync;
 
 use crate::ask::cred;
 use api::{ApiErr, Created, NewEvent};

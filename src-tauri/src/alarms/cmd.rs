@@ -1,6 +1,6 @@
 //! Alarm edit commands: change an alarm in place, and switch one on or off.
 
-use super::{changed, next_on_days, now_ms, store, Alarm};
+use super::{changed, finish, gsync, next_on_days, now_ms, snooze_alarm, store, Alarm};
 use chrono::{Days, Local, TimeZone};
 
 /// When a switched-off alarm comes back on: a repeating one goes to its next day,
@@ -36,6 +36,73 @@ fn switch(a: &mut Alarm, off: bool, now: i64) {
     }
 }
 
+#[tauri::command]
+pub fn alarms_list() -> Vec<Alarm> {
+    store().alarms.clone()
+}
+
+#[tauri::command]
+pub fn alarm_add(label: String, at: i64, days: Vec<u8>) -> Result<Alarm, String> {
+    let label: String = label.trim().chars().take(80).collect();
+    if at < now_ms() - 60_000 {
+        return Err("That time has passed.".into());
+    }
+    let days: Vec<u8> = days.into_iter().filter(|d| *d < 7).collect();
+    let mut rnd = [0u8; 6];
+    let _ = getrandom::fill(&mut rnd);
+    let id = format!("m{}", rnd.iter().map(|b| format!("{b:02x}")).collect::<String>());
+    let alarm = Alarm { id, label: if label.is_empty() { "Alarm".into() } else { label }, at, days, source: "manual".into(), ..Default::default() };
+    let mut s = store();
+    s.alarms.push(alarm.clone());
+    s.alarms.sort_by_key(|a| a.at);
+    changed(&s);
+    Ok(alarm)
+}
+
+/// "I'm going!" on a ringing alarm, or × on a future one. A future one-off is gone for good, so its Google event goes too
+/// (after a ring or a miss the event stays: it is history).
+#[tauri::command]
+pub fn alarm_done(id: String) {
+    let mut s = store();
+    if let Some(i) = s.alarms.iter().position(|a| a.id == id) {
+        let (gid, future) = (s.alarms[i].gcal_id.clone(), s.alarms[i].at > now_ms());
+        finish(&mut s, i);
+        let gone = !s.alarms.iter().any(|a| a.id == id);
+        changed(&s);
+        drop(s);
+        if let Some(g) = gid.filter(|_| gone && future) {
+            gsync::forget_event(id, g);
+        }
+    }
+}
+
+/// Deletes an alarm and its repeats (× on a repeating alarm).
+#[tauri::command]
+pub fn alarm_delete(id: String) {
+    let mut s = store();
+    if let Some(i) = s.alarms.iter().position(|a| a.id == id) {
+        let a = s.alarms.remove(i);
+        let gid = a.gcal_id.clone();
+        if a.source == "calendar" {
+            s.dismissed.push(a.id);
+        }
+        changed(&s);
+        drop(s);
+        if let Some(g) = gid {
+            gsync::forget_event(id, g);
+        }
+    }
+}
+
+#[tauri::command]
+pub fn alarm_snooze(id: String, minutes: u32) {
+    let mut s = store();
+    if let Some(a) = s.alarms.iter_mut().find(|a| a.id == id) {
+        snooze_alarm(a, now_ms(), minutes);
+        changed(&s);
+    }
+}
+
 /// Saves the edit form: new name, time and repeat days of an alarm. A calendar alarm cannot be edited
 /// (the calendar rewrites it on every refresh): the owner changes the meeting in the calendar.
 #[tauri::command]
@@ -67,7 +134,7 @@ pub fn alarm_update(id: String, label: String, at: i64, days: Vec<u8>) -> Result
 
 /// The on/off switch. A ringing alarm cannot be switched off (stop it instead).
 #[tauri::command]
-pub fn alarm_set_off(id: String, off: bool) {
+pub fn alarm_set_off(id: String, off: bool, tz: Option<String>) {
     let mut s = store();
     let now = now_ms();
     if let Some(a) = s.alarms.iter_mut().find(|a| a.id == id) {
@@ -79,8 +146,13 @@ pub fn alarm_set_off(id: String, off: bool) {
             return;
         }
         switch(a, off, now);
+        let linked = a.gcal && a.source != "calendar";
         s.alarms.sort_by_key(|a| a.at);
         changed(&s);
+        drop(s);
+        if linked {
+            gsync::follow_switch(id, tz); // Google follows in the background
+        }
     }
 }
 
@@ -89,7 +161,7 @@ mod tests {
     use super::*;
 
     fn alarm(at: i64, days: Vec<u8>) -> Alarm {
-        Alarm { id: "x".into(), label: "x".into(), at, days, source: "manual".into(), stage: 2, planned: None, link: String::new(), joined: false, off: false }
+        Alarm { id: "x".into(), label: "x".into(), at, days, source: "manual".into(), stage: 2, ..Default::default() }
     }
 
     #[test]

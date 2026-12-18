@@ -2,6 +2,9 @@
 // quick chips, a day stepper for a one-off alarm, and the quiet "Rings in 48 min" line.
 // Steppers repeat while held; the wheel and the arrow keys also change the time (Shift = 5 minutes).
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+import { failText, gcView, lastChoice, needsSync, rememberChoice, zone, type GcView } from "./alarm-gcal";
+import type { Gs } from "./gcal-util";
 import { dayLabel, parseAlarm } from "./alarm-parse";
 import { locale, t, te } from "./i18n";
 import {
@@ -12,11 +15,13 @@ const $ = <T extends HTMLElement>(s: string) => document.querySelector(s) as T;
 const view = $("#al-ev"), name = $<HTMLInputElement>("#ae-name"), note = $("#ae-note");
 const lv = $("#al-lv"), hEl = $("#ae-h"), mEl = $("#ae-m"), daysEl = $("#ae-days"), dayBox = $("#ae-day");
 const delBtn = $("#ae-del"), saveBtn = $("#ae-save");
+const gcSw = $<HTMLInputElement>("#ae-gc"), gcHint = $("#ae-gc-h");
 
 /** Edit view height: padding, time block, quick row, button row. */
-export const HEIGHT = 264;
+export const HEIGHT = 292;
 let cur: Alarm | null = null, open = false, touched = false;
 let mins = 0, dayOff = 0, days: number[] = [];
+let gs: Gs = "off"; // Google login state: the switch needs "on"
 let baseDay = 0; // midnight of the day the form was opened: a form left open past midnight keeps its date
 /** The time the form means (a one-off counts from the day it was opened). */
 const target = () => (days.length ? targetAt(mins, dayOff, days) : targetAt(mins, dayOff, [], new Date(baseDay)));
@@ -46,6 +51,15 @@ function paint() {
   delBtn.hidden = !cur;
   saveBtn.hidden = readOnly();
 }
+
+/** The "Add to Google Calendar" switch: its state comes from the alarm (or the last choice) and the login state. */
+function paintGc(fresh = false) {
+  const v = gcView(gs, cur, lastChoice());
+  if (fresh || v.disabled) gcSw.checked = v.checked; // a login change while the form is open must not undo the owner's click
+  gcSw.disabled = v.disabled;
+  gcHint.textContent = v.hint ? t(v.hint) : "";
+}
+const gcNow = (): GcView => ({ ...gcView(gs, cur, lastChoice()), checked: gcSw.checked });
 
 function setTime(delta: number) { mins = stepMins(mins, delta); touched = true; paint(); }
 function setDay(delta: number) { dayOff = Math.max(0, Math.min(MAX_DAY, dayOff + delta)); touched = true; paint(); }
@@ -81,6 +95,8 @@ export function openEdit(a: Alarm | null) {
   name.value = a?.label ?? "";
   lv.hidden = true; view.hidden = false;
   paint();
+  paintGc(true);
+  void invoke<{ state: Gs }>("gcal_status").then((s) => { if (open) { gs = s.state; paintGc(true); } }, () => {});
   onLayout();
   if (!readOnly()) window.setTimeout(() => name.focus(), 250);
 }
@@ -90,7 +106,10 @@ export function close() {
   view.hidden = true; lv.hidden = false;
   onLayout();
 }
-function finish(text?: string) { close(); done(text); }
+/** A Google failure that arrives while another form is open waits for that form to close (no resize under the owner's hands). */
+let late = "";
+const say = (text: string) => { if (open) late = text; else done(text); };
+function finish(text?: string) { const p = late; late = ""; close(); done(text || p || undefined); }
 
 function save() {
   if (readOnly()) return;
@@ -102,7 +121,15 @@ function save() {
   if (at <= Date.now()) { note.textContent = t("alarm.passed_dot"); note.classList.add("bad"); return; }
   label ||= t("alarm.default_label");
   const call = cur ? invoke<Alarm>("alarm_update", { id: cur.id, label, at, days: repeat }) : invoke<Alarm>("alarm_add", { label, at, days: repeat });
-  call.then((a) => finish(`${clock(a.at)} · ${whenText(a)}`), (e) => { note.textContent = te(e); note.classList.add("bad"); });
+  const v = gcNow(), on = v.checked, tz = zone();
+  call.then((a) => {
+    finish(`${clock(a.at)} · ${whenText(a)}`);
+    if (!v.disabled) rememberChoice(on); // also "off": the next new alarm starts as this one ended
+    if (v.disabled && (a.gcal || a.gcal_id)) say(failText(t(v.hint || "alarm.gcal_need"))); // linked, but no login: the event stays as it was
+    if (!needsSync(v, on, a)) return;
+    // The alarm is saved; Google runs on in the background and only a failure is shown.
+    invoke("alarm_gsync", { id: a.id, on, tz }).catch((e) => say(failText(te(e))));
+  }, (e) => { note.textContent = te(e); note.classList.add("bad"); });
 }
 
 export function init(layout: () => void, back: (text?: string) => void) {
@@ -136,7 +163,8 @@ export function init(layout: () => void, back: (text?: string) => void) {
   }
   const label = () => { for (const b of daysEl.querySelectorAll<HTMLElement>("button")) { b.textContent = dayChip(Number(b.dataset.d)); b.setAttribute("aria-label", new Intl.DateTimeFormat(locale(), { weekday: "long" }).format(new Date(2024, 0, 7 + Number(b.dataset.d)))); } };
   label();
-  window.addEventListener("mimi-lang", () => { label(); if (open) paint(); });
+  window.addEventListener("mimi-lang", () => { label(); if (open) { paint(); paintGc(); } });
+  void listen<{ state: Gs }>("gcal-status", ({ payload: p }) => { gs = p.state; if (open) paintGc(); });
   for (const b of view.querySelectorAll<HTMLElement>("[data-rep]")) b.addEventListener("click", () => { days = daysOfKind(b.dataset.rep as "once", days); touched = true; paint(); });
   for (const b of view.querySelectorAll<HTMLElement>("[data-min]")) {
     b.addEventListener("click", () => {

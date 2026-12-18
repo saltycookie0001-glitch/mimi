@@ -2,6 +2,7 @@
 // Each row is a button (opens the edit view) beside its own on/off switch; the calendar link row sits at the bottom.
 import { invoke } from "@tauri-apps/api/core";
 import { t, te, tp } from "./i18n";
+import { zone } from "./alarm-gcal";
 import { clock, countdown, isOn, laterOf, minutesLeft, pickNext, whenText, type Alarm } from "./alarm-util";
 
 export type Cal = { connected: boolean; ok: boolean; events: number; error: string; ical: boolean };
@@ -24,7 +25,7 @@ export const nextAlarm = () => next;
 export function say(text: string) { msg.textContent = text; window.setTimeout(() => { if (msg.textContent === text) msg.textContent = ""; }, 4000); }
 /** "Weekdays", "Today, calendar". */
 const meta = (a: Alarm) => [whenText(a), a.source === "calendar" ? t("alarm.calendar") : ""].filter(Boolean).join(", ");
-const toggle = (a: Alarm, on: boolean) => { void invoke("alarm_set_off", { id: a.id, off: !on }); };
+const toggle = (a: Alarm, on: boolean) => { void invoke("alarm_set_off", { id: a.id, off: !on, tz: zone() }); };
 
 function row(a: Alarm) {
   const el = document.createElement("div");

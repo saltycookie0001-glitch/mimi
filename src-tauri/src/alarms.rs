@@ -2,7 +2,6 @@
 //! while the webview is hidden or throttled). Stages: "soon" (10 min), "near" (2 min), "ring".
 
 use crate::audio::{self, AudioCmd};
-use crate::calendar::CalEvent;
 use chrono::{Datelike, Local, TimeZone};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -11,7 +10,11 @@ use std::sync::{LazyLock, Mutex, MutexGuard, OnceLock};
 use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager};
 
+pub mod cal;
 pub mod cmd;
+pub mod gsync;
+
+pub use cal::{link_of, set_calendar};
 
 const SOON_MS: i64 = 10 * 60_000;
 const NEAR_MS: i64 = 2 * 60_000;
@@ -23,7 +26,7 @@ const LATE_MS: i64 = 60 * 60_000;
 /// True while an alarm rings: Mimi then stays visible, even over full-screen apps.
 pub static RINGING: AtomicBool = AtomicBool::new(false);
 
-#[derive(Clone, Serialize, Deserialize, PartialEq, Debug)]
+#[derive(Clone, Serialize, Deserialize, PartialEq, Debug, Default)]
 pub struct Alarm {
     pub id: String,
     pub label: String,
@@ -50,6 +53,12 @@ pub struct Alarm {
     /// Switched off by the owner: never warns or rings. Old files without it load as "on".
     #[serde(default)]
     pub off: bool,
+    /// The owner wants this alarm in Google Calendar (kept even when a try failed, so the next Save retries).
+    #[serde(default)]
+    pub gcal: bool,
+    /// Id of the Google event made for this alarm (see gsync.rs).
+    #[serde(default)]
+    pub gcal_id: Option<String>,
 }
 
 #[derive(Default, Serialize, Deserialize)]
@@ -233,107 +242,6 @@ fn tick(app: &AppHandle) {
     }
 }
 
-/// The video-call link of an alarm (for meeting_join).
-pub fn link_of(id: &str) -> Option<String> {
-    store().alarms.iter().find(|a| a.id == id && a.source == "calendar").map(|a| a.link.clone()).filter(|l| !l.is_empty())
-}
-
-/// Replaces the calendar alarms with fresh events from the calendar.
-pub fn set_calendar(events: Vec<CalEvent>) {
-    crate::meeting::remember(&events);
-    let mut s = store();
-    let ids: Vec<&String> = events.iter().map(|e| &e.id).collect();
-    s.dismissed.retain(|d| ids.contains(&d));
-    // Keep a calendar alarm that rings or is snoozed, even when its event left the window.
-    s.alarms.retain(|a| a.source != "calendar" || a.stage == 3 || a.planned.is_some() || ids.contains(&&a.id));
-    for CalEvent { id, title: label, at, link } in &events {
-        if s.dismissed.contains(id) || at - now_ms() < -LATE_MS {
-            continue;
-        }
-        match s.alarms.iter_mut().find(|a| &a.id == id) {
-            Some(a) if a.stage == 3 => {}
-            Some(a) => {
-                if a.at != *at && a.planned.is_none() {
-                    a.at = *at;
-                    a.stage = 0;
-                    a.joined = false; // moved meeting: offer Join again
-                }
-                a.label = label.clone();
-                a.link = link.clone();
-            }
-            None => s.alarms.push(Alarm {
-                id: id.clone(),
-                label: label.clone(),
-                at: *at,
-                days: vec![],
-                source: "calendar".into(),
-                stage: 0,
-                planned: None,
-                link: link.clone(),
-                joined: false,
-                off: false,
-            }),
-        }
-    }
-    s.alarms.sort_by_key(|a| a.at);
-    changed(&s);
-}
-
-#[tauri::command]
-pub fn alarms_list() -> Vec<Alarm> {
-    store().alarms.clone()
-}
-
-#[tauri::command]
-pub fn alarm_add(label: String, at: i64, days: Vec<u8>) -> Result<Alarm, String> {
-    let label: String = label.trim().chars().take(80).collect();
-    if at < now_ms() - 60_000 {
-        return Err("That time has passed.".into());
-    }
-    let days: Vec<u8> = days.into_iter().filter(|d| *d < 7).collect();
-    let mut rnd = [0u8; 6];
-    let _ = getrandom::fill(&mut rnd);
-    let id = format!("m{}", rnd.iter().map(|b| format!("{b:02x}")).collect::<String>());
-    let alarm = Alarm { id, label: if label.is_empty() { "Alarm".into() } else { label }, at, days, source: "manual".into(), stage: 0, planned: None, link: String::new(), joined: false, off: false };
-    let mut s = store();
-    s.alarms.push(alarm.clone());
-    s.alarms.sort_by_key(|a| a.at);
-    changed(&s);
-    Ok(alarm)
-}
-
-/// "I'm going!" on a ringing alarm, or × on a future one.
-#[tauri::command]
-pub fn alarm_done(id: String) {
-    let mut s = store();
-    if let Some(i) = s.alarms.iter().position(|a| a.id == id) {
-        finish(&mut s, i);
-        changed(&s);
-    }
-}
-
-/// Deletes an alarm and its repeats (× on a repeating alarm).
-#[tauri::command]
-pub fn alarm_delete(id: String) {
-    let mut s = store();
-    if let Some(i) = s.alarms.iter().position(|a| a.id == id) {
-        let a = s.alarms.remove(i);
-        if a.source == "calendar" {
-            s.dismissed.push(a.id);
-        }
-        changed(&s);
-    }
-}
-
-#[tauri::command]
-pub fn alarm_snooze(id: String, minutes: u32) {
-    let mut s = store();
-    if let Some(a) = s.alarms.iter_mut().find(|a| a.id == id) {
-        snooze_alarm(a, now_ms(), minutes);
-        changed(&s);
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -352,7 +260,7 @@ mod tests {
     #[test]
     fn snooze_rings_again_after_the_minutes() {
         let now = 1_000_000_000;
-        let mut a = Alarm { id: "x".into(), label: "x".into(), at: now - 5_000, days: vec![1], source: "manual".into(), stage: 3, planned: None, link: String::new(), joined: true, off: false };
+        let mut a = Alarm { id: "x".into(), label: "x".into(), at: now - 5_000, days: vec![1], source: "manual".into(), stage: 3, joined: true, ..Default::default() };
         snooze_alarm(&mut a, now, 5);
         assert_eq!((a.at, a.stage, a.planned, a.joined), (now + 300_000, 2, Some(now - 5_000), false));
         assert!(stage_for(a.at - now) <= a.stage); // tick sends nothing: stage 3 is needed to ring

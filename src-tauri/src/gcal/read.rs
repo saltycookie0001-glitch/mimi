@@ -11,7 +11,7 @@ const MAX_BODY: usize = 1_000_000;
 const HOUR_MS: i64 = 3_600_000;
 /// Same window as the iCal reader: 1 hour back, 2 days ahead.
 const AHEAD_MS: i64 = 2 * 86_400_000;
-const FIELDS: &str = "items(id,recurringEventId,summary,start,end,status,hangoutLink,location,conferenceData/entryPoints,attendees(self,responseStatus))";
+const FIELDS: &str = "items(id,recurringEventId,summary,start,end,status,hangoutLink,location,conferenceData/entryPoints,attendees(self,responseStatus),extendedProperties/private)";
 
 fn rfc3339(ms: i64) -> String {
     chrono::DateTime::from_timestamp_millis(ms).unwrap_or_default().to_rfc3339_opts(chrono::SecondsFormat::Secs, true)
@@ -23,7 +23,8 @@ pub fn parse(v: &Value, now_ms: i64) -> Vec<CalEvent> {
     let mut out = vec![];
     for e in v["items"].as_array().map(Vec::as_slice).unwrap_or_default().iter().take(MAX_EVENTS) {
         let declined = e["attendees"].as_array().is_some_and(|a| a.iter().any(|x| x["self"] == true && x["responseStatus"] == "declined"));
-        if e["status"] == "cancelled" || declined {
+        // An event Mimi made from one of its own alarms: the alarm itself rings, so no second (calendar) alarm.
+        if e["status"] == "cancelled" || declined || e["extendedProperties"]["private"]["mimiAlarm"].is_string() {
             continue;
         }
         let Some(at) = e["start"]["dateTime"].as_str().and_then(|s| chrono::DateTime::parse_from_rfc3339(s).ok()).map(|d| d.timestamp_millis()) else { continue };
@@ -146,6 +147,15 @@ mod tests {
             { "summary": "No id", "start": at(1000) }] });
         let ev = parse(&v, NOW);
         assert_eq!(ev.iter().map(|e| e.title.as_str()).collect::<Vec<_>>(), ["Yes"]);
+    }
+
+    #[test]
+    fn skips_events_mimi_made_from_its_own_alarms() {
+        let v = json!({ "items": [
+            { "id": "mimim0a1", "summary": "Mine", "start": at(1000), "extendedProperties": { "private": { "mimiAlarm": "m0a1" } } },
+            { "id": "other", "summary": "Theirs", "start": at(2000), "extendedProperties": { "private": { "color": "red" } } },
+            { "id": "plain", "summary": "Plain", "start": at(3000) }] });
+        assert_eq!(parse(&v, NOW).iter().map(|e| e.title.as_str()).collect::<Vec<_>>(), ["Theirs", "Plain"]);
     }
 
     #[test]

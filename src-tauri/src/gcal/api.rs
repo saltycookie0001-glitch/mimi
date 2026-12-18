@@ -57,7 +57,7 @@ pub fn validate(ev: &NewEvent, now_ms: i64) -> Result<(), String> {
 }
 
 /// `dateTime` with an offset always; `timeZone` only for a valid IANA name.
-fn when(ms: i64, tz: Option<&str>) -> Value {
+pub(super) fn when(ms: i64, tz: Option<&str>) -> Value {
     let utc: DateTime<Utc> = DateTime::from_timestamp_millis(ms).unwrap_or_default();
     match tz.and_then(|z| z.parse::<chrono_tz::Tz>().ok()) {
         Some(z) => json!({ "dateTime": utc.with_timezone(&z).to_rfc3339_opts(SecondsFormat::Secs, false), "timeZone": z.name() }),
