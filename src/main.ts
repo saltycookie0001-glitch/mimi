@@ -32,8 +32,10 @@ import * as alarm from "./alarm";
 import * as status from "./status";
 import * as pet from "./pet";
 import * as sleep from "./sleep";
-import { $, S, win, type Media } from "./state";
+import { $, S, setClickThrough, type Media } from "./state";
 import * as gesture from "./gesture";
+import * as press from "./press";
+import { trace } from "./trace";
 import { renderMedia, currentPos, tick, wave } from "./mediacard";
 import { SIZE, type Mode } from "./consts";
 import { shouldWobble } from "./wobble-util";
@@ -83,7 +85,7 @@ const PANELS: [Mode, HTMLElement, string][] = [
 let idleTimer = 0, leaveTimer = 0;
 let tiles = 5; // visible tiles on the main menu: 5 or more need a wider island
 // A page reload can leave the window catching clicks; start from "clicks go through".
-void win.setIgnoreCursorEvents(true);
+void setClickThrough(true);
 
 function wantedMode(): Mode {
   const a = alarm.view();
@@ -136,6 +138,7 @@ function render() {
   faceWrap.classList.toggle("bob", !!S.media?.playing);
   fx.update(); // rain, snow and confetti start or stop with the island state
   if (next !== S.mode) {
+    if ((S.mode !== "idle" && S.mode !== "sleep") || (next !== "idle" && next !== "sleep")) trace("mode", `${S.mode}->${next}`); // idle <-> sleep every few seconds would fill the log
     for (const [m, el, display] of PANELS) {
       const on = m === next;
       el.classList.remove("show");
@@ -175,17 +178,21 @@ function look(x: number, y: number) {
 }
 
 function setHover(on: boolean) {
+  const holding = press.held() || !!S.drag || seek.dragging(); // a button is down on Mimi
   if (on) {
     // Reset the id too: a stale id blocked every later close, and Mimi stayed open.
     clearTimeout(leaveTimer);
     leaveTimer = 0;
-    if (!S.hovered) { S.hovered = true; render(); }
-  } else if (S.hovered && !leaveTimer && !S.drag && !seek.dragging()) {
+    if (!S.hovered) { S.hovered = true; trace("hover", "on"); render(); }
+  } else if (S.hovered && !leaveTimer && !holding) {
     // Leaving does not close an open Mimi: only the owner closes it (a click on an empty part, see closeMimi).
-    leaveTimer = window.setTimeout(() => { leaveTimer = 0; S.hovered = false; render(); }, 450);
+    leaveTimer = window.setTimeout(() => { leaveTimer = 0; S.hovered = false; trace("hover", "off"); render(); }, 450);
   }
+  // A "cursor is outside" signal in the middle of a press is stale or wrong for this press: keep the window as it is.
+  // The release calls checkHover again (gesture.ts).
+  if (holding) return;
   // Only take the mouse while the cursor is over Mimi; elsewhere clicks go to the desktop.
-  if (S.ignoring === on && !((S.drag || seek.dragging()) && !on)) { S.ignoring = !on; win.setIgnoreCursorEvents(!on); }
+  if (S.ignoring === on) { void setClickThrough(!on); trace("ignore", String(!on)); }
 }
 
 function checkHover() {
@@ -232,7 +239,7 @@ invoke<Media | null>("media_now").then((m) => { if (m && !gotMedia) onMedia(m); 
   }, 2500 + Math.random() * 3000);
 })();
 
-gesture.init(render);
+gesture.init(render, checkHover);
 spotify.init(render);
 spotmod.init(render);
 convert.init({
@@ -248,9 +255,9 @@ i18n.init(); // the static words first; everything below reads t()
 window.addEventListener("mimi-lang", () => { homefit.remeasure(); render(); });
 update.init();
 // Opening Settings (also from the tray) brings a tucked Mimi back, or the panel would stay hidden.
-settings.init({ layout: render, open: () => { if (S.tucked) gesture.setTucked(false); S.open = true; } });
+settings.init({ layout: render, open: () => { if (S.tucked) gesture.setTucked(false, "panel"); S.open = true; } });
 $("#home-set").addEventListener("click", () => settings.setActive(true));
-shelf.init({ layout: render, open: () => { if (S.tucked) gesture.setTucked(false); S.open = true; }, checkHover, hovered: () => S.hovered, close: gesture.closeMimi, mode: () => S.mode });
+shelf.init({ layout: render, open: () => { if (S.tucked) gesture.setTucked(false, "panel"); S.open = true; }, checkHover, hovered: () => S.hovered, close: gesture.closeMimi, mode: () => S.mode });
 $("#m-shelf").addEventListener("click", () => shelf.setActive(true));
 voice.init(mimi);
 spsetup.init({ layout: render, open: () => { S.open = true; }, done: () => { if (!settings.active()) spotmod.setActive(true); render(); } }); // from Settings: Back goes home
@@ -289,10 +296,11 @@ focusSettings.init();
 seasons.init();
 seasonsSettings.init();
 askSettings.init({ layout: render });
-gcal.init({ layout: render, open: () => { if (S.tucked) gesture.setTucked(false); S.open = true; } });
+gcal.init({ layout: render, open: () => { if (S.tucked) gesture.setTucked(false, "panel"); S.open = true; } });
 weatherSettings.init({ layout: render });
 status.init(render, () => S.tucked);
 pet.init(render);
 sleep.init();
 render();
 wake();
+trace("start", "tuck is not restored");

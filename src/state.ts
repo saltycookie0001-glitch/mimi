@@ -1,11 +1,10 @@
 // Shared mutable state of the island (read by main, gesture, mediacard and the feature modules).
-import { getCurrentWindow } from "@tauri-apps/api/window";
+import { invoke } from "@tauri-apps/api/core";
 import type { Mode } from "./consts";
 
 export type Media = { title: string; artist: string; app: string; playing: boolean; position: number; duration: number; art: string } | null;
 
 export const $ = <T extends HTMLElement>(s: string) => document.querySelector(s) as T;
-export const win = getCurrentWindow();
 
 export const S = {
   media: null as Media,
@@ -18,8 +17,14 @@ export const S = {
   showCard: false, // the owner picked Music in the menu
   ignoring: true,
   // Tucked away: Mimi is only a thin line at the top edge until the owner pulls it down.
-  tucked: localStorage.getItem("mimi.tucked") === "1",
-  drag: null as { x: number; y: number; face: boolean } | null,
+  tucked: false, // not remembered across starts: a killed or updated Mimi lost the last localStorage write, and a stale "tucked" made her start as a thin line (owner: "disappears")
+  drag: null as { x: number; y: number; face: boolean; id: number; t: number } | null, // the press: where, on the eyes, which pointer, when (performance.now)
   // The last cursor position, to test the hover again after Mimi changes size.
   lastCur: null as { x: number; y: number } | null,
 };
+
+/** Click-through goes through Rust (system.rs), not the window plugin: Rust leaves a hidden window alone and heals a drift. A failed call is undone, so the next cursor move asks again. */
+export function setClickThrough(on: boolean): Promise<void> {
+  S.ignoring = on;
+  return invoke<void>("set_click_through", { on }).catch(() => { S.ignoring = !on; });
+}

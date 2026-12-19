@@ -47,6 +47,7 @@ export const ruC: Record<keyof typeof enC, string> = {
   "whatsnew.n_0_2_12": "Будильники: сдвиг для стопа",
   "whatsnew.n_0_2_13": "Будильники в Google Календаре",
   "whatsnew.n_0_2_14": "Файлы с телефона на столе",
+  "whatsnew.n_0_2_15": "Остров больше не исчезает",
   "seasons.birthday": "С днём рождения! 🎂",
   "seasons.newyear": "С Новым годом! 🎉",
   "pcmood.busy": "ПК занят: процессор {n}%",

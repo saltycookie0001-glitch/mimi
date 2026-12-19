@@ -1,5 +1,6 @@
 // Screenshot shelf: snips from Win+Shift+S pop up here. Drag one out into any app, copy its text,
 // make a JPG or PDF, pin it. Rust (shelf.rs) keeps the files; this file is the panel.
+import * as presses from "./press"; // not "press": this file has a press() function
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { $ } from "./state";
@@ -150,6 +151,7 @@ function press(id: string, e: PointerEvent) {
     // Resolves when the drag ends (dropped or cancelled).
     invoke("shelf_drag", { id }).catch((er) => say(te(er).slice(0, 60))).finally(() => {
       dragId = "";
+      presses.up(); // the OS drag loop swallowed the release: the press is over
       hooks.checkHover();
       void refresh();
     });

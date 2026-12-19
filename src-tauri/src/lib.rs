@@ -22,7 +22,9 @@ mod sysmon;
 mod pick;
 mod quicknote;
 mod convert;
+mod cursor;
 mod greeting;
+mod installdir;
 mod settings;
 mod shelf;
 mod updater;
@@ -36,12 +38,14 @@ mod spotify;
 mod stats;
 mod status;
 mod system;
+#[cfg(any(debug_assertions, feature = "testhooks"))]
+mod testemits;
 mod tour;
+mod trace; // ponytail: temporary diagnostics (trace.rs)
 mod whatsnew;
 mod winwatch;
 
-use serde::Serialize;
-use std::{sync::mpsc, thread, time::Duration};
+use std::sync::mpsc;
 use tauri::{
     AppHandle, Emitter, Listener, Manager, PhysicalPosition, State, WebviewWindow,
     menu::{CheckMenuItem, Menu, MenuItem},
@@ -95,12 +99,6 @@ fn media_control(action: String, tx: State<MediaTx>) {
     let _ = tx.0.send(action);
 }
 
-#[derive(Clone, Serialize, PartialEq)]
-struct Cursor {
-    x: f64,
-    y: f64,
-}
-
 /// Puts the window at the top center of the primary monitor.
 fn place_window(win: &WebviewWindow) -> tauri::Result<()> {
     if let Some(m) = win.primary_monitor()? {
@@ -111,33 +109,13 @@ fn place_window(win: &WebviewWindow) -> tauri::Result<()> {
     Ok(())
 }
 
-/// The window ignores the mouse most of the time (clicks pass through to the desktop),
-/// so the webview cannot see the cursor. Rust reads the global cursor and sends it,
-/// in CSS pixels relative to the window, about 60 times a second when it moves.
-fn spawn_cursor_loop(app: AppHandle, win: WebviewWindow) {
-    thread::spawn(move || {
-        let mut last = Cursor { x: f64::NAN, y: f64::NAN };
-        loop {
-            thread::sleep(Duration::from_millis(16));
-            let (Ok(c), Ok(p), Ok(s)) = (app.cursor_position(), win.outer_position(), win.scale_factor()) else {
-                continue;
-            };
-            let cur = Cursor { x: ((c.x - p.x as f64) / s).round(), y: ((c.y - p.y as f64) / s).round() };
-            if cur != last {
-                let _ = win.emit("cursor", &cur);
-                last = cur;
-            }
-        }
-    });
-}
-
 /// "Start with Windows" is on by default (owner request 2026-12-16): turned on once, at the first
 /// start of an installed Mimi. A later "off" in the tray stays off (the marker file remembers).
 /// Each start refreshes the entry, so it points at this Mimi.exe after an update or a move.
-/// Dev builds never register themselves: Windows must not start target\debug\mimi.exe.
+/// Dev builds and copies outside the install folders never register themselves: Windows must not start target\debug\mimi.exe or a test exe.
 fn autostart_default(app: &AppHandle) {
-    if cfg!(debug_assertions) {
-        return;
+    if cfg!(debug_assertions) || !installdir::running_installed() {
+        return; // a test or portable copy must not move the Run key (installdir.rs)
     }
     let al = app.autolaunch();
     let Ok(dir) = app.path().app_config_dir() else { return };
@@ -258,6 +236,8 @@ pub fn run() {
         .manage(shelf::Shelf::default())
         .invoke_handler(tauri::generate_handler![
             media_control,
+            trace::dbg_transition,
+            system::set_click_through,
             media::media_now,
             lang::lang_os,
             lang::lang_set,
@@ -359,10 +339,13 @@ pub fn run() {
         ])
         .setup(move |app| {
             let win = app.get_webview_window("main").expect("main window is in tauri.conf.json");
+            trace::init(app.handle());
             place_window(&win)?;
             win.set_ignore_cursor_events(true)?;
             win.show()?;
-            spawn_cursor_loop(app.handle().clone(), win.clone());
+            cursor::spawn(app.handle().clone(), win.clone());
+            #[cfg(any(debug_assertions, feature = "testhooks"))]
+            testemits::spawn(app.handle(), &win);
             system::spawn_fullscreen_watch(win);
             audio::spawn(app.handle().clone());
             alarms::spawn(app.handle());
