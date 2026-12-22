@@ -1,7 +1,7 @@
 // The alarm list (design D): a "Next alarm" card with a live countdown, then the "Later" rows.
 // Each row is a button (opens the edit view) beside its own on/off switch; the calendar link row sits at the bottom.
 import { invoke } from "@tauri-apps/api/core";
-import { t, te, tp } from "./i18n";
+import { t, tp } from "./i18n";
 import { zone } from "./alarm-gcal";
 import { clock, countdown, isOn, laterOf, minutesLeft, pickNext, whenText, type Alarm } from "./alarm-util";
 
@@ -9,7 +9,7 @@ export type Cal = { connected: boolean; ok: boolean; events: number; error: stri
 const $ = <T extends HTMLElement>(s: string) => document.querySelector(s) as T;
 const hero = $("#al-hero"), later = $("#al-later"), laterCap = $("#al-later-cap");
 const hOpen = $("#al-h-open"), hIn = $("#al-h-in"), hSub = $("#al-h-sub"), hSw = $<HTMLInputElement>("#al-h-sw");
-const msg = $("#al-msg"), calState = $("#al-cal-state"), calInput = $<HTMLInputElement>("#al-cal-input"), calBtn = $("#al-cal-save");
+const msg = $("#al-msg"), calState = $("#al-cal-state"), calBtn = $("#al-cal-save");
 
 const ROWS = 4; // the Later list shows this many rows, then scrolls
 let all: Alarm[] = [], next: Alarm | undefined, cal: Cal = { connected: false, ok: false, events: 0, error: "", ical: false };
@@ -72,8 +72,7 @@ export function render(list: Alarm[]) {
   later.replaceChildren(...rest.map(row));
   later.style.maxHeight = ROWS * 36 + "px";
   calState.textContent = !cal.connected ? t("alarm.cal_link") : cal.ok ? tp("alarm.cal_ok", cal.events) : t("alarm.cal_offline");
-  calInput.style.display = cal.ical ? "none" : "";
-  calBtn.textContent = cal.ical ? t("alarm.disconnect") : t("alarm.connect");
+  calBtn.textContent = cal.ical ? t("set.add") : t("alarm.connect");
   if (keep?.id) (later.querySelector(`[data-id="${keep.id}"][data-k="${keep.k}"]`) as HTMLElement | null)?.focus({ preventScroll: true });
 }
 
@@ -82,11 +81,7 @@ export function setCal(c: Cal) { cal = c; render(all); }
 export function init(edit: (a: Alarm | null) => void) {
   onEdit = edit;
   $("#al-new").addEventListener("click", () => onEdit(null));
-  calBtn.addEventListener("click", () => {
-    const url = cal.ical ? "" : calInput.value;
-    say(url ? t("alarm.connecting") : t("alarm.cal_off"));
-    invoke("calendar_set", { url }).then(() => { calInput.value = ""; }, (e) => say(te(e)));
-  });
+  calBtn.addEventListener("click", () => window.dispatchEvent(new Event("mimi-open-calink"))); // gcal.ts shows the dialog
   // The countdown moves once a minute, on the minute.
   const loop = () => { tick(); window.setTimeout(loop, 60000 - (Date.now() % 60000) + 50); };
   loop();

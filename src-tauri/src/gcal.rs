@@ -225,6 +225,7 @@ fn gcal_forget(app: &AppHandle) {
     }
     *app.state::<Gcal>().access.lock().unwrap() = None;
     announce(app);
+    crate::calendar::api_logged_out(); // only an explicit logout removes the Google events and alarms
     crate::calendar::refresh(); // the source may change to iCal or to nothing
 }
 

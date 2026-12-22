@@ -228,7 +228,7 @@ fn occurrences(start: When, rrule: &str, from: i64, to: i64) -> Vec<i64> {
 }
 
 /// A meeting from the calendar: id, title, start (Unix ms) and its video-call link ("" if none).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct CalEvent {
     pub id: String,
     pub title: String,

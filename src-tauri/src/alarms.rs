@@ -14,7 +14,7 @@ pub mod cal;
 pub mod cmd;
 pub mod gsync;
 
-pub use cal::{link_of, set_calendar};
+pub use cal::{link_of, remove_events, set_calendar, set_calendar_partial};
 
 const SOON_MS: i64 = 10 * 60_000;
 const NEAR_MS: i64 = 2 * 60_000;

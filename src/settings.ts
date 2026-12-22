@@ -6,19 +6,21 @@ import * as prefs from "./prefs";
 import * as volume from "./volume";
 import { t, tp, te, getPref, type Pref } from "./i18n";
 import { choose } from "./i18n/boot";
+import { renderList } from "./callist";
+import type { CalInfo } from "./callink-util";
 
 type Settings = { voice: boolean; autostart: boolean; version: string };
-type Cal = { connected: boolean; ok: boolean; events: number; error: string; via: "" | "api" | "ical"; ical: boolean };
+type Cal = { connected: boolean; ok: boolean; events: number; error: string; via: "" | "api" | "ical"; ical: boolean; list: CalInfo[] };
 
 const $ = <T extends HTMLElement>(s: string) => document.querySelector(s) as T;
 const voice = $<HTMLInputElement>("#st-voice"), auto = $<HTMLInputElement>("#st-auto"), ver = $("#st-ver");
 const spState = $("#st-sp-state"), spBtn = $<HTMLButtonElement>("#st-sp");
-const calState = $("#st-cal-state"), calBtn = $<HTMLButtonElement>("#st-cal"), calEdit = $("#st-cal-edit");
-const calIn = $<HTMLInputElement>("#st-cal-in"), calSave = $<HTMLButtonElement>("#st-cal-save");
+const calState = $("#st-cal-state"), calBtn = $<HTMLButtonElement>("#st-cal"), calList = $("#st-cal-list");
+const advBtn = $<HTMLButtonElement>("#st-adv"), advBox = $("#st-adv-box");
 const upState = $("#st-up-state"), upBtn = $<HTMLButtonElement>("#st-up");
 
-let on = false, editing = false, spotOn = false, cal: Cal = { connected: false, ok: false, events: 0, error: "", via: "", ical: false };
-let version = "", pending: string | null = null, upBusy = false, upFail = "", upMsg: "" | "ok" | "offline" = "", upStep: "" | "update" | "check" = "", connecting = false;
+let on = false, adv = false, spotOn = false, calMsg = "", cal: Cal = { connected: false, ok: false, events: 0, error: "", via: "", ical: false, list: [] };
+let version = "", pending: string | null = null, upBusy = false, upFail = "", upMsg: "" | "ok" | "offline" = "", upStep: "" | "update" | "check" = "";
 let hooks = { layout: () => {}, open: () => {} };
 
 export const active = () => on;
@@ -26,12 +28,12 @@ export function setActive(v: boolean) {
   if (on === v) return hooks.layout(); // e.g. the tray asks again while an alarm covers the panel
   on = v;
   if (v) { hooks.open(); volume.sync(); }
-  else { editing = false; for (const p of parts) p.reset(); }
+  else { adv = false; for (const p of parts) p.reset(); }
   paint();
   hooks.layout();
 }
-/** Panel height: header, one row each, the address field while it is open. The 380 px window is the limit: then the list scrolls. */
-export const height = () => Math.min(376, 72 + 40 * (document.querySelectorAll(".st-row:not([data-sub])").length + (editing ? 1 : 0)) + parts.reduce((n, p) => n + p.height(), 0));
+/** Panel height: header, one row each (calendar rows too), the Advanced row while it is open. The 380 px window is the limit: then the list scrolls. */
+export const height = () => Math.min(376, 72 + 40 * (document.querySelectorAll(".st-row:not([data-sub])").length + (adv ? 1 : 0)) + parts.reduce((n, p) => n + p.height(), 0));
 /** A Settings row with its own open field (weather, Ask Mimi): its extra height, and what to do when Settings closes. */
 export const addPart = (p: { height: () => number; reset: () => void }) => { parts.push(p); };
 const parts: { height: () => number; reset: () => void }[] = [];
@@ -47,10 +49,13 @@ function paint() {
   ver.textContent = version ? `Mimi ${version}` : "";
   spState.textContent = spotOn ? t("set.connected") : t("set.not_connected");
   spBtn.textContent = spotOn ? t("set.disconnect") : t("alarm.connect");
-  calState.textContent = connecting ? t("set.connecting") : !cal.connected ? t("set.not_connected") : cal.ok ? tp(cal.via === "api" ? "set.cal_api" : "set.cal_soon", cal.events) : cal.error ? t("set.cal_retry") : t("set.connected");
-  calBtn.textContent = editing ? t("set.cancel") : cal.connected ? t("set.change") : t("alarm.connect");
-  calEdit.style.display = editing ? "" : "none";
-  calSave.textContent = cal.ical && !calIn.value.trim() ? t("set.disconnect") : t("set.save");
+  const n = cal.list.length, rows = calList.children.length;
+  calState.textContent = calMsg || (n ? tp("set.cal_n", n) : cal.connected ? tp(cal.via === "api" ? "set.cal_api" : "set.cal_soon", cal.events) : t("set.not_connected"));
+  calBtn.textContent = n ? t("set.add") : t("alarm.connect");
+  renderList(calList, cal.list, (e) => { calMsg = te(e).slice(0, 70); paint(); window.setTimeout(() => { calMsg = ""; paint(); }, 4000); });
+  advBox.hidden = !adv;
+  advBtn.textContent = adv ? t("set.hide") : t("set.show");
+  if (calList.children.length !== rows && on) hooks.layout();
   if (!upBusy) {
     upState.textContent = upFail ? t("set.up_failed", { why: upFail }) : pending ? t("set.up_ready", { v: pending }) : upMsg === "ok" ? t("set.up_to_date", { v: version }) : upMsg === "offline" ? t("set.no_github") : t("set.up_auto");
     upBtn.textContent = pending ? t("set.install") : t("set.check");
@@ -84,19 +89,6 @@ async function update() {
   paint();
 }
 
-/** Save a new address; an empty field while connected disconnects the calendar. */
-function saveCal() {
-  const url = calIn.value.trim();
-  if (!url && !cal.connected) return;
-  connecting = !!url; // "Connecting…" stays until Rust sends the next "calendar" status
-  paint();
-  invoke("calendar_set", { url }).then(() => {
-    calIn.value = ""; editing = false;
-    if (!url) cal = { ...cal, ical: false, connected: cal.via === "api", ok: cal.via === "api" && cal.ok };
-    paint(); hooks.layout();
-  }, (e) => { connecting = false; paint(); calState.textContent = te(e).slice(0, 70); });
-}
-
 export function init(h: typeof hooks) {
   hooks = h;
   $("#st-back").addEventListener("click", () => setActive(false));
@@ -120,22 +112,16 @@ export function init(h: typeof hooks) {
     if (spotOn) invoke("spotify_logout").catch(() => {});
     else { spState.textContent = t("set.finish_browser"); invoke("spotify_login").catch(() => paint()); }
   });
-  calBtn.addEventListener("click", () => {
-    editing = !editing;
-    paint(); hooks.layout();
-    if (editing) setTimeout(() => calIn.focus(), 200);
-  });
-  calSave.addEventListener("click", saveCal);
-  calIn.addEventListener("keydown", (e) => e.key === "Enter" && saveCal());
-  calIn.addEventListener("input", paint);
+  calBtn.addEventListener("click", () => window.dispatchEvent(new Event("mimi-open-calink"))); // gcal.ts shows the dialog
+  advBtn.addEventListener("click", () => { adv = !adv; paint(); hooks.layout(); });
   upBtn.addEventListener("click", update);
   void listen<Settings>("settings", ({ payload }) => apply(payload));
   void listen<{ connected: boolean }>("spotify-status", ({ payload }) => { spotOn = payload.connected; paint(); });
-  void listen<Cal>("calendar", ({ payload }) => { cal = payload; connecting = false; paint(); });
+  void listen<Cal>("calendar", ({ payload }) => { cal = { ...payload, list: payload.list ?? [] }; paint(); });
   void listen<string>("update-ready", ({ payload }) => { pending = payload; paint(); });
   void listen("open-settings", () => setActive(true));
   invoke<Settings>("settings_get").then(apply, () => {});
   invoke<{ connected: boolean }>("spotify_status").then((s) => { spotOn = s.connected; paint(); }, () => {});
-  invoke<Cal>("calendar_status").then((c) => { cal = c; paint(); }, () => {});
+  invoke<Cal>("calendar_status").then((c) => { cal = { ...c, list: c.list ?? [] }; paint(); }, () => {});
   invoke<string | null>("update_pending").then((v) => { pending = v; paint(); }, () => {});
 }

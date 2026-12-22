@@ -18,6 +18,7 @@ import "./styles/home.css";
 import "./styles/squash.css";
 import "./styles/volume.css";
 import "./styles/gcal.css";
+import "./styles/callink.css";
 import "./styles/sysmon.css";
 import "./styles/beam.css";
 import "./styles/alarm-list.css";

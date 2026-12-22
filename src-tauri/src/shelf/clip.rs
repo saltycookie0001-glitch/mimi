@@ -56,7 +56,7 @@ fn adopt(app: &AppHandle, bytes: &[u8], ext: &str, source: &'static str) {
 // ---------- clipboard: text writer (shared) ----------
 
 /// Opens the clipboard; another program may hold it for a moment.
-fn open_clipboard() -> bool {
+pub(crate) fn open_clipboard() -> bool {
     for _ in 0..5 {
         if unsafe { OpenClipboard(None) }.is_ok() {
             return true;

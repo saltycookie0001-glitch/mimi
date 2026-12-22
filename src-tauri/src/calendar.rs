@@ -1,27 +1,27 @@
 //! Google Calendar link: the Google login (gcal/read.rs) or the calendar's private iCal address (no login, no cost).
 //! Every 10 minutes Mimi reads it and makes an alarm for each meeting in the next 2 days.
 
+mod clipread;
+mod feed;
 mod ical;
+mod link;
+mod store;
+mod sync;
+pub mod watch;
 
 pub use ical::CalEvent;
+pub use sync::api_logged_out;
 
 #[cfg(test)]
 pub(crate) fn ical_events(text: &str) -> Vec<CalEvent> {
     ical::upcoming(text)
 }
 
-use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
+use serde::Serialize;
 use std::sync::mpsc::{self, Sender};
 use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager};
-
-#[derive(Default, Serialize, Deserialize)]
-struct Config {
-    #[serde(default)]
-    ical_url: String,
-}
 
 #[derive(Clone, Serialize, Default)]
 pub struct CalStatus {
@@ -31,26 +31,28 @@ pub struct CalStatus {
     error: String,
     /// "api" (Google login), "ical" (secret address) or "" (nothing worked yet).
     via: &'static str,
-    /// An iCal address is saved (the Settings button can change or remove it).
+    /// At least one calendar link is connected.
     ical: bool,
+    /// The connected links (name, provider, masked preview, last read). No address.
+    list: Vec<CalInfo>,
+    /// Some source failed: the reader looks again in about a minute (not sent to the page).
+    #[serde(skip)]
+    retry: bool,
 }
 
-static PATH: OnceLock<PathBuf> = OnceLock::new();
+#[derive(Clone, Serialize)]
+pub struct CalInfo {
+    id: String,
+    name: String,
+    provider: String,
+    masked: String,
+    /// Unix ms of the last good read in this session; 0 = not yet.
+    last_sync: i64,
+    ok: bool,
+}
+
 static NUDGE: OnceLock<Sender<()>> = OnceLock::new();
 static STATUS: Mutex<Option<CalStatus>> = Mutex::new(None);
-
-fn load() -> Config {
-    PATH.get().and_then(|p| std::fs::read_to_string(p).ok()).and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
-}
-
-/// The secret address must be an https .ics link (Google: calendar.google.com/calendar/ical/...).
-/// Security: no local or private hosts, so a pasted address cannot reach this PC or the home network.
-fn valid(url: &str) -> bool {
-    if !(url.starts_with("https://") && url.len() < 600 && (url.contains("/ical/") || url.ends_with(".ics")) && !url.contains(char::is_whitespace)) {
-        return false;
-    }
-    reqwest::Url::parse(url).is_ok_and(|u| public_host(&u))
-}
 
 /// The same address rules for every request, also for each redirect target (a redirect must not
 /// lead to this PC or the home network). Checks the written address only; `resolves_public` checks what the name points to.
@@ -90,23 +92,30 @@ pub(crate) fn public_v6(ip: std::net::Ipv6Addr) -> bool {
         || (s[0] == 0x64 && s[1] == 0xff9b))
 }
 
-/// The name must not point at a private address (a public name can be made to point at 127.0.0.1).
-/// Blocking: call it from a worker thread. An address that cannot be looked up counts as not public.
-// ponytail: the name is looked up here and again by reqwest (DNS rebinding in that gap is not covered). Upgrade: a custom resolver.
-fn resolves_public(u: &reqwest::Url) -> bool {
-    use std::net::{IpAddr, ToSocketAddrs};
-    match u.host() {
-        Some(url::Host::Domain(d)) => (d, 443).to_socket_addrs().is_ok_and(|it| {
-            let mut any = false;
-            it.into_iter().all(|s| {
-                any = true;
-                match s.ip() {
-                    IpAddr::V4(v4) => public_v4(v4),
-                    IpAddr::V6(v6) => public_v6(v6),
-                }
-            }) && any
-        }),
-        _ => true, // an IP address was already checked by public_host
+/// Keeps only public addresses of a resolved name. Used by the client's own resolver, so the address that is
+/// checked is the address that is connected (no gap for DNS rebinding), also at every redirect hop.
+fn only_public(list: Vec<std::net::SocketAddr>) -> Vec<std::net::SocketAddr> {
+    use std::net::IpAddr;
+    list.into_iter().filter(|s| match s.ip() { IpAddr::V4(v) => public_v4(v), IpAddr::V6(v) => public_v6(v) }).collect()
+}
+
+pub(crate) struct PublicOnly;
+
+impl reqwest::dns::Resolve for PublicOnly {
+    fn resolve(&self, name: reqwest::dns::Name) -> reqwest::dns::Resolving {
+        Box::pin(async move {
+            use std::net::ToSocketAddrs;
+            // The lookup blocks, so it runs on a worker thread; the client's total timeout still ends the request.
+            let found = tauri::async_runtime::spawn_blocking(move || (name.as_str(), 0).to_socket_addrs().map(|i| i.collect::<Vec<_>>()))
+                .await
+                .map_err(|e| Box::new(e) as Box<dyn std::error::Error + Send + Sync>)?
+                .map_err(|e| Box::new(e) as Box<dyn std::error::Error + Send + Sync>)?;
+            let ok = only_public(found);
+            if ok.is_empty() {
+                return Err("the address points to a private or unknown host".into());
+            }
+            Ok(Box::new(ok.into_iter()) as reqwest::dns::Addrs)
+        })
     }
 }
 
@@ -115,7 +124,7 @@ fn redirect_policy() -> reqwest::redirect::Policy {
     reqwest::redirect::Policy::custom(|a| {
         if a.previous().len() > 3 {
             a.error("too many redirects")
-        } else if public_host(a.url()) && resolves_public(a.url()) {
+        } else if public_host(a.url()) {
             a.follow()
         } else {
             a.error("redirect to a private or non-https address refused")
@@ -124,25 +133,11 @@ fn redirect_policy() -> reqwest::redirect::Policy {
 }
 
 #[tauri::command]
-pub fn calendar_set(url: String) -> Result<(), String> {
-    let url = url.trim().to_string();
-    if !url.is_empty() && !valid(&url) {
-        return Err("Paste the \"Secret address in iCal format\" (https://…/basic.ics).".into());
-    }
-    let p = PATH.get().ok_or("no config folder")?;
-    if let Some(dir) = p.parent() {
-        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
-    }
-    std::fs::write(p, serde_json::to_string_pretty(&Config { ical_url: url }).unwrap()).map_err(|e| e.to_string())?;
-    if let Some(n) = NUDGE.get() {
-        let _ = n.send(());
-    }
-    Ok(())
-}
-
-#[tauri::command]
 pub fn calendar_status() -> CalStatus {
-    STATUS.lock().unwrap().clone().unwrap_or(CalStatus { connected: !load().ical_url.is_empty(), ..Default::default() })
+    STATUS.lock().unwrap().clone().unwrap_or_else(|| {
+        let l = store::load().calendars;
+        CalStatus { connected: !l.is_empty(), ical: !l.is_empty(), ..Default::default() }
+    })
 }
 
 /// Test hook: MIMI_TEST_MEETING=1 adds one fake meeting with a Meet link that starts 70 s after Mimi starts.
@@ -155,44 +150,6 @@ fn test_meeting(mut ev: Vec<CalEvent>) -> Vec<CalEvent> {
     ev
 }
 
-#[derive(Clone, Copy, PartialEq, Debug)]
-enum Src {
-    Api,
-    Ical,
-}
-
-impl Src {
-    fn name(self) -> &'static str {
-        if self == Src::Api { "api" } else { "ical" }
-    }
-}
-
-/// Which sources to try, in order. A Google login ("on") comes first and the iCal address is the fallback;
-/// an expired login leaves only the iCal address; with neither there are no events.
-fn sources(gcal_state: &str, ical_set: bool) -> Vec<Src> {
-    let mut v = vec![];
-    if gcal_state == "on" {
-        v.push(Src::Api);
-    }
-    if ical_set {
-        v.push(Src::Ical);
-    }
-    v
-}
-
-/// Reads the secret iCal address. The address is checked again at every fetch (its name may point somewhere else by now).
-fn from_ical(http: &reqwest::blocking::Client, url: &str) -> Result<Vec<CalEvent>, String> {
-    if !reqwest::Url::parse(url).is_ok_and(|u| public_host(&u) && resolves_public(&u)) {
-        return Err("The address points to a private or unknown host.".into());
-    }
-    let text = http.get(url).send().and_then(|r| r.error_for_status()).and_then(|r| r.text()).map_err(|e| e.without_url().to_string())?;
-    // A login or error page can come back as "200 OK": that is not a calendar.
-    if !text.contains("BEGIN:VCALENDAR") {
-        return Err("The address did not return a calendar.".into());
-    }
-    Ok(ical::upcoming(&text))
-}
-
 /// Asks the reader thread for a new look now (after a login, a logout or a new meeting).
 pub fn refresh() {
     if let Some(n) = NUDGE.get() {
@@ -202,73 +159,37 @@ pub fn refresh() {
 
 pub fn spawn(app: &AppHandle) {
     if let Ok(dir) = app.path().app_config_dir() {
-        let _ = PATH.set(dir.join("calendar.json"));
+        store::init(dir);
+        store::migrate_at_start(); // an old plain-text address moves into Credential Manager
     }
     let (tx, rx) = mpsc::channel();
     let _ = NUDGE.set(tx);
     let app = app.clone();
     std::thread::spawn(move || {
-        let http = reqwest::blocking::Client::builder()
-            .timeout(Duration::from_secs(20))
-            .https_only(true) // redirects to http:// are refused too
-            .redirect(redirect_policy()) // every hop is checked like the pasted address
-            .build().unwrap_or_default();
+        let http = feed::client(20);
+        let mut reader = sync::Reader::new();
         loop {
-            let url = load().ical_url;
-            let gs = crate::gcal::state();
-            let order = sources(gs, !url.is_empty());
-            let st = if order.is_empty() {
-                crate::alarms::set_calendar(test_meeting(vec![]));
-                CalStatus::default()
-            } else {
-                // The first source that works wins. When all fail, the old calendar alarms stay (network down).
-                let mut st = CalStatus { connected: true, ..Default::default() };
-                for src in order {
-                    let got = match src {
-                        Src::Api => tauri::async_runtime::block_on(crate::gcal::list_events(&app)),
-                        Src::Ical => from_ical(&http, &url),
-                    };
-                    match got {
-                        Ok(ev) => {
-                            let ev = test_meeting(ev);
-                            st = CalStatus { connected: true, ok: true, events: ev.len(), error: String::new(), via: src.name(), ical: false };
-                            crate::alarms::set_calendar(ev);
-                            break;
-                        }
-                        Err(e) => st.error = e,
-                    }
-                }
-                st
-            };
-            let st = CalStatus { ical: !url.is_empty(), ..st };
+            // A panic in one round (odd calendar data) must not stop the reader for good.
+            let st = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| sync::read_all(&app, &http, &mut reader))).unwrap_or_else(|_| {
+                eprintln!("calendar: a reading round failed unexpectedly; trying again soon");
+                CalStatus { connected: true, error: "The calendar could not be read.".into(), retry: true, ..Default::default() }
+            });
+            let wait = if st.retry { 60 } else { 600 }; // after a failure, look again soon
             *STATUS.lock().unwrap() = Some(st.clone());
             let _ = app.emit("calendar", st);
-            let _ = rx.recv_timeout(Duration::from_secs(600));
+            let _ = rx.recv_timeout(Duration::from_secs(wait));
         }
     });
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{sources, valid, Src};
 
     #[test]
-    fn source_order() {
-        assert_eq!(sources("on", true), [Src::Api, Src::Ical]);
-        assert_eq!(sources("on", false), [Src::Api]);
-        assert_eq!(sources("expired", true), [Src::Ical]);
-        assert_eq!(sources("off", true), [Src::Ical]);
-        assert!(sources("expired", false).is_empty() && sources("off", false).is_empty());
-    }
-
-    #[test]
-    fn calendar_address_is_public_https() {
-        assert!(valid("https://calendar.google.com/calendar/ical/abc%40group/private-x/basic.ics"));
-        for bad in ["http://calendar.google.com/calendar/ical/x/basic.ics", "https://localhost/x.ics", "https://127.0.0.1/x.ics",
-            "https://192.168.1.1/ical/x", "https://10.0.0.5/x.ics", "https://169.254.169.254/x.ics", "https://nas.local/x.ics",
-            "https://[::1]/x.ics", "https://intranet/x.ics", "file:///C:/x.ics"] {
-            assert!(!valid(bad), "{bad} must be refused");
-        }
+    fn the_resolver_drops_private_addresses() {
+        let a = |s: &str| s.parse::<std::net::SocketAddr>().unwrap();
+        let out = super::only_public(vec![a("127.0.0.1:0"), a("93.184.216.34:0"), a("[::1]:0"), a("10.0.0.2:0"), a("[2606:4700::1]:0")]);
+        assert_eq!(out, vec![a("93.184.216.34:0"), a("[2606:4700::1]:0")]);
     }
 
     #[test]

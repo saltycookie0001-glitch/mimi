@@ -87,7 +87,6 @@
             <div id="al-later"></div>
           <div class="row al-cal">
             <span id="al-cal-state" class="t2"></span>
-            <input id="al-cal-input" type="text" spellcheck="false" autocomplete="off" placeholder="Paste the secret iCal address" data-i18n-ph="alarm.paste_the_secret_ical_ph" />
             <button id="al-cal-save" class="chip wide" data-i18n="alarm.connect">Connect</button>
           </div>
           </div>
@@ -202,9 +201,10 @@
             <div class="st-row"><span class="grow"><span data-i18n="set.eye_colour">Eye colour</span><small data-i18n="set.mint_follows_mimi_s">Mint follows her mood</small></span><div id="st-eyes" class="swatches"></div></div>
             <label class="st-row"><span class="grow"><span data-i18n="set.break_reminder">Break reminder</span><small data-i18n="set.every_20_min_look">Every 20 min: look far away for 20 s</small></span><input type="checkbox" class="sw" data-pref="breaks" data-def="1" /></label>
             <div class="st-row"><span class="grow"><span data-i18n="home.spotify">Spotify</span><small id="st-sp-state"></small></span><button id="st-sp" class="chip wide"></button></div>
-            <div class="st-row"><span class="grow"><span data-i18n="set.google_calendar">Google Calendar</span><small id="st-cal-state"></small></span><button id="st-cal" class="chip wide"></button></div>
-            <div class="st-row"><span class="grow"><span data-i18n="set.google_account">Google account</span><small id="st-gc-state"></small></span><button id="st-gc" class="chip wide"></button></div>
-            <div id="st-cal-edit" class="st-row" data-sub><input id="st-cal-in" type="text" spellcheck="false" autocomplete="off" placeholder="Paste the secret iCal address" data-i18n-ph="alarm.paste_the_secret_ical_ph" /><button id="st-cal-save" class="chip wide" data-i18n="set.save">Save</button></div>
+            <div class="st-row"><span class="grow"><span data-i18n="set.calendars">Calendars</span><small id="st-cal-state"></small></span><button id="st-cal" class="chip wide" data-i18n="alarm.connect">Connect</button></div>
+            <div id="st-cal-list"></div>
+            <div class="st-row"><span class="grow"><span data-i18n="set.advanced">Advanced</span><small data-i18n="set.advanced_sub">Google login, to add meetings</small></span><button id="st-adv" class="chip wide" data-i18n="set.show">Show</button></div>
+            <div id="st-adv-box" class="st-row" data-sub hidden><span class="grow"><span data-i18n="set.google_account">Google account</span><small id="st-gc-state"></small></span><button id="st-gc" class="chip wide"></button></div>
             <div class="st-row"><span class="grow"><span data-i18n="set.weather">Weather</span><small id="st-wx-state"></small></span><button id="st-wx" class="chip wide" data-i18n="alarm.set">Set</button></div>
             <div id="st-wx-edit" class="st-row st-edit" data-sub hidden>
               <div class="st-line"><input id="st-wx-in" class="st-in" type="text" maxlength="60" spellcheck="false" autocomplete="off" placeholder="City name" data-i18n-ph="set.city_name_ph" /><button id="st-wx-go" class="chip wide" data-i18n="set.search">Search</button></div>
@@ -258,6 +258,18 @@
           <div id="gc-list" hidden>
             <div class="row"><button id="gc-lback" class="btn" aria-label="Back" data-i18n-aria="common.back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><span class="t1 grow" data-i18n="gc.meetings">Meetings</span><span id="gc-lmsg" class="t2"></span></div>
             <div id="gc-rows"></div>
+          </div>
+          <!-- Connect calendar: pick a service, 3 steps, clipboard link or paste (callink.ts) -->
+          <div id="gc-link" hidden>
+            <div class="row"><button id="cl-back" class="btn" aria-label="Back" data-i18n-aria="common.back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><span id="cl-title" class="t1 grow" data-i18n="cl.title">Connect calendar</span></div>
+            <div id="cl-pick"></div>
+            <small id="cl-pick-hint" class="cl-hint" data-i18n="cl.pick_hint">Pick your calendar. Free, no Google login needed.</small>
+            <div id="cl-steps" hidden>
+              <ol class="ss-steps gc-steps"><li><span class="grow"></span></li><li><span class="grow"></span></li><li><span class="grow"></span></li></ol>
+              <div class="row cl-open"><button id="cl-open" class="chip wide" data-i18n="cl.open">Open settings</button><small id="cl-note" class="grow"></small></div>
+              <input id="cl-in" class="st-in" type="text" maxlength="2200" spellcheck="false" autocomplete="off" placeholder="Or paste the link here" data-i18n-ph="cl.paste_ph" />
+              <div class="row gc-line"><span id="cl-msg" class="t2 grow"></span><button id="cl-no" class="chip wide" hidden data-i18n="cl.no">Not this</button><button id="cl-yes" class="chip wide" hidden data-i18n="alarm.connect">Connect</button></div>
+            </div>
           </div>
         </div>
         <!-- first-start tour: three tips (tour.ts) -->

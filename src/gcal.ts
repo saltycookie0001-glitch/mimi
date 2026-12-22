@@ -6,17 +6,18 @@ import * as prefs from "./prefs";
 import { dayLabel } from "./alarm-parse";
 import { t, te } from "./i18n";
 import * as meetings from "./meetings";
+import * as link from "./callink";
 import { DONE_EXTRA, FORM_H, SETUP_H, TITLE_MAX, bump, buttonKey, defaultWhen, payload, stateKey, type Gs, type Unit, type When } from "./gcal-util";
 
 type Created = { link: string; meet: string | null };
-type View = "setup" | "form" | "list";
+type View = "setup" | "form" | "list" | "link";
 
 const $ = <T extends HTMLElement>(s: string) => document.querySelector(s) as T;
 const setup = $("#gc-setup"), form = $("#gc-form"), tile = $("#m-meet");
 const idIn = $<HTMLInputElement>("#gc-id"), secIn = $<HTMLInputElement>("#gc-secret"), go = $<HTMLButtonElement>("#gc-go"), setupMsg = $("#gc-msg");
 const title = $<HTMLInputElement>("#gc-title"), meetSw = $<HTMLInputElement>("#gc-meet"), save = $<HTMLButtonElement>("#gc-save"), formMsg = $("#gc-fmsg");
 const foot = $("#gc-foot"), done = $("#gc-done"), doneText = $("#gc-done-t"), copyBtn = $<HTMLButtonElement>("#gc-copy");
-const listEl = $("#gc-list"), listBtn = $("#gc-meetings");
+const listEl = $("#gc-list"), listBtn = $("#gc-meetings"), linkEl = $("#gc-link");
 const rowState = $("#st-gc-state"), rowBtn = $<HTMLButtonElement>("#st-gc");
 
 let hooks = { layout: () => {}, open: () => {} };
@@ -24,7 +25,7 @@ let on = false, view: View = "form", back: View | "" = "", state: Gs = "off", lo
 let when: When = defaultWhen(), len = 30, result: Created | null = null, rowMsg = "", setupSaid: (() => string) | null = null, copyTimer = 0;
 
 export const active = () => on;
-export const height = () => (view === "setup" ? SETUP_H : view === "list" ? meetings.height() : FORM_H + (result ? DONE_EXTRA : 0));
+export const height = () => (view === "setup" ? SETUP_H : view === "link" ? link.height() : view === "list" ? meetings.height() : FORM_H + (result ? DONE_EXTRA : 0));
 
 export function setActive(v: boolean) {
   if (on === v) return hooks.layout();
@@ -47,6 +48,7 @@ function open(v: View, returnTo: View | "" = "") {
 
 /** Back from the setup goes to the form it came from; the list goes back to the form; otherwise the panel closes (Settings or the menu shows again). */
 function leave() {
+  if (view === "link") return link.back();
   if (view === "list" || (view === "setup" && back === "form")) { view = "form"; paint(); hooks.layout(); } else setActive(false);
 }
 
@@ -61,6 +63,8 @@ function paint() {
   setup.hidden = view !== "setup" || !on;
   form.hidden = view !== "form" || !on;
   listEl.hidden = view !== "list" || !on;
+  linkEl.hidden = view !== "link" || !on;
+  link.setShown(view === "link" && on);
   meetings.setShown(view === "list" && on);
   rowState.textContent = rowMsg || t(stateKey(state));
   rowBtn.textContent = t(buttonKey(state));
@@ -134,6 +138,8 @@ export function init(h: typeof hooks) {
   meetSw.checked = prefs.getBool("gcal_meet", true);
   tile.addEventListener("click", () => open("form"));
   meetings.init(() => { if (view === "list") hooks.layout(); });
+  link.init({ layout: () => hooks.layout(), close: () => setActive(false) });
+  window.addEventListener("mimi-open-calink", () => open("link")); // Settings and the alarm panel ask for it
   listBtn.addEventListener("click", () => { view = "list"; back = "form"; paint(); hooks.layout(); });
   $("#gc-lback").addEventListener("click", leave);
   $("#gc-sback").addEventListener("click", leave);

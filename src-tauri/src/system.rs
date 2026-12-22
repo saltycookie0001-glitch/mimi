@@ -133,6 +133,7 @@ pub fn spawn_fullscreen_watch(win: WebviewWindow) {
                     if last != "hide" {
                         crate::trace::log_line(&format!("rust fullscreen-hide why={}", why.as_deref().unwrap_or("?")));
                         last = "hide";
+                        crate::calendar::watch::pause(); // the calendar dialog is out of sight: stop reading the clipboard (the dialog offers "look again")
                     }
                     if legacy { let _ = win.hide(); } else { show_window(own, false); } // legacy: the old tao hide (test hook, repro of the bug)
                 }
