@@ -48,6 +48,7 @@ export const enC = {
   "whatsnew.n_0_2_14": "Phone files go to Desktop",
   "whatsnew.n_0_2_15": "Island stays on hover",
   "whatsnew.n_0_3_0": "Calendar by private link",
+  "whatsnew.n_0_3_1": "Azerbaijani language",
   "seasons.birthday": "Happy birthday! 🎂",
   "seasons.newyear": "Happy New Year! 🎉",
   "pcmood.busy": "Busy PC: CPU {n}%",

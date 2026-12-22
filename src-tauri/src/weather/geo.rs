@@ -41,9 +41,9 @@ fn parse(body: &[u8]) -> Result<Vec<Found>, String> {
         .collect())
 }
 
-fn search_url(query: &str, ru: bool) -> Url {
+fn search_url(query: &str, lang: &str) -> Url {
     let mut u = Url::parse("https://geocoding-api.open-meteo.com/v1/search").expect("constant address");
-    u.query_pairs_mut().append_pair("name", query).append_pair("count", "5").append_pair("language", if ru { "ru" } else { "en" }).append_pair("format", "json");
+    u.query_pairs_mut().append_pair("name", query).append_pair("count", "5").append_pair("language", lang).append_pair("format", "json");
     u
 }
 
@@ -54,7 +54,7 @@ pub fn weather_search(query: String) -> Result<Vec<Found>, String> {
     if q.is_empty() || q.chars().count() > 60 || q.chars().any(char::is_control) {
         return Err("Type a city name (up to 60 letters).".into());
     }
-    parse(&get(&search_url(q, crate::lang::ru()))?).map_err(|_| "Could not search. Try again later.".to_string())
+    parse(&get(&search_url(q, crate::lang::code()))?).map_err(|_| "Could not search. Try again later.".to_string())
 }
 
 /// Windows location, only if the owner allowed it for desktop apps. Nothing is sent anywhere here.
@@ -109,8 +109,9 @@ mod tests {
 
     #[test]
     fn search_query_is_encoded_and_limited() {
-        assert!(search_url("São Paulo & co=1", false).as_str().contains("name=S%C3%A3o+Paulo+%26+co%3D1"));
-        assert!(search_url("Москва", true).as_str().contains("language=ru"));
+        assert!(search_url("São Paulo & co=1", "en").as_str().contains("name=S%C3%A3o+Paulo+%26+co%3D1"));
+        assert!(search_url("Москва", "ru").as_str().contains("language=ru"));
+        assert!(search_url("Bakı", "az").as_str().contains("name=Bak%C4%B1&count=5&language=az"));
         assert!(weather_search(String::new()).is_err());
         assert!(weather_search("x".repeat(61)).is_err());
         assert!(weather_search("a\nb".into()).is_err());

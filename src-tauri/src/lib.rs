@@ -133,13 +133,13 @@ fn autostart_default(app: &AppHandle) {
 fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     let enabled = app.autolaunch().is_enabled().unwrap_or(false);
     use lang::tr;
-    let auto = CheckMenuItem::with_id(app, "autostart", tr("Start with Windows", "Запуск с Windows"), true, enabled, None::<&str>)?;
-    let sp_label = |on: bool| if on { tr("Disconnect Spotify", "Отключить Spotify") } else { tr("Connect Spotify", "Подключить Spotify") };
+    let auto = CheckMenuItem::with_id(app, "autostart", tr("Start with Windows", "Запуск с Windows", "Windows ilə başlat"), true, enabled, None::<&str>)?;
+    let sp_label = |on: bool| if on { tr("Disconnect Spotify", "Отключить Spotify", "Spotify: əlaqəni kəs") } else { tr("Connect Spotify", "Подключить Spotify", "Spotify: qoşul") };
     let sp_item = MenuItem::with_id(app, "spotify", sp_label(spotify::is_connected(app)), true, None::<&str>)?;
-    let voice = CheckMenuItem::with_id(app, "voice", tr("Greeting voice", "Голосовое приветствие"), true, greeting::enabled(app), None::<&str>)?;
-    let upd = MenuItem::with_id(app, "update", tr("Check for updates", "Проверить обновления"), true, None::<&str>)?;
-    let set = MenuItem::with_id(app, "settings", tr("Settings…", "Настройки…"), true, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", tr("Quit Mimi", "Выйти из Mimi"), true, None::<&str>)?;
+    let voice = CheckMenuItem::with_id(app, "voice", tr("Greeting voice", "Голосовое приветствие", "Səsli salamlama"), true, greeting::enabled(app), None::<&str>)?;
+    let upd = MenuItem::with_id(app, "update", tr("Check for updates", "Проверить обновления", "Yeniləmələri yoxla"), true, None::<&str>)?;
+    let set = MenuItem::with_id(app, "settings", tr("Settings…", "Настройки…", "Parametrlər…"), true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", tr("Quit Mimi", "Выйти из Mimi", "Mimidən çıx"), true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&set, &auto, &voice, &sp_item, &upd, &quit])?;
     // A change in the Settings panel ticks the tray items too.
     let (v2, a2) = (voice.clone(), auto.clone());
@@ -159,12 +159,12 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     // A new language relabels the menu.
     let (m_set, m_auto, m_voice, m_sp, m_upd, m_quit) = (set.clone(), auto.clone(), voice.clone(), sp_item.clone(), upd.clone(), quit.clone());
     app.listen("lang-changed", move |_| {
-        let _ = m_set.set_text(tr("Settings…", "Настройки…"));
-        let _ = m_auto.set_text(tr("Start with Windows", "Запуск с Windows"));
-        let _ = m_voice.set_text(tr("Greeting voice", "Голосовое приветствие"));
+        let _ = m_set.set_text(tr("Settings…", "Настройки…", "Parametrlər…"));
+        let _ = m_auto.set_text(tr("Start with Windows", "Запуск с Windows", "Windows ilə başlat"));
+        let _ = m_voice.set_text(tr("Greeting voice", "Голосовое приветствие", "Səsli salamlama"));
         let _ = m_sp.set_text(sp_label(sp_on.load(std::sync::atomic::Ordering::Relaxed)));
-        let _ = m_upd.set_text(tr("Check for updates", "Проверить обновления"));
-        let _ = m_quit.set_text(tr("Quit Mimi", "Выйти из Mimi"));
+        let _ = m_upd.set_text(tr("Check for updates", "Проверить обновления", "Yeniləmələri yoxla"));
+        let _ = m_quit.set_text(tr("Quit Mimi", "Выйти из Mimi", "Mimidən çıx"));
     });
     let mut tray = TrayIconBuilder::with_id("mimi").tooltip("Mimi").menu(&menu);
     if let Some(icon) = app.default_window_icon() {
@@ -181,12 +181,23 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
         }
         "update" => {
             let (app, upd) = (app.clone(), upd.clone());
-            let _ = upd.set_text(tr("Checking…", "Проверяю…"));
+            let _ = upd.set_text(tr("Checking…", "Проверяю…", "Yoxlanılır…"));
             tauri::async_runtime::spawn(async move {
                 let text = match updater::check(&app).await {
-                    Ok(Some(v)) => if lang::ru() { format!("Обновление {v} готово: открой Mimi") } else { format!("Update {v} ready: open Mimi") },
-                    Ok(None) => if lang::ru() { format!("Mimi {} — это последняя версия", app.package_info().version) } else { format!("Mimi {} is up to date", app.package_info().version) },
-                    Err(_) => tr("Update check failed: try later", "Не удалось проверить: попробуй позже").into(),
+                    Ok(Some(v)) => match lang::code() {
+                        "ru" => format!("Обновление {v} готово: открой Mimi"),
+                        "az" => format!("Yeniləmə {v} hazırdır: Mimi pəncərəsini açın"),
+                        _ => format!("Update {v} ready: open Mimi"),
+                    },
+                    Ok(None) => {
+                        let v = app.package_info().version.to_string();
+                        match lang::code() {
+                            "ru" => format!("Mimi {v} — это последняя версия"),
+                            "az" => format!("Mimi {v}: ən son versiyadır"),
+                            _ => format!("Mimi {v} is up to date"),
+                        }
+                    }
+                    Err(_) => tr("Update check failed: try later", "Не удалось проверить: попробуй позже", "Yoxlama alınmadı: sonra cəhd edin").into(),
                 };
                 let _ = upd.set_text(text);
             });

@@ -74,7 +74,7 @@ pub async fn convert_file(input: String, target: String, done: State<'_, Convert
 /// Shows the Windows file picker. Returns the chosen path, or None.
 #[tauri::command]
 pub async fn convert_browse(app: AppHandle) -> Option<String> {
-    let pick = tauri::async_runtime::spawn_blocking(move || app.dialog().file().set_title(crate::lang::tr("Feed Mimi a file", "Дай Mimi файл")).blocking_pick_file()).await.ok()??;
+    let pick = tauri::async_runtime::spawn_blocking(move || app.dialog().file().set_title(crate::lang::tr("Feed Mimi a file", "Дай Mimi файл", "Mimiyə fayl yedirin")).blocking_pick_file()).await.ok()??;
     pick.into_path().ok().map(|p| p.to_string_lossy().into_owned())
 }
 

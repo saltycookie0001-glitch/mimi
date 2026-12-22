@@ -1,6 +1,6 @@
 // One short line per release for the "Updated to X" notice. Write the line for the new version BEFORE building a release:
-// add a key "whatsnew.n_x_y_z" to src/i18n/en/c.ts and ru/c.ts and list it here.
-// The notice must fit the 400 px notice in both languages (tests/whatsnew.test.ts checks the length).
+// add a key "whatsnew.n_x_y_z" to src/i18n/en/c.ts, ru/c.ts and az/c.ts and list it here.
+// The notice must fit the 400 px notice in every language (tests/whatsnew.test.ts checks the length).
 import { t, type Key } from "./i18n";
 
 const NOTE_KEYS: Record<string, Key> = {
@@ -15,6 +15,7 @@ const NOTE_KEYS: Record<string, Key> = {
   "0.2.14": "whatsnew.n_0_2_14",
   "0.2.15": "whatsnew.n_0_2_15",
   "0.3.0": "whatsnew.n_0_3_0",
+  "0.3.1": "whatsnew.n_0_3_1",
 };
 /** Release lines in the language in use, by version. */
 export const notes = (): Record<string, string> => Object.fromEntries(Object.entries(NOTE_KEYS).map(([v, k]) => [v, t(k)]));

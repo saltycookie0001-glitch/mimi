@@ -231,7 +231,7 @@ export function init(h: typeof hooks) {
   paint();
   checkTools();
   void listen<{ name: string; n: number; total: number }>("conv-setup", ({ payload: p }) => {
-    if (setup) setup = `${p.name} (${p.n} of ${p.total})… a few minutes`; // a late event must not undo the end
+    if (setup) setup = tr("conv.setup_step", { name: p.name, n: p.n, total: p.total }); // a late event must not undo the end
     paint();
   });
   for (const b of document.querySelectorAll(".conv-open")) b.addEventListener("click", () => { file = ""; phase = "pick"; hooks.open(); paint(); hooks.layout(); });

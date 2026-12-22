@@ -95,7 +95,7 @@ export function init(h: typeof hooks) {
   volume.init();
   setSwitch("voice", voice);
   setSwitch("autostart", auto);
-  // Language: Auto / English / Русский. The words change at once (i18n/boot.ts repaints and says "mimi-lang").
+  // Language: Auto / English / Русский / Azərbaycan dili. The words change at once (i18n/boot.ts repaints and says "mimi-lang").
   for (const b of document.querySelectorAll<HTMLButtonElement>("#st-lang button")) b.addEventListener("click", () => { choose(b.dataset.lang as Pref); paint(); });
   window.addEventListener("mimi-lang", paint);
   // Page-only switches (data-pref): kept in localStorage; other modules hear "mimi-pref".

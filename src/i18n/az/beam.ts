@@ -1,0 +1,28 @@
+// Azerbaijani words of the phone transfer. Same keys as en/beam.ts. See GLOSSARY.md.
+import type { enBeam } from "../en/beam";
+export const azBeam: Record<keyof typeof enBeam, string> = {
+  "beam.to_phone": "Telefona",
+  "beam.from_phone": "Telefondan",
+  "beam.scan": "Telefonun kamerası ilə skan edin",
+  "beam.lan_only": "Yalnız eyni Wi-Fi şəbəkəsində. Keçid şifrələnməyib",
+  "beam.stop": "Dayandır",
+  "beam.close": "Bağla",
+  "beam.copy_link": "Keçidi kopyala",
+  "beam.link_copied": "Keçid kopyalandı",
+  "beam.waiting": "Telefon gözlənilir",
+  "beam.connected": "Telefon qoşuldu",
+  "beam.sent": "Göndərildi",
+  "beam.closed": "Keçid bağlandı",
+  "beam.received.one": "{n} fayl alındı",
+  "beam.received.other": "{n} fayl alındı",
+  "beam.sending": "{name} göndərilir",
+  "beam.receiving": "Fayllar üçün hazırdır",
+  "beam.closes_in": "{time} sonra bağlanacaq",
+  "beam.no_wifi": "Wi-Fi tapılmadı",
+  "beam.pick": "Telefonun qoşulduğu şəbəkəni seçin",
+  "beam.firewall": "Heç nə olmur? Windows Firewall parametrlərində Mimi üçün şəxsi şəbəkələrə icazə verin",
+  "beam.desk_note": "Fayllar həm də iş masasına düşür",
+  "beam.desk_saved": "İş masasında saxlanıldı",
+  "beam.desk_fail": "İş masasında saxlanmadı",
+  "beam.drop": "Telefona göndərmək üçün fayl buraxın",
+};

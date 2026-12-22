@@ -16,8 +16,8 @@ export const HOLD_MS = 1000; // keyboard: hold Enter or Space this long
 
 export const p2 = (n: number) => String(n).padStart(2, "0");
 export const isOn = (a: Alarm) => !a.off;
-/** English keeps the PC's own clock style (12 or 24 h); Russian always shows 24 h. */
-export const clock = (ms: number) => new Date(ms).toLocaleTimeString(lang() === "ru" ? locale() : [], { hour: "2-digit", minute: "2-digit" });
+/** English keeps the PC's own clock style (12 or 24 h); Russian and Azerbaijani always show 24 h. */
+export const clock = (ms: number) => new Date(ms).toLocaleTimeString(lang() === "en" ? [] : locale(), { hour: "2-digit", minute: "2-digit" });
 
 /** The alarm that rings next: on, not ringing yet, earliest. */
 export const pickNext = (list: Alarm[]) => list.filter((a) => isOn(a) && a.stage < 3).sort((a, b) => a.at - b.at)[0];
@@ -47,10 +47,10 @@ export function kindOf(days: number[]): Kind {
 }
 export const daysOfKind = (k: Kind, keep: number[] = []) => (k === "once" ? [] : k === "daily" ? [...ALL_DAYS] : k === "weekdays" ? [...WEEKDAYS] : [...keep]);
 export const toggleDay = (days: number[], d: number) => (days.includes(d) ? days.filter((x) => x !== d) : [...days, d]).sort((a, b) => a - b);
-/** Capital first letter: "Пн", and "M" for English circles (en keeps one letter). */
+/** Capital first letter: "Пн", "B.e" (Azerbaijani, see weekday()), and "M" for English circles (en keeps one letter). */
 export const dayChip = (d: number) => {
-  const w = weekday(d), c = w.charAt(0).toUpperCase() + w.slice(1);
-  return lang() === "ru" ? c : c.charAt(0);
+  const w = weekday(d), c = w.charAt(0).toLocaleUpperCase(locale()) + w.slice(1);
+  return lang() === "en" ? c.charAt(0) : c;
 };
 /** "Every day", "Weekdays", "Mon, Wed", or for a one-off alarm "Today" / "Tomorrow" / "Tue 17". */
 export function whenText(a: { days: number[]; at: number }, now = new Date()) {

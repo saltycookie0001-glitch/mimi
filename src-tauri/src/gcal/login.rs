@@ -93,7 +93,11 @@ pub fn wait_for_code(listener: TcpListener, state: &str) -> Result<String, Strin
             Callback::Code(c) => Ok(c),
             Callback::Denied(e) => Err(format!("Google login was not allowed ({e}).")),
         };
-        let msg = if result.is_ok() { "Mimi is connected to Google. You can close this tab." } else { "Mimi could not connect to Google. Close this tab and try again." };
+        let msg = if result.is_ok() {
+            crate::lang::tr("Mimi is connected to Google. You can close this tab.", "Mimi подключён к Google. Эту вкладку можно закрыть.", "Mimi və Google arasında əlaqə quruldu. Bu səhifəni bağlaya bilərsiniz.")
+        } else {
+            crate::lang::tr("Mimi could not connect to Google. Close this tab and try again.", "Mimi не удалось подключиться к Google. Закрой вкладку и попробуй ещё раз.", "Mimi Google ilə əlaqə qura bilmədi. Səhifəni bağlayın və yenidən cəhd edin.")
+        };
         let body = format!("<!doctype html><meta charset=utf-8><title>Mimi</title><body style=\"font-family:sans-serif;background:#141118;color:#F4F1F8;display:grid;place-items:center;height:90vh\"><h2>{msg}</h2>");
         let _ = write!(conn, "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
         return result;

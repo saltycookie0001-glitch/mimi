@@ -6,6 +6,7 @@
 .al-big { display: block; padding: 0; border: 0; background: none; color: var(--accent); font: 800 44px/48px Nunito, sans-serif; font-variant-numeric: tabular-nums; cursor: pointer; border-radius: 8px; }
 .al-big:active { transform: scale(1.04, .94); }
 #al-h-in { font-size: 20px; font-weight: 800; line-height: 24px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html[lang="az"] #al-h-in { font-size: 18px; } /* "1 saat 47 dəq sonra" is longer than the en and ru texts */
 #al-head { height: 28px; margin-top: 8px; }
 #al-new { height: 28px; border-radius: 14px; padding: 0 12px; color: var(--txt); }
 #al-msg { font-size: 11px; text-align: right; }

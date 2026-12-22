@@ -29,3 +29,7 @@
 /* Settings list: the one column never grows past the list (long Russian lines cut with an ellipsis instead of scrolling sideways) */
 .st-list { grid-template-columns: minmax(0, 1fr); }
 #st-lang .chip { padding: 0 8px; }
+#st-lang { gap: 5px; }
+#st-lang .chip { flex: 1 1 auto; white-space: nowrap; }
+.st-row:has(#st-lang) { display: block; min-height: 72px; padding: 4px 4px 6px; } /* a set min-height: the grid track ignores the content height here */
+.st-row:has(#st-lang) #st-lang { margin-top: 4px; } /* four language chips no longer fit beside the label: they get their own line */

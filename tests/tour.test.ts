@@ -7,8 +7,8 @@ test("nextStep walks the tips and ends with null", () => {
   expect(nextStep(1, 3)).toBe(2);
   expect(nextStep(2, 3)).toBeNull();
 });
-test("every tip fits two lines of the card (70 characters), in both languages", () => {
-  for (const lang of ["en", "ru"] as const) {
+test("every tip fits two lines of the card (70 characters), in every language", () => {
+  for (const lang of ["en", "ru", "az"] as const) {
     setPref(lang);
     expect(tips().length).toBe(3);
     for (const t of tips()) expect(t.length).toBeLessThanOrEqual(70);

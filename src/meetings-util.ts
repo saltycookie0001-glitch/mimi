@@ -14,7 +14,7 @@ export const LIST_BASE = 74;
 export const listHeight = (n: number) => LIST_BASE + Math.max(1, Math.min(n, MAX_ROWS)) * ROW_H;
 
 /** Same clock style as the alarm list: English keeps the PC's 12 or 24 h style, Russian shows 24 h. */
-export const clockText = (ms: number) => new Date(ms).toLocaleTimeString(lang() === "ru" ? locale() : [], { hour: "2-digit", minute: "2-digit" });
+export const clockText = (ms: number) => new Date(ms).toLocaleTimeString(lang() === "en" ? [] : locale(), { hour: "2-digit", minute: "2-digit" });
 
 /** Whole calendar days from today to the day of `ms` (negative = earlier day). */
 export const daysAhead = (ms: number, now = new Date()) =>

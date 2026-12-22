@@ -8,31 +8,59 @@ use w62::Win32::Globalization::GetUserDefaultUILanguage;
 const AUTO: u8 = 0;
 const EN: u8 = 1;
 const RU: u8 = 2;
-const LANG_RUSSIAN: u16 = 0x19; // primary language id, the low 10 bits of a LANGID
+const AZ: u8 = 3;
+const LANG_RUSSIAN: u16 = 0x19; // primary language ids, the low 10 bits of a LANGID
+const LANG_AZERBAIJANI: u16 = 0x2c; // Latin and Cyrillic Azerbaijani share it (only Latin words exist)
 static PREF: AtomicU8 = AtomicU8::new(AUTO);
 
-fn os_ru() -> bool {
+fn os_lang() -> u8 {
     // SAFETY: no arguments, no pointers.
     let id = unsafe { GetUserDefaultUILanguage() };
-    id & 0x3ff == LANG_RUSSIAN
-}
-
-pub fn ru() -> bool {
-    match PREF.load(Ordering::Relaxed) {
-        RU => true,
-        EN => false,
-        _ => os_ru(),
+    match id & 0x3ff {
+        LANG_RUSSIAN => RU,
+        LANG_AZERBAIJANI => AZ,
+        _ => EN,
     }
 }
 
-/// The English or the Russian text.
-pub fn tr(en: &'static str, ru_text: &'static str) -> &'static str {
-    if ru() { ru_text } else { en }
+/// The language in use: the Settings choice, or the Windows one for "auto".
+fn current() -> u8 {
+    match PREF.load(Ordering::Relaxed) {
+        AUTO => os_lang(),
+        p => p,
+    }
+}
+
+fn name(l: u8) -> &'static str {
+    match l {
+        RU => "ru",
+        AZ => "az",
+        _ => "en",
+    }
+}
+
+/// "en", "ru" or "az".
+pub fn code() -> &'static str {
+    name(current())
+}
+
+fn pick(l: u8, en: &'static str, ru: &'static str, az: &'static str) -> &'static str {
+    match l {
+        RU => ru,
+        AZ => az,
+        _ => en,
+    }
+}
+
+/// The English, Russian or Azerbaijani text.
+pub fn tr(en: &'static str, ru: &'static str, az: &'static str) -> &'static str {
+    pick(current(), en, ru, az)
 }
 
 fn parse(s: &str) -> u8 {
     match s.trim() {
         "ru" => RU,
+        "az" => AZ,
         "en" => EN,
         _ => AUTO,
     }
@@ -44,13 +72,13 @@ pub fn load(app: &AppHandle) {
     PREF.store(saved.as_deref().map_or(AUTO, parse), Ordering::Relaxed);
 }
 
-/// The Windows display language as "ru" or "en" (the page uses it for "Auto").
+/// The Windows display language as "ru", "az" or "en" (the page uses it for "Auto").
 #[tauri::command]
 pub fn lang_os() -> &'static str {
-    if os_ru() { "ru" } else { "en" }
+    name(os_lang())
 }
 
-/// The page tells Rust the Settings choice: "auto", "en" or "ru".
+/// The page tells Rust the Settings choice: "auto", "en", "ru" or "az".
 #[tauri::command]
 pub fn lang_set(app: AppHandle, pref: String) {
     let v = parse(&pref);
@@ -59,7 +87,7 @@ pub fn lang_set(app: AppHandle, pref: String) {
     }
     if let Ok(dir) = app.path().app_config_dir() {
         let _ = std::fs::create_dir_all(&dir);
-        let _ = std::fs::write(dir.join("lang"), if v == RU { "ru" } else if v == EN { "en" } else { "auto" });
+        let _ = std::fs::write(dir.join("lang"), if v == AUTO { "auto" } else { name(v) });
     }
     let _ = app.emit("lang-changed", ());
 }
@@ -72,7 +100,26 @@ mod tests {
     fn choice_words() {
         assert_eq!(parse("ru"), RU);
         assert_eq!(parse(" en\n"), EN);
+        assert_eq!(parse("az"), AZ);
         assert_eq!(parse("auto"), AUTO);
         assert_eq!(parse("de"), AUTO);
+        assert_eq!([RU, AZ, EN, AUTO].map(name), ["ru", "az", "en", "en"]);
+    }
+
+    #[test]
+    fn three_words() {
+        // pick() is pure: the global choice is not touched, so parallel tests cannot disturb it.
+        assert_eq!(pick(EN, "Quit", "Выход", "Çıxış"), "Quit");
+        assert_eq!(pick(RU, "Quit", "Выход", "Çıxış"), "Выход");
+        assert_eq!(pick(AZ, "Quit", "Выход", "Çıxış"), "Çıxış");
+        assert_eq!(pick(AUTO, "Quit", "Выход", "Çıxış"), "Quit");
+    }
+
+    #[test]
+    fn windows_ids() {
+        // the primary id of az-Latn-AZ (0x042C) and az-Cyrl-AZ (0x082C)
+        assert_eq!(0x042cu16 & 0x3ff, LANG_AZERBAIJANI);
+        assert_eq!(0x082cu16 & 0x3ff, LANG_AZERBAIJANI);
+        assert_eq!(0x0419u16 & 0x3ff, LANG_RUSSIAN);
     }
 }
