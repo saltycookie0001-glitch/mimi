@@ -52,6 +52,7 @@ export const azC: Record<keyof typeof enC, string> = {
   "whatsnew.n_0_2_15": "Kursor üstündəykən ada qalır",
   "whatsnew.n_0_3_0": "Şəxsi keçidlə təqvim",
   "whatsnew.n_0_3_1": "Azərbaycan dili",
+  "whatsnew.n_0_3_2": "Etibarlı avtomatik start",
   "seasons.birthday": "Ad gününüz mübarək! 🎂",
   "seasons.newyear": "Yeni iliniz mübarək! 🎉",
   "pcmood.busy": "Kompüter yüklüdür: CPU {n}%",

@@ -2,7 +2,7 @@
 //! Every change, from the panel or the tray, is sent as a "settings" event so both stay in step.
 
 use serde::Serialize;
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_autostart::ManagerExt;
 
 #[derive(Serialize, Clone)]
@@ -46,6 +46,9 @@ pub fn settings_set(app: AppHandle, key: String, on: bool) -> Result<Settings, S
             }
             let al = app.autolaunch();
             if on { al.enable() } else { al.disable() }.map_err(|e| e.to_string())?;
+            if let Ok(dir) = app.path().app_config_dir() {
+                crate::installdir::intent_set(&dir, on);
+            }
         }
         _ => return Err("Unknown setting.".into()),
     }

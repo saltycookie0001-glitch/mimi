@@ -75,6 +75,17 @@ fn reg_value(root: w62::Win32::System::Registry::HKEY, key: &str, name: &str) ->
     String::from_utf16_lossy(&text[..text.iter().position(|&c| c == 0).unwrap_or(text.len())])
 }
 
+/// A HKCU string value, empty when missing (the Run key, installdir.rs).
+pub fn run_value(key: &str, name: &str) -> String {
+    #[cfg(windows)]
+    return reg_value(w62::Win32::System::Registry::HKEY_CURRENT_USER, key, name);
+    #[cfg(not(windows))]
+    return {
+        let _ = (key, name);
+        String::new()
+    };
+}
+
 /// The display name of a tool (as in PKG).
 pub fn label(tool: &str) -> &str {
     PKG.iter().find(|(n, ..)| *n == tool).map_or(tool, |(.., l)| l)

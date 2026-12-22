@@ -73,6 +73,8 @@ pub async fn update_install(app: AppHandle) -> Result<(), String> {
         INSTALLING.store(false, Ordering::SeqCst);
         return Err(e.to_string());
     }
-    // On Windows the installer usually closes Mimi itself; this covers the rest.
+    // Windows: download_and_install runs the installer (/P /UPDATE /R) and calls process::exit(0) itself
+    // (tauri-plugin-updater updater.rs install_inner), so the NSIS installer starts the new Mimi (.onInstSuccess,
+    // /R). This restart only runs on other platforms.
     app.restart();
 }

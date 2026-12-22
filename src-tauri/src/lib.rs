@@ -124,8 +124,20 @@ fn autostart_default(app: &AppHandle) {
         if al.enable().is_ok() {
             let _ = std::fs::create_dir_all(&dir);
             let _ = std::fs::write(&mark, "");
+            installdir::intent_set(&dir, true);
         }
-    } else if al.is_enabled().unwrap_or(false) {
+        return;
+    }
+    // First start after 0.3.2: the intent file is new, so take the state of this moment.
+    let wanted = installdir::intent_get(&dir).unwrap_or_else(|| {
+        let on = al.is_enabled().unwrap_or(false);
+        installdir::intent_set(&dir, on);
+        on
+    });
+    // Run-key self-repair (installdir::run_key_action): the NSIS uninstaller of a /S update deletes the value.
+    let exe = std::env::current_exe().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
+    let current = convert_setup::run_value("Software\\Microsoft\\Windows\\CurrentVersion\\Run", "Mimi");
+    if installdir::run_key_action(wanted, &current, &exe) == installdir::RunAction::Write {
         let _ = al.enable();
     }
 }
@@ -219,10 +231,14 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
             let on = al.is_enabled().unwrap_or(false);
             // A dev build must never put target\debug\mimi.exe into Windows startup.
             let res = if on { al.disable() } else if cfg!(debug_assertions) { Ok(()) } else { al.enable() };
-            if let Err(e) = res {
+            if let Err(e) = &res {
                 eprintln!("mimi: autostart change failed: {e}");
             }
-            let _ = auto.set_checked(al.is_enabled().unwrap_or(on));
+            let now = al.is_enabled().unwrap_or(on);
+            if res.is_ok() && let Ok(dir) = app.path().app_config_dir() {
+                installdir::intent_set(&dir, !on);
+            }
+            let _ = auto.set_checked(now);
             settings::changed(app);
         }
         _ => {}
