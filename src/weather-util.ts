@@ -3,6 +3,9 @@ import { t } from "./i18n";
 export type Wx = { temp: number; feels: number; code: number; is_day: boolean; rain_in_min: number | null; unit: string; name: string };
 export type Kind = "clear" | "partly" | "cloud" | "fog" | "rain" | "snow" | "thunder";
 
+/** The page trusts typed data, but an empty or half-filled object (an old build, a stub) must hide the chip, not show "undefined°". */
+export const validWx = (w: unknown): w is Wx => !!w && typeof w === "object" && Number.isFinite((w as Wx).temp) && Number.isFinite((w as Wx).feels) && Number.isFinite((w as Wx).code);
+
 /** WMO weather code to a simple kind. */
 export function kindOf(code: number): Kind {
   if (code === 0) return "clear";

@@ -1,6 +1,6 @@
 import { setPref } from "../src/i18n";
 import { expect, test } from "bun:test";
-import { COOLDOWN_MS, icon, kindOf, rainEpisode, rainText, tip, umbrella, unitFor, type Wx } from "../src/weather-util";
+import { COOLDOWN_MS, icon, kindOf, rainEpisode, rainText, tip, umbrella, unitFor, validWx, type Wx } from "../src/weather-util";
 
 test("WMO codes map to a kind", () => {
   expect([0, 1, 3, 45, 53, 63, 73, 80, 86, 95, 99].map(kindOf)).toEqual(["clear", "partly", "cloud", "fog", "rain", "rain", "snow", "rain", "snow", "thunder", "thunder"]);
@@ -47,4 +47,11 @@ test("rain text in Russian fits a notice", () => {
     expect(rainText(40)).toBe("Дождь примерно через 40 мин");
     for (const m of [0, 4, 5, 40, 120]) expect(umbrella(m).length).toBeLessThanOrEqual(46);
   } finally { setPref("en"); }
+});
+
+test("an empty or half-filled weather object is not shown", () => {
+  expect(validWx({})).toBe(false);
+  expect(validWx(null)).toBe(false);
+  expect(validWx({ temp: 5, feels: 3 })).toBe(false);
+  expect(validWx({ temp: 5, feels: 3, code: 0, is_day: true, rain_in_min: null, unit: "c", name: "x" })).toBe(true);
 });

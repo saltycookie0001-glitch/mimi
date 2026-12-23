@@ -17,7 +17,7 @@
 .sh-thumb:hover .sh-pin, .sh-thumb:hover .sh-x, .sh-pin.on { opacity: 1; }
 .sh-pin.on { color: var(--accent); }
 .sh-pin:hover, .sh-x:hover { transform: scale(1.12); }
-.sh-x:hover { color: #FF8A8A; }
+.sh-x:hover { color: var(--bad); }
 .sh-badge { position: absolute; left: 4px; bottom: 4px; padding: 1px 5px; border-radius: 6px; background: #141118cc; font: 800 9px Nunito, sans-serif; color: var(--accent); }
 .sh-chips { display: flex; gap: 3px; }
 .sh-chips .chip { flex: 1; min-width: 0; height: 20px; padding: 0 2px; font: 800 10px Nunito, sans-serif; color: var(--txt); }
@@ -31,4 +31,4 @@
 .sh-nt { font: 700 12px Nunito, sans-serif; color: var(--txt); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; user-select: text; }
 .sh-note .chip { height: 20px; font-weight: 800; }
 .sh-nx { width: 20px; padding: 0; font-size: 13px; }
-.sh-nx:hover { color: #FF8A8A; }
+.sh-nx:hover { color: var(--bad); }

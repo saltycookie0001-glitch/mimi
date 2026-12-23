@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { ALL_DAYS, CIRCLE_ORDER, countdown, dayChip, daysOfKind, duration, holdProgress, kindOf, laterOf, pickNext, ringsIn, slideDone, stepMins, targetAt, toggleDay, whenText, type Alarm } from "../src/alarm-util";
+import { ALL_DAYS, CIRCLE_ORDER, countdown, dayChip, daysOfKind, duration, kindOf, laterOf, pickNext, ringsIn, stepMins, targetAt, toggleDay, whenText, type Alarm } from "../src/alarm-util";
 import { setPref } from "../src/i18n";
 
 const al = (id: string, at: number, extra: Partial<Alarm> = {}): Alarm => ({ id, label: id, at, days: [], source: "manual", stage: 0, ...extra });
@@ -58,11 +58,3 @@ test("a one-off date counts from the day the form opened, not from today", () =>
   expect(new Date(targetAt(8 * 60, 1, [], later)).getDate()).toBe(19); // what the old code would have given
 });
 
-test("slide threshold and hold progress", () => {
-  expect(slideDone(84, 100)).toBe(false);
-  expect(slideDone(85, 100)).toBe(true);
-  expect(slideDone(10, 0)).toBe(false);
-  expect(holdProgress(500)).toBe(0.5);
-  expect(holdProgress(5000)).toBe(1);
-  expect(holdProgress(-5)).toBe(0);
-});

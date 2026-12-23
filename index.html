@@ -19,19 +19,34 @@
           <i class="crown"></i>
         </div>
 
-        <!-- compact: something is playing -->
+        <!-- live strip (strip.ts): music, alarm soon, focus timer, volume -->
         <div id="mini" class="panel">
-          <span id="mini-title" class="t1"></span>
-          <span class="eq"><i></i><i></i><i></i><i></i></span>
+          <span id="mini-cov" class="cov-s"><img alt=""></span>
+          <span id="mini-title" class="marqbox"></span>
+          <span id="mini-r" class="n"></span>
+          <!-- music: the play key is always there; Previous and Next show on hover (strip.css) -->
+          <div id="mini-keys">
+            <button class="sk" data-sk="prev" aria-label="Previous" data-i18n-aria="common.previous"></button>
+            <button class="sk" data-sk="next" aria-label="Next" data-i18n-aria="common.next"></button>
+            <button class="sk main" data-sk="toggle" aria-label="Play or pause" data-i18n-aria="common.play_pause"></button>
+          </div>
+          <div id="mini-vol"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h4l5 4v-13l-5 4z"/><path d="M16.5 9a4 4 0 0 1 0 6"/></svg><span id="mini-vbar" class="vbar"><i></i></span><b id="mini-vnum" class="n"></b></div>
         </div>
 
         <!-- hover with no music: next alarm, opens the alarm panel -->
         <!-- main menu: the owner picks a section (Music, Spotify, Convert, Alarm) -->
         <div id="home" class="panel">
-          <div class="row home-top"><span id="home-title" class="t1 grow" data-i18n="home.what_shall_we_do">What shall we do?</span><button id="home-update" class="chip wide"></button><span class="stats"><span id="home-net" class="stat" hidden></span><span id="home-hp" class="stat hp" hidden></span><span id="home-wx" class="stat wx" hidden></span></span><span class="grp"><button id="home-focus" class="chip" aria-label="Focus timer" data-i18n-aria="home.focus_timer_aria"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 1.5M9.5 2.5h5"/></svg><span></span></button><button id="home-focus-x" class="chip" aria-label="Stop focus" hidden data-i18n-aria="home.stop_focus_aria">✕</button></span><button id="home-pick" class="chip" aria-label="Pick a colour" data-i18n-aria="home.pick_colour_aria"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m2 22 1-1h3l9-9"/><path d="M3 21v-3l9-9"/><path d="m15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3l.4.4Z"/></svg></button><button id="home-set" class="chip" aria-label="Settings" data-i18n-aria="common.settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div>
+          <div class="tb home-top">
+            <span id="home-title" class="chip-s ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg><span data-i18n="home.what_shall_we_do">What shall we do?</span></span><span class="stats"><span id="home-net" class="stat" hidden></span><span id="home-hp" class="stat hp" hidden></span></span>
+            <div class="tb-r"><span id="home-wx" class="chip wx" hidden></span><span class="grp"><button id="home-focus" class="chip" aria-label="Focus timer" data-i18n-aria="home.focus_timer_aria"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 1.5M9.5 2.5h5"/></svg><span></span></button><button id="home-focus-x" class="chip" aria-label="Stop focus" hidden data-i18n-aria="home.stop_focus_aria">✕</button></span><button id="home-pick" class="rk" aria-label="Pick a colour" data-i18n-aria="home.pick_colour_aria"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m2 22 1-1h3l9-9"/><path d="M3 21v-3l9-9"/><path d="m15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3l.4.4Z"/></svg></button><span class="rkw"><button id="home-set" class="rk" aria-label="Settings" data-i18n-aria="common.settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button><button id="home-update" class="upd-dot" hidden></button></span></div>
+          </div>
+          <button id="home-upnext" class="cardc hn" hidden>
+            <span class="hn-l"><span class="hn-k" data-i18n="alarm.next">Next alarm</span><b id="hn-t" class="hn-t"></b><span id="hn-w" class="hn-w"></span></span>
+            <span class="hn-r"><span id="hn-led" class="lw"></span><span class="hn-cap" data-i18n="home.hm_left">hours : min left</span></span>
+          </button>
           <div class="menu">
             <button id="m-music" class="mtile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg><b data-i18n="home.music">Music</b><small id="m-music-sub" data-i18n="home.now_playing">now playing</small></button>
-            <button id="m-spot" class="mtile"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#1ED760"/><path d="M7 9.6c3.4-1 7-.7 10 1M7.6 12.8c2.9-.8 5.7-.5 8.2.9M8.2 15.8c2.3-.6 4.5-.4 6.4.7" stroke="#0b0b0f" stroke-width="1.7" fill="none" stroke-linecap="round"/></svg><b data-i18n="home.spotify">Spotify</b><small data-i18n="home.your_player">your player</small></button>
+            <button id="m-spot" class="mtile"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#1ED760"/><path d="M7 9.6c3.4-1 7-.7 10 1M7.6 12.8c2.9-.8 5.7-.5 8.2.9M8.2 15.8c2.3-.6 4.5-.4 6.4.7" stroke="#2A1D19" stroke-width="1.7" fill="none" stroke-linecap="round"/></svg><b data-i18n="home.spotify">Spotify</b><small data-i18n="home.your_player">your player</small></button>
             <button class="mtile conv-open"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg><b data-i18n="home.convert">Convert</b><small data-i18n="home.any_file">any file</small></button>
             <button id="home-alarm" class="mtile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M5 3 2 6M19 3l3 3"/></svg><b data-i18n="home.alarm">Alarm</b><small id="home-next" data-i18n="home.add_alarm">Add alarm</small></button>
             <button id="m-meet" class="mtile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M8 2v4M16 2v4M3 10h18M8 15h4"/></svg><b data-i18n="home.meeting">Meeting</b><small data-i18n="home.meeting_sub">new event</small></button>
@@ -56,46 +71,52 @@
         <!-- 10 / 2 minute warning -->
         <div id="notice" class="panel"><i id="n-sw" hidden></i><span id="n-text" class="t1 grow"></span><button id="n-action" class="chip wide" hidden></button></div>
 
-        <!-- the alarm rings: time, name, Snooze, slide to stop (alarm-ring.ts) -->
+        <!-- the alarm rings: red LED time, Stop and Snooze keys (alarm-ring.ts, alarm.ts) -->
         <div id="ring" class="panel">
-          <div class="row r-top">
-            <div id="r-time" class="r-time"></div>
-            <div class="grow"><div id="r-title" class="t1"></div><div id="r-sub" class="t2"></div></div>
-            <button id="r-join" class="chip wide" hidden data-i18n="ring.join">Join</button>
-            <button id="r-snooze" class="chip wide" data-i18n="ring.snooze_5_min">Snooze 5 min</button>
+          <div class="tb">
+            <span class="chip-s ic hot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 7 3 9H3c0-2 3-2 3-9M10 21h4"/></svg><span data-i18n="ring.chip">Alarm</span></span>
+            <div class="tb-r"><button id="r-join" class="jkb" hidden data-i18n="ring.join">Join</button></div>
           </div>
-          <div id="r-track" tabindex="0" role="button" data-keep>
-            <span id="r-fill"></span>
-            <span id="r-label" data-i18n="ring.slide">Slide to stop</span>
-            <span id="r-knob"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h9M8.5 4l4 4-4 4"/></svg></span>
+          <div class="cardc r-hero">
+            <span id="r-time" class="lw red"></span><small id="r-ap" class="ampm"></small>
+            <div class="grow r-hc"><div id="r-title" class="t1"></div><div id="r-sub" class="t2"></div></div>
+          </div>
+          <div id="r-track" class="r-keys" data-keep>
+            <button id="r-stop" class="r-stop"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="3.5" fill="currentColor"/></svg><span data-i18n="ring.stop">Stop alarm</span></button>
+            <button id="r-snooze" class="r-snz"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg><span data-i18n="ring.snooze_5_min">Snooze 5 min</span></button>
           </div>
         </div>
 
         <!-- alarm panel: list view and edit view (alarm-list.ts, alarm-edit.ts) -->
         <div id="alarms" class="panel" data-keep>
           <div id="al-lv">
-            <div id="al-hero" hidden data-keep>
-              <div class="al-hl"><div class="al-cap" data-i18n="alarm.next">Next alarm</div><button id="al-h-open" class="al-big" data-keep></button></div>
-              <div class="grow"><div id="al-h-in"></div><div id="al-h-sub" class="t2"></div></div>
+            <div class="tb">
+              <span class="chip-s ic"><i class="lamp"></i><span id="al-armed"></span></span>
+              <div class="tb-r"><button id="al-new" class="jkb"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M8 3v10M3 8h10"/></svg><span data-i18n="alarm.new">New alarm</span></button></div>
+            </div>
+            <div id="al-empty" class="mould" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M5 3 2 6M19 3l3 3"/></svg><span id="al-later-cap"></span></div>
+            <div id="al-hero" class="cardc" hidden data-keep>
+              <button id="al-h-open" class="al-big n" data-keep></button>
+              <div class="grow al-hn"><div id="al-h-sub"></div><div class="al-chips"><span id="al-h-in" class="al-cb"></span><span id="al-h-tag" class="al-tag"></span></div></div>
               <input id="al-h-sw" type="checkbox" class="sw" aria-label="Alarm on or off" data-i18n-aria="alarm.toggle_aria" />
             </div>
-            <div id="al-head" class="row">
-              <span id="al-later-cap" class="al-cap"></span>
-              <span id="al-msg" class="t2 grow"></span>
-              <button id="al-new" class="chip wide"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M8 3v10M3 8h10"/></svg><span data-i18n="alarm.new">New alarm</span></button>
-            </div>
             <div id="al-later"></div>
-          <div class="row al-cal">
-            <span id="al-cal-state" class="t2"></span>
-            <button id="al-cal-save" class="chip wide" data-i18n="alarm.connect">Connect</button>
-          </div>
+            <div id="al-head" class="row">
+              <span id="al-msg" class="t2 grow"></span>
+              <button id="al-more" class="chip ghost" aria-expanded="false" hidden><span id="al-more-t" data-i18n="conv.more">More</span><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5 10.5 8 6 12.5"/></svg></button>
+            </div>
+            <div class="row al-cal">
+              <span id="al-cal-state" class="t2"></span>
+              <button id="al-cal-save" class="chip wide" data-i18n="alarm.connect">Connect</button>
+            </div>
           </div>
           <div id="al-ev" hidden data-keep>
+            <div class="tb"><span class="chip-s ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M5 3 2 6M19 3l3 3"/></svg><span data-i18n="alarm.edit">Edit alarm</span></span></div>
             <div class="ae-main">
               <div class="ae-time">
-            <div class="ae-col"><button id="ae-h-up" class="ae-step" aria-label="Hour forward" data-i18n-aria="alarm.hour_forward_aria"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10l4-4 4 4"/></svg></button><div id="ae-h" class="ae-big" tabindex="0" role="spinbutton" data-keep aria-label="Hour" data-i18n-aria="alarm.hour"></div><button id="ae-h-dn" class="ae-step" aria-label="Hour back" data-i18n-aria="alarm.hour_back_aria"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l4 4 4-4"/></svg></button></div>
-                <div class="ae-colon">:</div>
-            <div class="ae-col"><button id="ae-m-up" class="ae-step" aria-label="Minute forward" data-i18n-aria="alarm.minute_forward_aria"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10l4-4 4 4"/></svg></button><div id="ae-m" class="ae-big" tabindex="0" role="spinbutton" data-keep aria-label="Minute" data-i18n-aria="alarm.minute"></div><button id="ae-m-dn" class="ae-step" aria-label="Minute back" data-i18n-aria="alarm.minute_back_aria"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l4 4 4-4"/></svg></button></div>
+            <div class="ae-col"><button id="ae-h-up" class="ae-step" aria-label="Hour forward" data-i18n-aria="alarm.hour_forward_aria"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10l4-4 4 4"/></svg></button><div id="ae-h" class="ae-big lw" tabindex="0" role="spinbutton" data-keep aria-label="Hour" data-i18n-aria="alarm.hour"></div><button id="ae-h-dn" class="ae-step" aria-label="Hour back" data-i18n-aria="alarm.hour_back_aria"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l4 4 4-4"/></svg></button></div>
+                <div class="ae-colon"><i class="cl"><b></b><b></b></i></div>
+            <div class="ae-col"><button id="ae-m-up" class="ae-step" aria-label="Minute forward" data-i18n-aria="alarm.minute_forward_aria"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10l4-4 4 4"/></svg></button><div id="ae-m" class="ae-big lw" tabindex="0" role="spinbutton" data-keep aria-label="Minute" data-i18n-aria="alarm.minute"></div><button id="ae-m-dn" class="ae-step" aria-label="Minute back" data-i18n-aria="alarm.minute_back_aria"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l4 4 4-4"/></svg></button></div>
               </div>
               <div class="ae-side">
                 <input id="ae-name" type="text" maxlength="120" spellcheck="false" autocomplete="off" placeholder="Name it · or type: in 25 min Tea" data-i18n-ph="alarm.name_it_or_type_ph" />
@@ -124,37 +145,55 @@
           </div>
         </div>
 
-        <!-- expanded music card -->
+        <!-- expanded music card (Kiln Soft): top bar (source chip, face, shortcut keys), cover + title + key row, seek groove, lyric and tools bar. Empty state: nothing plays. -->
         <div id="card" class="panel">
-          <div class="row">
-            <div class="cover"></div>
-            <div class="grow">
-              <div id="c-title" class="t1"></div>
-              <div id="c-sub" class="t2"></div>
+          <div class="cd">
+            <div class="cd-top">
+              <button id="c-info" class="chip-s" type="button" disabled></button>
+              <div class="cd-side">
+                <div class="vs"><span id="c-hp" class="stat hp"></span>
+                  <span id="c-vol" class="vol-read" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h4l5 4v-13l-5 4z"/><path d="M16.5 9a4 4 0 0 1 0 6"/></svg><b class="n"></b></span>
+                  <button id="c-sleep" class="btn" aria-label="Sleep timer" data-i18n-aria="card.sleep_timer_aria"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg><b class="n"></b></button></div>
+                <button class="btn" id="c-alarm" aria-label="Alarms" data-i18n-aria="card.alarms_aria"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M5 3 2 6M19 3l3 3"/></svg></button>
+                <button class="btn conv-open" aria-label="Convert a file" data-i18n-aria="card.convert_a_file_aria"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg></button>
+              </div>
             </div>
-            <button class="btn conv-open" aria-label="Convert a file" data-i18n-aria="card.convert_a_file_aria"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg></button>
-            <button class="btn spot-open" aria-label="Spotify" data-i18n-aria="home.spotify"></button>
-            <button class="btn" id="c-alarm" aria-label="Alarms" data-i18n-aria="card.alarms_aria">⏰</button>
-            <button class="btn" data-act="prev" aria-label="Previous" data-i18n-aria="common.previous"></button>
-            <button class="btn main" data-act="toggle" aria-label="Play or pause" data-i18n-aria="common.play_pause"></button>
-            <button class="btn" data-act="next" aria-label="Next" data-i18n-aria="common.next"></button>
+            <div class="cd-main">
+              <div class="cover"></div>
+              <div class="cd-col">
+                <div id="c-title" class="t1"></div>
+                <div id="c-sub" class="t2"></div>
+                <div class="cd-ctl">
+                  <button class="btn" data-act="prev" aria-label="Previous" data-i18n-aria="common.previous"></button>
+                  <button class="btn main" data-act="toggle" aria-label="Play or pause" data-i18n-aria="common.play_pause"></button>
+                  <button class="btn" data-act="next" aria-label="Next" data-i18n-aria="common.next"></button>
+                  <!-- Spotify Web API extras (shown only for Spotify): shuffle and repeat flank the keys, Like sits by the title, Up next in the bottom corner -->
+                  <div id="sp-row" class="row sp-row">
+                    <button id="sp-like" class="chip" aria-label="Like" data-i18n-aria="card.like_aria"></button>
+                    <button id="sp-shuffle" class="chip" aria-label="Shuffle" data-i18n-aria="card.shuffle_aria"></button>
+                    <button id="sp-repeat" class="chip" aria-label="Repeat" data-i18n-aria="card.repeat_aria"></button>
+                    <span id="sp-msg" class="t2 grow"></span>
+                    <button id="sp-connect" class="chip wide" data-i18n="card.connect_spotify">Connect Spotify</button>
+                    <button id="sp-more" class="chip wide" aria-label="Up next, playlists and devices" data-i18n-aria="card.up_next_playlists_and_aria"></button>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="cd-seek">
+              <div id="wave" class="wave"></div>
+              <div class="tms"><span id="c-pos" class="n">00:00</span><span id="c-dur" class="n">00:00</span></div>
+            </div>
+            <div class="cd-bot">
+              <div class="lyr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg><span id="lyric" class="lyric"></span></div>
+            </div>
           </div>
-          <div class="row times">
-            <span id="c-pos">0:00</span>
-            <div id="wave" class="wave"></div>
-            <span id="c-dur">0:00</span>
-            <span id="c-hp" class="stat hp"></span>
-            <button id="c-sleep" aria-label="Sleep timer" data-i18n-aria="card.sleep_timer_aria">☾</button>
-          </div>
-          <div id="lyric" class="lyric"></div>
-          <!-- Spotify Web API extras (shown only for Spotify) -->
-          <div id="sp-row" class="row sp-row">
-            <button id="sp-like" class="chip" aria-label="Like" data-i18n-aria="card.like_aria"></button>
-            <button id="sp-shuffle" class="chip" aria-label="Shuffle" data-i18n-aria="card.shuffle_aria"></button>
-            <button id="sp-repeat" class="chip" aria-label="Repeat" data-i18n-aria="card.repeat_aria"></button>
-            <span id="sp-msg" class="t2 grow"></span>
-            <button id="sp-connect" class="chip wide" data-i18n="card.connect_spotify">Connect Spotify</button>
-            <button id="sp-more" class="chip wide" aria-label="Up next, playlists and devices" data-i18n-aria="card.up_next_playlists_and_aria"></button>
+          <!-- nothing plays: 470 x 96, sleepy face, one mould line and one key (mediacard.ts shows it) -->
+          <div id="card-empty">
+            <div class="cd-top"><span class="chip-s"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg><span data-i18n="home.music">Music</span></span></div>
+            <div class="erow">
+              <div class="mould"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg><span data-i18n="card.empty_text">Nothing is playing. Mimi is napping.</span></div>
+              <button id="c-open" class="jkb"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg><span data-i18n="card.open_player">Open player</span></button>
+            </div>
           </div>
           <div id="sp-panel">
             <div class="tabs">
@@ -181,12 +220,12 @@
         <!-- Spotify mod: the owner's Spotify player through the Web API (Premium) -->
         <!-- Settings: the tray switches, Spotify, Google Calendar and updates in one place (settings.ts) -->
         <div id="settings" class="panel">
-          <div class="row"><button id="st-back" class="btn" aria-label="Back" data-i18n-aria="common.back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><span class="t1 grow" data-i18n="common.settings">Settings</span><span id="st-ver" class="t2"></span></div>
+          <div class="tb"><button id="st-back" class="rk" aria-label="Back" data-i18n-aria="common.back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><span class="sttl" data-i18n="common.settings">Settings</span><span id="st-ver" class="chip-s tb-r"></span></div>
           <div class="st-list">
-            <div class="st-row"><span class="grow"><span data-i18n="set.volume">Volume</span><small data-i18n="set.windows_sound">Windows sound</small></span><div id="st-vol" class="vol-track"><i id="st-vol-fill"></i><b id="st-vol-knob" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="100" aria-disabled="true" aria-label="Volume" data-i18n-aria="set.volume"></b></div><span id="st-vol-pct" class="vol-pct">--</span></div>
+            <div class="st-row st-volrow"><span id="st-vol-pct" class="vol-pct lw">--</span><svg class="st-vic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h4l5 4v-13l-5 4z"/><path d="M16.5 9a4 4 0 0 1 0 6"/></svg><span class="grow"><span data-i18n="set.volume">Volume</span><small data-i18n="set.windows_sound">Windows sound</small></span><div id="st-vol" class="vol-track"><i id="st-vol-fill"></i><b id="st-vol-knob" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="100" aria-disabled="true" aria-label="Volume" data-i18n-aria="set.volume"></b></div></div>
             <label class="st-row"><span class="grow"><span data-i18n="set.greeting_voice">Greeting voice</span><small data-i18n="set.mimi_says_hello_when">Mimi says hello when Windows starts</small></span><input id="st-voice" type="checkbox" class="sw" /></label>
             <label class="st-row"><span class="grow"><span data-i18n="set.start_with_windows">Start with Windows</span><small data-i18n="set.mimi_opens_when_you">Mimi opens when you sign in</small></span><input id="st-auto" type="checkbox" class="sw" /></label>
-            <div class="st-row"><span class="grow"><span data-i18n="set.language">Language</span><small data-i18n="set.language_sub">Auto follows Windows</small></span><div id="st-lang" class="swatches"><button class="chip wide" data-lang="auto" data-i18n="set.lang_auto">Auto</button><button class="chip wide" data-lang="en" lang="en">English</button><button class="chip wide" data-lang="ru" lang="ru">Русский</button><button class="chip wide" data-lang="az" lang="az">Azərbaycan dili</button></div></div>
+            <div class="st-row"><span class="grow"><span data-i18n="set.language">Language</span><small id="st-lang-sub">Auto follows Windows</small></span><div id="st-lang" class="seg"><button class="chip" data-lang="auto" data-i18n="set.lang_auto" data-i18n-aria="set.lang_auto">Auto</button><button class="chip" data-lang="en" lang="en" aria-label="English">EN</button><button class="chip" data-lang="ru" lang="ru" aria-label="Русский">RU</button><button class="chip" data-lang="az" lang="az" aria-label="Azərbaycan dili">AZ</button></div></div>
             <label class="st-row"><span class="grow"><span data-i18n="set.screenshot_shelf">Screenshot shelf</span><small data-i18n="set.keeps_snips_from_win">Keeps screenshots (Win+Shift+S, Win+PrtScn) for 14 days</small></span><input type="checkbox" class="sw" data-pref="shelf" data-def="1" /></label>
             <label class="st-row"><span class="grow"><span data-i18n="set.pc_moods">PC moods</span><small data-i18n="set.tired_when_the_pc">Tired when the PC is busy or it is late</small></span><input type="checkbox" class="sw" data-pref="pcmoods" data-def="1" /></label>
             <label class="st-row"><span class="grow"><span data-i18n="set.daily_hello_and_music">Daily hello and music stats</span><small data-i18n="set.stays_on_this_pc">Stays on this PC</small></span><input type="checkbox" class="sw" data-pref="daily" data-def="1" /></label>
@@ -308,14 +347,19 @@
           </div>
         </div>
         <div id="spot" class="panel">
-          <div class="row">
+          <div class="tb">
+            <span class="chip-s ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#1ED760"/><path d="M7 9.6c3.4-1 7-.7 10 1M7.6 12.8c2.9-.8 5.7-.5 8.2.9M8.2 15.8c2.3-.6 4.5-.4 6.4.7" stroke="#2A1D19" stroke-width="1.7" fill="none" stroke-linecap="round"/></svg><span data-i18n="home.spotify">Spotify</span></span>
+            <div class="tb-r">
+              <button class="rk conv-open" aria-label="Convert a file" data-i18n-aria="card.convert_a_file_aria"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg></button>
+              <button class="rk spot-open" aria-label="Back to the music card" data-i18n-aria="spot.back_to_the_music_aria"></button>
+            </div>
+          </div>
+          <div class="row s-main">
             <div class="cover"><img alt="" /></div>
             <div class="grow">
               <div id="s-title" class="t1"></div>
               <div id="s-sub" class="t2"></div>
             </div>
-            <button class="btn conv-open" aria-label="Convert a file" data-i18n-aria="card.convert_a_file_aria"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg></button>
-            <button class="btn spot-open" aria-label="Back to the music card" data-i18n-aria="spot.back_to_the_music_aria"></button>
             <button class="btn" data-sp="prev" aria-label="Previous" data-i18n-aria="common.previous"></button>
             <button class="btn main" data-sp="toggle" aria-label="Play or pause" data-i18n-aria="common.play_pause"></button>
             <button class="btn" data-sp="next" aria-label="Next" data-i18n-aria="common.next"></button>

@@ -197,7 +197,8 @@ pub async fn delete(app: &AppHandle, alarm_id: &str, id: &str) -> Result<(), Str
     .await
 }
 
-/// Test helper: the events that carry this alarm id, as title / start / repeat rule only.
+/// Test helper: the events that carry this alarm id, as title / start / repeat rule only (compiled only for the test hook alarm_gprobe).
+#[cfg(any(debug_assertions, feature = "testhooks"))]
 pub async fn find(app: &AppHandle, alarm_id: &str) -> Result<Vec<Value>, String> {
     ready()?;
     let mut url = url::Url::parse(EVENTS).map_err(|_| "Bad address.".to_string())?;

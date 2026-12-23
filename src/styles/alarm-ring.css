@@ -1,19 +1,21 @@
-/* The ring (alarm-ring.ts): time, name, Snooze, "Slide to stop". No glow, no shake, no flashing lights. */
-#ring { flex-direction: column; align-items: stretch; gap: 8px; }
-.r-top { height: 40px; gap: 12px; }
-.r-time { flex: none; font-size: 32px; font-weight: 800; line-height: 36px; font-variant-numeric: tabular-nums; }
-#ring .chip { height: 32px; border-radius: 16px; padding: 0 12px; background: #ffffff22; color: var(--txt); flex: none; }
-#ring .chip:hover { background: #ffffff30; }
-#ring #r-join { background: var(--txt); color: var(--ink); }
-#mimi.ringing::after { width: 100%; opacity: 1; border-radius: 0; }
-#r-track { --x: 0px; --p: 0; position: relative; height: 40px; border-radius: 20px; background: #ffffff14; overflow: hidden; display: flex; align-items: center; justify-content: center; touch-action: none; outline: none; }
-#r-track:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
-#r-label { font-size: 12px; font-weight: 800; color: var(--dim); opacity: calc(1 - var(--p) * 1.4); pointer-events: none; }
-#r-fill { position: absolute; left: 0; top: 0; bottom: 0; width: calc(var(--x) + 36px); background: var(--accent); opacity: .22; border-radius: 20px; pointer-events: none; }
-#r-knob { position: absolute; left: 4px; top: 4px; width: 32px; height: 32px; border-radius: 50%; background: #fff; color: var(--ink); display: flex; align-items: center; justify-content: center;
-  transform: translateX(var(--x)); cursor: grab; touch-action: none; transition: scale .15s cubic-bezier(.2, .7, .2, 1); }
-#r-knob svg { width: 16px; height: 16px; }
-#r-track[data-drag] #r-knob { scale: 1.12 .9; cursor: grabbing; }
-#r-track[data-back] #r-knob { transition: transform .35s cubic-bezier(.2, .7, .2, 1), scale .15s; }
-#r-track[data-back] #r-fill { transition: width .35s cubic-bezier(.2, .7, .2, 1); }
-@media (prefers-reduced-motion: reduce) { #r-knob, #r-track[data-back] #r-knob, #r-track[data-back] #r-fill { transition: none; } #r-track[data-drag] #r-knob { scale: none; } }
+/* The ring (alarm-ring.ts, alarm.ts), Kiln Soft: red alarm chip, face with red "!" windows, red LED time card, cream Stop key and clay Snooze key. 470 x 232. No glow, no shake, no flashing lights, no slide to stop. */
+#ring { flex-direction: column; align-items: stretch; }
+#mimi.ringing { background: radial-gradient(60% 60% at 50% 0%, rgba(255, 75, 46, .16), rgba(255, 75, 46, 0) 70%), linear-gradient(#4A2620 0, #371B17 56px); }
+#ring .chip-s, #ring .cardc { background: var(--hl), #52291F; }
+#ring .jkb { background: var(--crk); color: var(--cocoa); box-shadow: var(--crs); }
+.r-hero { display: flex; align-items: center; gap: 12px; height: 96px; padding: 0 16px; }
+.r-hero .lw { --fs: 60px; }
+.r-hero .ampm { align-self: flex-end; margin: 0 0 30px -4px; }
+.r-hc { min-width: 0; }
+#r-title { font: 800 28px/32px var(--serif); font-variation-settings: var(--soft); color: var(--txt); }
+#r-sub { margin-top: 2px; font: 600 14px/16px var(--sans); color: #E9CDBE; white-space: nowrap; }
+.r-keys { display: flex; gap: 12px; margin-top: 16px; height: 48px; }
+.r-keys button { display: flex; align-items: center; justify-content: center; height: 48px; border: 0; border-radius: 24px; font: 700 16px/20px var(--sans); white-space: nowrap; cursor: pointer; }
+.r-keys svg { flex: none; width: 16px; height: 16px; }
+.r-stop { flex: 1 1 0; gap: 10px; padding: 0 20px; color: var(--cocoa); background: var(--crk); box-shadow: var(--crs); }
+.r-stop svg { color: var(--red); }
+.r-snz { flex: 1.2 1 0; min-width: 0; gap: 8px; padding: 0 12px; font-size: 14px !important; color: var(--txt); background: var(--hl), #5A3127; box-shadow: var(--puff-s); }
+.r-snz span { overflow: hidden; text-overflow: ellipsis; }
+.r-keys button:active { transform: scale(.97); }
+.r-keys button:focus-visible { outline: 2px solid var(--txt); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .r-keys button:active { transform: none; } }

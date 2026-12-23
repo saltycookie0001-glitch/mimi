@@ -1,32 +1,33 @@
 /* Seasonal and birthday looks (seasons.ts): tiny CSS shapes on the eyes. Panels, a ringing alarm and a near warning hide them. */
 .deco, .shades { display: none; position: absolute; pointer-events: none; }
 .deco[class*="d-"] { display: block; }
-/* winter: a knitted red hat with a white brim and pom */
-.d-winter { left: -7px; top: -7px; width: 16px; height: 9px; transform: rotate(-14deg); transform-origin: 50% 100%; border-radius: 2px;
-  background: linear-gradient(#F4F1F8, #F4F1F8) bottom / 100% 3px no-repeat; }
-.d-winter::before { content: ''; position: absolute; left: 1px; bottom: 3px; width: 14px; height: 7px; background: #E5484D; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
-.d-winter::after { content: ''; position: absolute; left: 5.5px; top: -3px; width: 4.5px; height: 4.5px; border-radius: 50%; background: #F4F1F8; }
+/* The hats sit on the top-left of the cream plate (.face-wrap, 62 x 30); they use the Kiln colours. Only the idle face shows them: the panels, the strip, the ring and the tuck would cut them at the window top. */
+/* winter: a knitted red hat with a cream brim and pom */
+.d-winter { left: 5px; top: -3px; width: 16px; height: 9px; transform: rotate(-14deg); transform-origin: 50% 100%; border-radius: 2px;
+  background: linear-gradient(var(--am), var(--am)) bottom / 100% 3px no-repeat; box-shadow: 0 1px 0 rgba(0, 0, 0, .25); }
+.d-winter::before { content: ''; position: absolute; left: 1px; bottom: 3px; width: 14px; height: 6px; background: var(--red); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.d-winter::after { content: ''; position: absolute; left: 5.5px; top: -2px; width: 4.5px; height: 4.5px; border-radius: 50%; background: var(--am); box-shadow: 0 1px 0 rgba(0, 0, 0, .25); }
 /* spring: a small flower */
-.d-spring { left: -3px; top: -5px; width: 4px; height: 4px; border-radius: 50%; background: #FFD166;
-  box-shadow: 0 -4px 0 #FF9FB8, 4px 0 0 #FF9FB8, 0 4px 0 #FF9FB8, -4px 0 0 #FF9FB8; }
+.d-spring { left: 6px; top: -5px; width: 4px; height: 4px; border-radius: 50%; background: var(--am);
+  box-shadow: 0 -4px 0 var(--coral), 4px 0 0 var(--coral), 0 4px 0 var(--coral), -4px 0 0 var(--coral); }
 /* autumn: a leaf */
-.d-autumn { left: -3px; top: -5px; width: 10px; height: 7px; border-radius: 80% 0 80% 0; background: #E8793A; transform: rotate(-24deg); }
-.d-autumn::after { content: ''; position: absolute; left: 1px; top: 3px; width: 9px; height: 1px; background: #A8501F; transform: rotate(0deg); transform-origin: left; }
+.d-autumn { left: 5px; top: -3px; width: 11px; height: 8px; border-radius: 80% 0 80% 0; background: var(--coral); transform: rotate(-24deg); }
+.d-autumn::after { content: ''; position: absolute; left: 1px; top: 3.5px; width: 10px; height: 1px; background: var(--red); transform-origin: left; }
 /* birthday: a party hat with stripes and a star on the tip */
-.d-party { left: -6px; top: -8px; width: 14px; height: 10px; transform: rotate(-14deg); transform-origin: 50% 100%; }
+.d-party { left: 5px; top: -3px; width: 13px; height: 10px; transform: rotate(-14deg); transform-origin: 50% 100%; }
 .d-party::before { content: ''; position: absolute; inset: 0; clip-path: polygon(50% 0, 100% 100%, 0 100%);
-  background: repeating-linear-gradient(45deg, #FF7AA8 0 3px, #FFC861 3px 6px, #7CE8C3 6px 9px); }
-.d-party::after { content: ''; position: absolute; left: 5px; top: -2.5px; width: 4px; height: 4px; border-radius: 50%; background: #FFC861; }
-/* summer: dark lenses over the eyes (the eyes still show through) */
-#mimi.s-summer .shades { display: block; left: -3px; top: 2px; width: 36px; height: 12px; }
-.shades::before, .shades::after { content: ''; position: absolute; top: 2px; width: 16px; height: 11px; border: 1.5px solid #F4F1F8; border-radius: 3px 3px 8px 8px;
-  background: linear-gradient(135deg, #ffffff38 0 22%, transparent 22%), #0A0A10A6; }
+  background: repeating-linear-gradient(45deg, var(--coral) 0 3px, var(--am) 3px 6px, var(--red) 6px 9px); }
+.d-party::after { content: ''; position: absolute; left: 4.5px; top: -2px; width: 4px; height: 4px; border-radius: 50%; background: var(--red); }
+/* summer: dark lenses over the beads (the beads still show through); the frame is cocoa so it reads on the cream plate */
+#mimi.s-summer .shades { display: block; left: 3px; top: 3px; width: 56px; height: 20px; }
+.shades::before, .shades::after { content: ''; position: absolute; top: 2px; width: 25px; height: 17px; border: 2px solid var(--cocoa); border-radius: 4px 4px 11px 11px;
+  background: linear-gradient(135deg, rgba(255, 241, 226, .28) 0 22%, transparent 22%), rgba(42, 29, 25, .62); }
 .shades::before { left: 0; }
 .shades::after { right: 0; }
-.shades { background: linear-gradient(#F4F1F8, #F4F1F8) 15px 4px / 6px 1.5px no-repeat; }
+.shades { background: linear-gradient(var(--cocoa), var(--cocoa)) 25px 5px / 6px 2px no-repeat; }
 .m-sleepy .shades, .m-tired .shades, .m-yawn .shades { display: none !important; }
 .m-sleepy .deco, .m-sleepy .crown, .m-tired .deco, .m-yawn .deco { translate: 0 5px; } /* the slit eyes sit lower: the hat follows */
-#mimi.card .deco, #mimi.card .shades, #mimi.tucked .deco, #mimi.tucked .shades, #mimi.ringing .deco, #mimi.ringing .shades,
+#mimi.card .deco, #mimi.card .shades, #mimi[data-mode="mini"] .deco, #mimi[data-mode="mini"] .shades, #mimi.tucked .deco, #mimi.tucked .shades, #mimi.ringing .deco, #mimi.ringing .shades,
 #mimi.near .deco, #mimi.near .shades, #mimi.gulp .deco, #mimi.gulp .shades { display: none !important; }
 /* the Settings steppers for the birthday */
 .step { display: flex; align-items: center; gap: 1px; flex: none; }

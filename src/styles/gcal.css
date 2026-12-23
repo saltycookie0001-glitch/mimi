@@ -2,7 +2,7 @@
 #gcal [hidden] { display: none !important; }
 #gcal .row { gap: 8px; }
 .gc-steps { margin: 8px 0 10px; }
-.gc-steps li::before { background: #8FB8FF26; color: #8FB8FF; }
+.gc-steps li::before { background: rgba(255, 176, 32, .15); color: var(--am); }
 .gc-steps .grow { min-width: 0; line-height: 1.25; }
 #gc-setup > .row + .gc-line, #gc-form > .gc-line { margin-top: 8px; }
 .gc-line { min-height: 28px; }

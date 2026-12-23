@@ -91,6 +91,7 @@ pub fn spawn(app: AppHandle) {
         let mut dev = open();
         let mut opened = Instant::now();
         let mut last = 0.0f32;
+        let quiet = hook!("MIMI_TEST_QUIET").is_some(); // test hook: the real sound must not change a CPU measurement
         let mut saved: Option<(bool, f32)> = None; // (mute, level) before an alarm boost
         loop {
             match rx.recv_timeout(Duration::from_millis(33)) {
@@ -139,6 +140,7 @@ pub fn spawn(app: AppHandle) {
             }
             // SAFETY: plain COM call on a live meter.
             let peak = dev.as_ref().and_then(|(m, _)| unsafe { m.GetPeakValue().ok() }).unwrap_or(0.0);
+            let peak = if quiet { 0.0 } else { peak };
             let peak = (peak * 100.0).round() / 100.0;
             // Send only real changes; silence costs nothing after the first 0.
             if (peak - last).abs() >= 0.02 || (peak == 0.0 && last != 0.0) {

@@ -3,11 +3,12 @@ import { invoke } from "@tauri-apps/api/core";
 import { ICON } from "./consts";
 import { $, S } from "./state";
 import * as seek from "./seek";
+import { queueCount } from "./spotify";
 import { t } from "./i18n";
+import { fmtTrack } from "./time-util";
 
 export const wave = $("#wave");
 const cover = $(".cover"), coverImg = document.createElement("img");
-const BARS = 38;
 
 // ---- static DOM (icons are constants; media text only goes through textContent) ----
 for (const b of document.querySelectorAll<HTMLButtonElement>(".btn[data-act]")) {
@@ -18,18 +19,19 @@ for (const b of document.querySelectorAll<HTMLButtonElement>(".btn[data-act]")) 
 coverImg.alt = "";
 cover.innerHTML = ICON.disc;
 cover.append(coverImg);
-for (let i = 0; i < BARS; i++) {
-  const bar = document.createElement("i");
-  bar.style.height = Math.min(18, 4 + Math.round(Math.abs(Math.sin(i * 0.7) * 9 + Math.sin(i * 1.9) * 5))) + "px";
-  wave.appendChild(bar);
-}
+// seek groove (music.css): the fill slides inside a clip, the knob rides a track; both only move with transform
+wave.innerHTML = '<span class="gc"><i class="gf"></i></span><span class="gt"><b class="gk"></b></span>';
+const card = $("#card");
+$("#c-open").addEventListener("click", () => $("#m-spot").click()); // "Open player": the Spotify tile does the same (the player when connected, else the setup)
 
-const fmt = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
+const fmt = fmtTrack;
 export function renderMedia() {
   const media = S.media;
+  card.classList.toggle("nap", !media); // nothing plays: the 470 x 96 nap state (music.css)
   if (!media) return;
   $("#c-title").textContent = media.title;
   $("#c-sub").textContent = media.artist || appName(media.app);
+  paintInfo();
   // Only accept the data: URL the Rust side builds; it never comes from the network.
   const art = media.art.startsWith("data:image/") ? media.art : "";
   if (coverImg.getAttribute("src") !== art) art ? coverImg.setAttribute("src", art) : coverImg.removeAttribute("src");
@@ -48,11 +50,30 @@ export function tick() {
   if (!media) return;
   const pos = seek.preview() ?? currentPos();
   $("#c-pos").textContent = fmt(pos);
-  $("#c-dur").textContent = media.duration ? fmt(media.duration) : "--:--";
-  const p = media.duration ? pos / media.duration : 0;
-  wave.querySelectorAll("i").forEach((b, i) => b.classList.toggle("on", i / BARS < p));
+  $("#c-dur").textContent = media.duration ? "-" + fmt(Math.max(0, media.duration - pos)) : "--:--"; // time left
+  wave.style.setProperty("--p", (media.duration ? Math.min(1, pos / media.duration) : 0).toFixed(4));
 }
 setInterval(tick, 500);
+/** The source chip in the top bar: "Spotify · 12 up next" (the player, and the Up next count once Spotify has loaded it). A Spotify source makes it a key to the Spotify panel. Only real data. */
+function paintInfo() {
+  const el = $<HTMLButtonElement>("#c-info"), media = S.media;
+  el.replaceChildren();
+  el.disabled = true;
+  if (!media) return;
+  const app = appName(media.app);
+  el.append(app);
+  const q = queueCount();
+  if (q > 0) {
+    const [a, b] = t("card.queue_n", { n: "\u0000" }).split("\u0000"); // the count is mono, the words are not
+    const n = document.createElement("span");
+    n.className = "n"; n.textContent = String(q);
+    el.append(" · ", a, n, b);
+  }
+  el.disabled = app !== "Spotify";
+  el.title = el.disabled ? "" : t("home.spotify");
+}
+$("#c-info").addEventListener("click", () => $("#m-spot").click()); // the Spotify source opens the player (or its setup), like "Open player"
+window.addEventListener("mimi-queue", paintInfo);
 window.addEventListener("mimi-lang", renderMedia); // the app name ("Browser") is in the language in use
 
 function appName(id: string) {

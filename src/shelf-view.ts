@@ -49,13 +49,11 @@ export function itemEl(it: Item, a: Actions, busy: boolean): HTMLElement {
   if (ext === "pdf" || (it.kind === "file" && ext)) thumb.append(el("span", "sh-badge", ext.toUpperCase()));
   const pin = el("button", "sh-pin" + (it.pinned ? " on" : ""));
   pin.innerHTML = PIN; // constant icon
-  pin.title = it.pinned ? t("shelf.unpin") : t("shelf.pin");
-  pin.setAttribute("aria-label", pin.title);
+  pin.setAttribute("aria-label", it.pinned ? t("shelf.unpin") : t("shelf.pin")); // no title: the key sits at the right edge
   pin.addEventListener("click", () => a.pin(it.id, !it.pinned));
   const del = el("button", "sh-x");
   del.innerHTML = X;
-  del.title = t("shelf.remove");
-  del.setAttribute("aria-label", del.title);
+  del.setAttribute("aria-label", t("shelf.remove"));
   del.addEventListener("click", () => a.del(it.id));
   thumb.append(pin, del);
   if (it.file) {

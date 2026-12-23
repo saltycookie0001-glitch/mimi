@@ -1,0 +1,77 @@
+/* Design tokens for the "Kiln Soft" look: cocoa clay, cream text, amber LED and jelly keys, red for alarms. One place for colours, surfaces, fonts, radii and spacing.
+   Rules: 8 px grid (--s*), cream (--txt) and --dim are AA on cocoa (--ink) and on clay (tests/tokens.test.ts). Glows are baked into gradients: nothing blurs or animates a shadow. */
+/* Latin and Latin-extended files per family (unicode-range): Azerbaijani letters (ə ğ ı ş İ) come from the same font as the rest of the word.
+   Cyrillic is not in these files: :lang(ru) switches the whole UI to Nunito (see the end of this file), so one string never mixes two fonts. */
+@font-face { font-family: "Fraunces"; font-style: normal; font-weight: 100 900; font-display: block;
+  src: url("../assets/fonts/fraunces-latin-var.woff2") format("woff2"); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; } /* titles */
+@font-face { font-family: "Fraunces"; font-style: normal; font-weight: 100 900; font-display: block;
+  src: url("../assets/fonts/fraunces-latin-ext-var.woff2") format("woff2"); unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF; }
+@font-face { font-family: "Figtree"; font-style: normal; font-weight: 300 900; font-display: block;
+  src: url("../assets/fonts/figtree-latin-var.woff2") format("woff2"); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; } /* UI text */
+@font-face { font-family: "Figtree"; font-style: normal; font-weight: 300 900; font-display: block;
+  src: url("../assets/fonts/figtree-latin-ext-var.woff2") format("woff2"); unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF; }
+@font-face { font-family: "Doto"; font-style: normal; font-weight: 100 900; font-display: block;
+  src: url("../assets/fonts/doto-latin-var.woff2") format("woff2"); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; } /* LED dot digits: inside LED windows only, never on words */
+@font-face { font-family: "Doto"; font-style: normal; font-weight: 100 900; font-display: block;
+  src: url("../assets/fonts/doto-latin-ext-var.woff2") format("woff2"); unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF; }
+
+/* --accent is a registered colour: the style queries in styles.css compare computed colours, so the minifier turning #7CE8C3 into #7ce8c3 cannot break them (checked in the production build, 2026-12-23) */
+@property --accent { syntax: "<color>"; inherits: true; initial-value: #FFB020; }
+
+:root {
+  /* clay surfaces. --ink is the island body (cocoa); the old token names stay as the aliases the panels use */
+  --ink: #2A1D19;          /* cocoa: island body */
+  --cocoa: #2A1D19;
+  --band: #33241F;         /* top band of the body gradient */
+  --clay: #3B2A24;         /* chips, cards, rows */
+  --raised: #4A352D;       /* round keys, cover frame */
+  --groove: #1E1410;       /* slider groove, tile socket */
+  /* text */
+  --txt: #FFF1E2;          /* cream */
+  --cream: #FFF1E2;
+  --dim: #CBB3A2;          /* secondary text, AA on cocoa and on clay */
+  --key: #E9D3C0;          /* key glyphs */
+  --bead: #1A0F0B;         /* eye bead, happy arch, sleepy arc */
+  /* hairlines and quiet fills (warm white) */
+  --hair: rgba(255, 241, 226, .16);       /* hairline dividers and key outlines */
+  --hair-soft: rgba(255, 241, 226, .08);  /* table rows */
+  --fill: rgba(255, 241, 226, .07);       /* quiet key and chip fill */
+  --fill-hi: rgba(255, 241, 226, .13);    /* hover */
+  --rim: rgba(255, 222, 190, .16);        /* body edge */
+  /* amber = LED and jelly keys, red = alarm, coral = the album colour family. Mint is gone: the cool green does not fit cocoa. */
+  --am: #FFB020;
+  --amber: #FFB020;
+  --red: #FF4B2E;
+  --coral: #FF8A65;
+  --bad: #FF7A5C;          /* error text, AA on clay */
+  --gh: #2A1D07; --hb: #7A5212; --win: #140B08; --rgh: #3D120B;   /* LED: ghost dot, half-lit dot, window well, red ghost dot */
+  /* baked surfaces: puff (raised clay), press (sunk), well (LED window lip), jelly (amber key) */
+  --puff: inset 0 2px 0 rgba(255, 222, 190, .16), inset 0 -3px 0 rgba(0, 0, 0, .28), 0 3px 0 #17100D, 0 4px 6px rgba(0, 0, 0, .28);
+  --puff-s: inset 0 1.5px 0 rgba(255, 222, 190, .16), inset 0 -2px 0 rgba(0, 0, 0, .28), 0 2px 0 #17100D, 0 3px 4px rgba(0, 0, 0, .25);
+  --press: inset 0 2px 3px rgba(0, 0, 0, .5), inset 0 -1px 0 rgba(255, 222, 190, .08), 0 1px 0 rgba(255, 222, 190, .10);
+  --well: inset 0 2px 3px rgba(0, 0, 0, .6), inset 0 0 0 1px rgba(0, 0, 0, .28), 0 1.5px 0 rgba(255, 241, 226, .24);
+  --glow: radial-gradient(closest-side, rgba(255, 176, 32, .16), rgba(255, 176, 32, 0));
+  --jelly: radial-gradient(80% 70% at 30% 15%, rgba(255, 255, 255, .42), rgba(255, 255, 255, 0) 60%), linear-gradient(#FFC456, #FFAA14);
+  --jk: inset 0 2px 0 rgba(255, 255, 255, .45), inset 0 -3px 0 rgba(154, 94, 10, .3), 0 2px 0 #9A5E0A, 0 3px 5px rgba(0, 0, 0, .3);
+  --jk-s: inset 0 1.5px 0 rgba(255, 255, 255, .5), inset 0 -2px 0 rgba(154, 94, 10, .3), 0 2px 0 #9A5E0A, 0 3px 4px rgba(0, 0, 0, .3);
+  --crk: radial-gradient(90% 80% at 30% 10%, #fff, rgba(255, 255, 255, 0) 70%), linear-gradient(#FFF6EA, #FFF1E2);   /* the cream key (Stop alarm, "in X" chip) */
+  --crs: inset 0 2px 0 rgba(255, 255, 255, .6), inset 0 -3px 0 rgba(150, 110, 80, .3), 0 3px 0 #8A6A55, 0 4px 6px rgba(0, 0, 0, .3);
+  --sel: linear-gradient(#FFB52E, #FFC456);   /* a selected chip or segment: amber jelly, pressed in */
+  --sel-sh: inset 0 2px 3px rgba(154, 94, 10, .6), inset 0 -1px 0 rgba(255, 255, 255, .35);
+  --hl: radial-gradient(110% 90% at 22% 0%, rgba(255, 230, 200, .14), rgba(255, 230, 200, 0) 62%);   /* top-left sheen on clay */
+  /* type: Figtree for text, Fraunces for titles, Doto for LED digits. Russian uses Nunito for the whole locale (see :lang(ru) below); Azerbaijani letters are in the latin-ext files. */
+  --sans: Figtree, Nunito, "Segoe UI", sans-serif;
+  --serif: Fraunces, Nunito, Georgia, serif;
+  --soft: "SOFT" 100, "WONK" 0, "opsz" 144;   /* Fraunces soft titles */
+  --dot: Doto, ui-monospace, monospace;
+  /* spacing (8 px grid) and radii: island 32, pill 22, cards 20, rows and tiles 16 */
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px;
+  --r-key: 12px; --r-pill: 99px; --r-card: 20px; --r-row: 16px;
+  --spring: cubic-bezier(.34, 1.5, .6, 1);
+}
+
+/* Russian: Figtree and Fraunces have no Cyrillic. The whole locale uses Nunito (bundled, full Cyrillic) for text and titles; LED digits stay Doto (digits only). */
+:lang(ru) { --sans: Nunito, "Segoe UI", sans-serif; --serif: Nunito, "Segoe UI", sans-serif; }
+
+/* loose numbers: Figtree with tabular digits (LED digits are only inside LED windows) */
+.n { font-family: var(--sans); font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: 0; }

@@ -4,6 +4,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import * as sounds from "./sounds";
 import { t as tr, te, tp, type Key } from "./i18n";
+import * as eyes from "./eyes";
 
 type Phase = "" | "pick" | "chew" | "ticket";
 export type ConvMode = "gulp" | "convert" | "chew" | "ticket";
@@ -114,6 +115,7 @@ async function install(names: string[]) {
     setupErr = te(e).slice(0, 80);
   }
   setup = "";
+  eyes.setProgress(null);
   paint(); hooks.layout();
 }
 /** A tile whose tool is missing: install it, then convert. */
@@ -231,7 +233,7 @@ export function init(h: typeof hooks) {
   paint();
   checkTools();
   void listen<{ name: string; n: number; total: number }>("conv-setup", ({ payload: p }) => {
-    if (setup) setup = tr("conv.setup_step", { name: p.name, n: p.n, total: p.total }); // a late event must not undo the end
+    if (setup) { setup = tr("conv.setup_step", { name: p.name, n: p.n, total: p.total }); eyes.setProgress(p.total ? (p.n - 1) / p.total : null); } // a late event must not undo the end
     paint();
   });
   for (const b of document.querySelectorAll(".conv-open")) b.addEventListener("click", () => { file = ""; phase = "pick"; hooks.open(); paint(); hooks.layout(); });

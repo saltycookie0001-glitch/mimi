@@ -3,7 +3,11 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { t } from "./i18n";
+import { soonAlarm } from "./strip-util";
 import { SNOOZE_MIN, clock, minutesLeft, pickNext, whenText, type Alarm } from "./alarm-util";
+import { led, splitClock } from "./led";
+import * as marquee from "./marquee";
+import * as homeCard from "./home-next";
 import * as list from "./alarm-list";
 import * as edit from "./alarm-edit";
 import * as ringUi from "./alarm-ring";
@@ -17,7 +21,7 @@ export type NoticeExtra = { action?: { label: string; run: () => void }; swatch?
 type Notice = { text: string; stage: NoticeStage; until: number; action?: NoticeExtra["action"] };
 
 const $ = <T extends HTMLElement>(s: string) => document.querySelector(s) as T;
-const homeNext = $("#home-next"), nText = $("#n-text"), rTitle = $("#r-title"), rSub = $("#r-sub"), rTime = $("#r-time"), panelEl = $("#alarms");
+const homeNext = $("#home-next"), nText = $("#n-text"), rTitle = $("#r-title"), rSub = $("#r-sub"), rTime = $("#r-time"), rAp = $("#r-ap");
 const nAction = $<HTMLButtonElement>("#n-action"), nSw = $("#n-sw"), rJoin = $<HTMLButtonElement>("#r-join");
 
 let alarms: Alarm[] = [];
@@ -30,6 +34,10 @@ let noticeTimer = 0;
 export const view = (): "ring" | "notice" | null => (ringing ? "ring" : notice && Date.now() < notice.until ? "notice" : null);
 export const noticeStage = () => notice?.stage;
 export const panelOpen = () => panel;
+/** The alarm in its "soon" or "near" stage (the live strip shows it). */
+export const soon = () => soonAlarm(alarms);
+/** The first alarm that is on and still ahead (the list is sorted by time). */
+export const next = () => alarms.find((x) => !x.off && x.at > Date.now());
 /** Keep the panel open while the owner types, even if the mouse moves away. */
 export const typing = () => document.hasFocus() && !!document.activeElement?.closest("#alarms");
 /** Closes the panel. main.ts calls it while it renders, so it then skips the re-render. */
@@ -39,14 +47,14 @@ export const panelHeight = () => (edit.active() ? edit.HEIGHT : list.height());
 export function init(layout: () => void) { onLayout = layout; }
 
 // ---- states ----
-/** The text sits in a span; when it is wider than its box it slides back and forth (a gentle marquee) instead of clipping. */
+/** The text sits in a span; when it is wider than its box it slides out and back once (marquee.ts) instead of clipping. */
 let mqTimer = 0;
 function setNoticeText(text: string) {
   const s = document.createElement("span");
   s.className = "mq";
   s.textContent = text;
   nText.replaceChildren(s);
-  nText.classList.remove("marq");
+  nText.classList.remove("marq", "go");
   scheduleMarquee();
 }
 function scheduleMarquee() {
@@ -54,13 +62,8 @@ function scheduleMarquee() {
   mqTimer = window.setTimeout(() => {
     const s = nText.firstElementChild as HTMLElement | null;
     if (!s) return;
-    nText.classList.remove("marq"); // measure the plain width
-    const over = s.offsetWidth - nText.clientWidth;
-    if (over > 2) {
-      nText.style.setProperty("--shift", `-${over + 14}px`);
-      nText.style.setProperty("--dur", `${(3 + over / 32).toFixed(1)}s`);
-      nText.classList.add("marq");
-    }
+    nText.classList.remove("marq", "go"); // measure the plain width
+    if (marquee.apply(nText, s)) marquee.replay(nText); // one slide out and back, then it rests
   }, 700); // after the island has grown to its notice size
 }
 
@@ -81,19 +84,21 @@ function ring(a: Alarm) {
   ringing = a;
   rJoin.hidden = !a.link;
   updateRing();
-  ringUi.reset();
   startSiren();
   onLayout();
-  window.setTimeout(() => $("#r-track").focus({ preventScroll: true }), 300); // so Enter or Space can be held at once
+  ringUi.start();
+  window.setTimeout(ringUi.focusStop, 300); // the Stop key has the focus; Enter or Space works after 0.8 s (ring-guard.ts)
 }
 function updateRing() {
   if (!ringing) return;
   const late = Math.floor((Date.now() - ringing.at) / 60000);
-  rTime.textContent = clock(ringing.at);
+  const [hm, ap] = splitClock(clock(ringing.at));
+  led(rTime, hm);
+  rTime.setAttribute("aria-label", clock(ringing.at)); // with AM or PM
+  rAp.textContent = ap;
   rTitle.textContent = ringing.label;
   rSub.textContent = [whenText(ringing), late >= 1 ? t("ring.late", { n: late }) : ""].filter(Boolean).join(" · ");
-  $("#r-snooze").textContent = ringing.link ? t("ring.snooze") : t("ring.snooze_5_min"); // short label: room for the Join chip
-  $("#r-track").setAttribute("aria-label", `${t("ring.slide")}. ${t("ring.hold_hint")}`);
+  $("#r-snooze span").textContent = ringing.link ? t("ring.snooze") : t("ring.snooze_5_min"); // short label: room for the Join key
 }
 window.addEventListener("mimi-lang", () => { renderAll(); updateRing(); });
 setInterval(updateRing, 5000);
@@ -110,9 +115,10 @@ function renderAll() {
   const next = pickNext(alarms);
   homeNext.textContent = next ? `${clock(next.at)} ${next.label}` : t("home.add_alarm");
   list.render(alarms);
+  homeCard.paint(next);
 }
 
-/** Stops the ring: "Slide to stop" ended, or Enter was held. */
+/** Stops the ring: the Stop key was pressed (Enter and Space press it too). */
 function stopRing() {
   if (!ringing) return;
   void invoke("alarm_done", { id: ringing.id });
@@ -121,12 +127,16 @@ function stopRing() {
 }
 
 // ---- panel ----
-function openPanel() { panel = true; edit.close(); onLayout(); }
+export function openPanel() { panel = true; edit.close(); onLayout(); }
 function back(text?: string) { if (text) list.say(text); renderAll(); onLayout(); }
 $("#home-alarm").addEventListener("click", openPanel);
 $("#c-alarm").addEventListener("click", openPanel);
-panelEl.addEventListener("keydown", (e) => {
-  if (e.key !== "Escape") return;
+$("#home-upnext").addEventListener("click", openPanel);
+setInterval(() => homeCard.paint(pickNext(alarms)), 20000); // the LED countdown on the menu
+// Esc works from anywhere while the panel is open (also with the focus on the body); not on the ring, and an open editor closes first.
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || e.defaultPrevented || !panel || ringing) return;
+  e.preventDefault(); // gesture.ts must not close the island too (the panel is gone and the mode is home by then)
   if (edit.active()) edit.close(); else { (document.activeElement as HTMLElement | null)?.blur(); closePanel(); }
 });
 $("#notice").addEventListener("click", (e) => {
@@ -157,7 +167,7 @@ $("#r-snooze").addEventListener("click", () => {
 });
 window.addEventListener("blur", () => { if (!typing()) onLayout(); });
 ringUi.init(stopRing);
-list.init((a) => edit.openEdit(a));
+list.init((a) => edit.openEdit(a), () => onLayout());
 edit.init(() => onLayout(), back);
 
 // ---- events from Rust ----

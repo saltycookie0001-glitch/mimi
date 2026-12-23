@@ -23,8 +23,8 @@ function paint(notify = true) {
   stop.hidden = !run;
   txt.textContent = run ? fmtLeft(st!.end_at! - Date.now()) : "";
   chip.classList.toggle("on", run);
-  chip.title = run ? t("focus.chip_run") : t("focus.chip_idle", { n: length(), streak: streakText(st?.streak ?? 0, st?.best ?? 0) });
-  bar.style.width = run ? (progress(st!.end_at!, st!.len_min, Date.now()) * 100).toFixed(1) + "%" : "0";
+  chip.setAttribute("aria-label", run ? t("focus.chip_run") : t("focus.chip_idle", { n: length(), streak: streakText(st?.streak ?? 0, st?.best ?? 0) })); // aria-label, not a title: a tooltip at the right edge is cut by the window
+  bar.style.setProperty("--p", run ? progress(st!.end_at!, st!.len_min, Date.now()).toFixed(3) : "0"); // the line grows with transform (focus.css)
   if (notify) window.dispatchEvent(new CustomEvent("mimi-focus", { detail: st })); // the 1 s tick only moves the chip and the line
   if (run && !timer) timer = window.setInterval(() => paint(false), 1000);
   if (!run && timer) { clearInterval(timer); timer = 0; if (st?.end_at) { st = { ...st, end_at: null }; layout(); } }

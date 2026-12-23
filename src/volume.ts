@@ -11,7 +11,7 @@ let drag = false, lastX = 0, lastT = 0, speed = 0, sentAt = 0, busy = false, sen
 function paint(v: number) {
   value = v;
   track.style.setProperty("--v", v.toFixed(3));
-  pct.textContent = Math.round(v * 100) + "%";
+  pct.textContent = String(Math.round(v * 100)); // digits only: the LED window has no % glyph
   knob.setAttribute("aria-valuenow", String(Math.round(v * 100)));
   knob.removeAttribute("aria-disabled"); // until the first paint the slider shows no value
 }

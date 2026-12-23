@@ -16,7 +16,6 @@ function apply() {
     b.setAttribute("aria-pressed", String(b.dataset.id === id));
     const c = EYE_COLORS.find((e) => e.id === b.dataset.id)!;
     b.setAttribute("aria-label", t("eye.aria", { name: t(c.name) }));
-    b.title = c.id === DEFAULT_EYE ? t("eye.mint_hint") : t(c.name);
   }
 }
 

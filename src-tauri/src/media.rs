@@ -26,6 +26,58 @@ pub fn media_now() -> Option<MediaInfo> {
     LATEST.lock().unwrap_or_else(|e| e.into_inner()).clone()
 }
 
+/// Position and length of the song in seconds, counted from the timeline start (some players start at a time other than 0).
+pub fn relative(position: f64, start: f64, end: f64) -> (f64, f64) {
+    ((position - start).max(0.0), (end - start).max(0.0))
+}
+
+/// Longest time added to a stored position: a stale clock or a lost update must not run far ahead.
+const MAX_ADD_SECS: f64 = 6.0 * 3600.0;
+
+/// The real position in seconds. Players write the timeline only on play, pause and seek, so the stored
+/// position is old: add the time since the update while the song plays (ticks: 100 ns since 1601).
+/// Without a length (a stream) the stored position stays as it is.
+pub fn extrapolate(position: f64, updated: i64, now: i64, playing: bool, duration: f64) -> f64 {
+    if duration <= 0.0 {
+        return position.round();
+    }
+    let add = if playing && now > updated { ((now - updated) as f64 / 1e7).min(MAX_ADD_SECS) } else { 0.0 };
+    (position + add).min(duration).round()
+}
+
+/// The real position of the current song now, or None without a session. Runs on a blocking thread:
+/// the WinRT calls wait for the system and must not hold an async worker.
+#[cfg(windows)]
+fn position_now() -> Option<f64> {
+    use windows::Media::Control::GlobalSystemMediaTransportControlsSessionManager as Mgr;
+    use windows::Media::Control::GlobalSystemMediaTransportControlsSessionPlaybackStatus as Status;
+    use windows::Win32::System::WinRT::{RO_INIT_MULTITHREADED, RoInitialize};
+
+    // SAFETY: plain COM init for this thread; an error means it is already initialised.
+    let _ = unsafe { RoInitialize(RO_INIT_MULTITHREADED) };
+    let s = Mgr::RequestAsync().ok()?.join().ok()?.GetCurrentSession().ok()?;
+    let tl = s.GetTimelineProperties().ok()?;
+    let secs = |t: windows::Foundation::TimeSpan| t.duration as f64 / 1e7;
+    let playing = s.GetPlaybackInfo().ok()?.PlaybackStatus().ok()? == Status::Playing;
+    let unix = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok()?;
+    let now = (unix.as_nanos() / 100) as i64 + 116_444_736_000_000_000;
+    let updated = tl.LastUpdatedTime().map(|d| d.universal_time).unwrap_or(now);
+    let start = tl.StartTime().map(secs).unwrap_or(0.0);
+    let (pos, dur) = relative(tl.Position().map(secs).unwrap_or(0.0), start, tl.EndTime().map(secs).unwrap_or(0.0));
+    Some(extrapolate(pos, updated, now, playing, dur))
+}
+
+/// The page asks when the card or the strip opens (main.ts keeps it to one call at a time).
+#[tauri::command]
+pub async fn media_position() -> Option<f64> {
+    #[cfg(windows)]
+    {
+        tauri::async_runtime::spawn_blocking(position_now).await.ok().flatten()
+    }
+    #[cfg(not(windows))]
+    None
+}
+
 #[cfg(windows)]
 pub fn spawn(app: AppHandle, rx: Receiver<String>) {
     use std::sync::mpsc::RecvTimeoutError;
@@ -42,6 +94,7 @@ pub fn spawn(app: AppHandle, rx: Receiver<String>) {
             Err(e) => return eprintln!("mimi: media session manager unavailable: {e}"),
         };
         let mut last: Option<MediaInfo> = None;
+        let quiet = hook!("MIMI_TEST_QUIET").is_some(); // test hook: the real player must not change a CPU measurement
         let mut art_key = String::new();
         let mut art = String::new();
         let mut prev_art = String::new();
@@ -65,7 +118,7 @@ pub fn spawn(app: AppHandle, rx: Receiver<String>) {
                 Err(RecvTimeoutError::Disconnected) => return,
                 Err(RecvTimeoutError::Timeout) => {}
             }
-            let mut now = read(&mgr);
+            let mut now = if quiet { None } else { read(&mgr) };
             if let Some(m) = now.as_mut() {
                 // Players change the title first and the thumbnail a moment later, so after a
                 // track change read it every tick for a few seconds. While it still equals the
@@ -127,14 +180,19 @@ fn read(mgr: &windows::Media::Control::GlobalSystemMediaTransportControlsSession
         return None;
     }
     let tl = s.GetTimelineProperties().ok()?;
-    let secs = |t: windows::Foundation::TimeSpan| (t.duration as f64 / 1e7).round();
+    let secs = |t: windows::Foundation::TimeSpan| t.duration as f64 / 1e7;
+    let (position, duration) = relative(
+        tl.Position().map(secs).unwrap_or(0.0),
+        tl.StartTime().map(secs).unwrap_or(0.0),
+        tl.EndTime().map(secs).unwrap_or(0.0),
+    );
     Some(MediaInfo {
         title,
         artist: props.Artist().map(|a| a.to_string_lossy()).unwrap_or_default(),
         app: s.SourceAppUserModelId().map(|a| a.to_string_lossy()).unwrap_or_default(),
         playing: s.GetPlaybackInfo().ok()?.PlaybackStatus().ok()? == Status::Playing,
-        position: tl.Position().map(secs).unwrap_or(0.0),
-        duration: tl.EndTime().map(secs).unwrap_or(0.0),
+        position: position.round(),
+        duration: duration.round(),
         art: String::new(),
     })
 }
@@ -205,3 +263,39 @@ fn control(app: &AppHandle, mgr: &windows::Media::Control::GlobalSystemMediaTran
 
 #[cfg(not(windows))]
 pub fn spawn(_app: AppHandle, _rx: Receiver<String>) {}
+
+#[cfg(test)]
+mod tests {
+    use super::{extrapolate, relative};
+
+    const S: i64 = 10_000_000; // ticks in one second
+
+    #[test]
+    fn a_playing_song_moves_on_by_the_time_since_the_update() {
+        assert_eq!(extrapolate(43.0, 1000 * S, 1000 * S + 18 * 60 * S, true, 4000.0), 1123.0);
+    }
+
+    #[test]
+    fn a_paused_song_keeps_its_position_and_the_end_is_the_limit() {
+        assert_eq!(extrapolate(43.0, 0, 500 * S, false, 200.0), 43.0);
+        assert_eq!(extrapolate(190.0, 0, 500 * S, true, 200.0), 200.0);
+        assert_eq!(extrapolate(10.0, 100 * S, 50 * S, true, 200.0), 10.0, "a clock that went back adds nothing");
+    }
+
+    #[test]
+    fn without_a_length_the_stored_position_stays() {
+        assert_eq!(extrapolate(10.0, 0, 5 * S, true, 0.0), 10.0);
+    }
+
+    #[test]
+    fn the_added_time_has_a_limit_of_six_hours() {
+        assert_eq!(extrapolate(0.0, 0, 20 * 3600 * S, true, 100_000.0), 21_600.0);
+    }
+
+    #[test]
+    fn the_timeline_counts_from_its_start() {
+        assert_eq!(relative(130.0, 100.0, 400.0), (30.0, 300.0));
+        assert_eq!(relative(50.0, 100.0, 400.0), (0.0, 300.0), "before the start is the start");
+        assert_eq!(relative(5.0, 0.0, 0.0), (5.0, 0.0));
+    }
+}

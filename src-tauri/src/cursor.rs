@@ -39,6 +39,7 @@ pub fn spawn(app: AppHandle, win: WebviewWindow) {
     thread::spawn(move || {
         let (mut last, mut raw_last) = (Cursor { x: f64::NAN, y: f64::NAN }, (f64::NAN, f64::NAN));
         let mut geo: Option<((i32, i32), f64, Instant)> = None;
+        let quiet = hook!("MIMI_TEST_QUIET").is_some(); // test hook: a real mouse must not change a CPU measurement
         loop {
             thread::sleep(Duration::from_millis(16));
             let Some(c) = cursor_raw(&app) else { continue };
@@ -54,7 +55,9 @@ pub fn spawn(app: AppHandle, win: WebviewWindow) {
             raw_last = c;
             let cur = relative(c, pos, s);
             if cur != last {
-                let _ = win.emit("cursor", &cur);
+                if !quiet {
+                    let _ = win.emit("cursor", &cur);
+                }
                 last = cur;
             }
         }

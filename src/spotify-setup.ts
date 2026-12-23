@@ -3,6 +3,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { t, te } from "./i18n";
+import { SIZE } from "./consts";
 
 const $ = <T extends HTMLElement>(s: string) => document.querySelector(s) as T;
 const idIn = $<HTMLInputElement>("#ss-id"), go = $<HTMLButtonElement>("#ss-go"), msg = $("#ss-msg"), uri = $("#ss-uri");
@@ -18,7 +19,18 @@ export function setActive(v: boolean) {
 }
 
 /** Shows a message; the function form lets it follow a language change. */
-function say(f: (() => string) | null) { said = f; msg.textContent = f ? f() : ""; }
+function say(f: (() => string) | null) { said = f; msg.textContent = f ? f() : ""; hooks.layout(); } // a long message can need a second line
+
+const panel = $("#sp-setup"), MIN_H = 188, PAD_X = 18, PAD_TOP = 20, PAD_BOTTOM = 16; // the island padding of a panel (styles.css, #mimi and #mimi.card) and the space under the last line
+/** Island height from the content: Russian and Azerbaijani texts are longer. Measured with the panel laid out at its final width (even while it is hidden or the island is still growing). */
+export function height() {
+  const st = panel.style, was = [st.display, st.visibility, st.flex, st.width];
+  st.display = "block"; st.visibility = "hidden"; st.flex = "none";
+  st.width = SIZE.spsetup.w - 2 * PAD_X + "px";
+  const h = PAD_TOP + panel.scrollHeight + PAD_BOTTOM;
+  [st.display, st.visibility, st.flex, st.width] = was;
+  return Math.max(MIN_H, Math.ceil(h));
+}
 
 /** Copy without the Clipboard API (it needs a secure context, which the app page may not be). */
 function copy(text: string) {
@@ -49,7 +61,7 @@ async function connect() {
 
 export function init(h: typeof hooks) {
   hooks = h;
-  window.addEventListener("mimi-lang", () => { if (said) msg.textContent = said(); });
+  window.addEventListener("mimi-lang", () => { if (said) msg.textContent = said(); hooks.layout(); });
   $("#ss-back").addEventListener("click", () => setActive(false));
   $("#ss-dash").addEventListener("click", () => invoke("spotify_dashboard").catch((e) => say(() => te(e))));
   $("#ss-copy").addEventListener("click", () => { const ok = copy(uri.textContent || ""); say(() => (ok ? t("ssu.copied") : t("ssu.select_copy"))); });

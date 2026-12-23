@@ -15,8 +15,8 @@ const minutesLeft = () => (endsAt ? Math.max(0, Math.ceil((endsAt - Date.now()) 
 function show() {
   const left = minutesLeft();
   btn.classList.toggle("on", left > 0);
-  btn.textContent = left > 0 ? `☾${left}` : "☾";
-  btn.title = left > 0 ? t("sleep.pauses_in", { n: left }) : t("sleep.off_tip");
+  btn.querySelector("b")!.textContent = left > 0 ? String(left) : ""; // the moon is an icon; the minutes left sit beside it
+  btn.setAttribute("aria-label", left > 0 ? t("sleep.pauses_in", { n: left }) : t("sleep.off_tip")); // not a title: a tooltip at the right edge is cut by the window
 }
 
 function set(ms: number) {

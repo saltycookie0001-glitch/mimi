@@ -5,6 +5,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { ICON } from "./consts";
 import * as spotify from "./spotify";
 import { t, te } from "./i18n";
+import { fmtTrack } from "./time-util";
 
 type Now = { title: string; sub: string; art: string; playing: boolean; pos: number; dur: number; at: number };
 
@@ -19,7 +20,7 @@ let timer = 0, ticks = 0, loadId = 0, note = "", noteTimer = 0;
 let holdUntil = 0;
 const hold = () => (holdUntil = performance.now() + 800);
 const api = <T = any>(method: string, path: string) => invoke<T>("spotify_api", { method, path, body: null });
-const fmt = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
+const fmt = fmtTrack; // 00:00, the same as the music card
 
 export const active = () => on;
 

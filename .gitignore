@@ -25,6 +25,7 @@ dist-ssr
 
 # Mimi: private working notes and local secrets never go to the repo
 HANDOFF.md
+RELEASE-NOTES-1.0.md
 .claude/
 .env
 .env.*

@@ -17,7 +17,7 @@ const voice = $<HTMLInputElement>("#st-voice"), auto = $<HTMLInputElement>("#st-
 const spState = $("#st-sp-state"), spBtn = $<HTMLButtonElement>("#st-sp");
 const calState = $("#st-cal-state"), calBtn = $<HTMLButtonElement>("#st-cal"), calList = $("#st-cal-list");
 const advBtn = $<HTMLButtonElement>("#st-adv"), advBox = $("#st-adv-box");
-const upState = $("#st-up-state"), upBtn = $<HTMLButtonElement>("#st-up");
+const langSub = $("#st-lang-sub"), upState = $("#st-up-state"), upBtn = $<HTMLButtonElement>("#st-up");
 
 let on = false, adv = false, spotOn = false, calMsg = "", cal: Cal = { connected: false, ok: false, events: 0, error: "", via: "", ical: false, list: [] };
 let version = "", pending: string | null = null, upBusy = false, upFail = "", upMsg: "" | "ok" | "offline" = "", upStep: "" | "update" | "check" = "";
@@ -33,7 +33,7 @@ export function setActive(v: boolean) {
   hooks.layout();
 }
 /** Panel height: header, one row each (calendar rows too), the Advanced row while it is open. The 380 px window is the limit: then the list scrolls. */
-export const height = () => Math.min(376, 72 + 40 * (document.querySelectorAll(".st-row:not([data-sub])").length + (adv ? 1 : 0)) + parts.reduce((n, p) => n + p.height(), 0));
+export const height = () => Math.min(368, 84 + 40 * (document.querySelectorAll(".st-row:not([data-sub])").length + (adv ? 1 : 0)) + parts.reduce((n, p) => n + p.height(), 0));
 /** A Settings row with its own open field (weather, Ask Mimi): its extra height, and what to do when Settings closes. */
 export const addPart = (p: { height: () => number; reset: () => void }) => { parts.push(p); };
 const parts: { height: () => number; reset: () => void }[] = [];
@@ -61,6 +61,8 @@ function paint() {
     upBtn.textContent = pending ? t("set.install") : t("set.check");
   } else upState.textContent = upStep === "update" ? t("set.updating") : t("set.checking");
   for (const b of document.querySelectorAll<HTMLElement>("#st-lang button")) b.setAttribute("aria-pressed", String(b.dataset.lang === getPref()));
+  const chosen = document.querySelector<HTMLElement>(`#st-lang button[data-lang="${getPref()}"]`);
+  langSub.textContent = getPref() === "auto" || !chosen ? t("set.language_sub") : t("set.language_chosen", { name: chosen.getAttribute("aria-label") ?? "" }); // the label holds the language's own name
 }
 
 function setSwitch(key: string, el: HTMLInputElement) {

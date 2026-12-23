@@ -1,0 +1,35 @@
+/* Eye jobs (eyes.ts) on the bead face. A job overrides the mood shapes, never a yawn or a ringing alarm. Only transform, opacity and `scale` move.
+   Vars sit on .face-wrap: --e1 and --e2 (0 to 1: meter level, alarm gauge, focus progress), --vh (volume height), --pp (progress 0 to 100). */
+.face { transition: transform .12s linear, translate .3s var(--spring); }
+#mimi.lookup .face { translate: 0 -3px; }
+/* every job shows round beads, whatever the mood */
+#mimi[data-eye]:not(.m-yawn) .eye { width: var(--bw); height: var(--bh); border-radius: 50%; border-width: 0; background: var(--beadbg); }
+#mimi[data-eye] .eye::before { display: none; }
+
+/* meter (music): the bead height follows the sound level */
+#mimi[data-eye="meter"] .eye { scale: 1 calc(.6 + .4 * var(--e1, 0)); will-change: scale; } /* own layer: 30 fps changes stay off the paint */
+#mimi[data-eye="meter"] .eye:last-child { scale: 1 calc(.6 + .4 * var(--e2, 0)); }
+
+/* counting (alarm gauge, focus timer): the beads shrink while the LED digit windows fade in. --e1 and --e2 go 0 to 1. */
+#mimi[data-eye="gauge"]:not(.m-yawn) .eye, #mimi[data-eye="timer"]:not(.m-yawn) .eye { scale: max(0, calc(1 - var(--e1, 0) * 1.4)); }
+#mimi[data-eye="gauge"]:not(.m-yawn) .eye:last-child, #mimi[data-eye="timer"]:not(.m-yawn) .eye:last-child { scale: max(0, calc(1 - var(--e2, 0) * 1.4)); }
+#mimi[data-eye="gauge"]:not(.m-yawn) .face-wrap::before, #mimi[data-eye="timer"]:not(.m-yawn) .face-wrap::before { opacity: min(1, calc(var(--e1, 0) * 1.6)); }
+#mimi[data-eye="gauge"]:not(.m-yawn) .face-wrap::after, #mimi[data-eye="timer"]:not(.m-yawn) .face-wrap::after { opacity: min(1, calc(var(--e2, 0) * 1.6)); }
+
+/* volume: the bead height is the level; at 90 % and up the beads squint (> <) */
+#mimi[data-eye="volume"]:not(.m-yawn) .eye { scale: 1 var(--vh, 1); }
+#mimi[data-eye="volume"].squint:not(.m-yawn) .eye { width: calc(var(--bw) * .8); height: calc(var(--bw) * .8); background: transparent; border: solid var(--bead); border-width: var(--st) var(--st) 0 0;
+  border-radius: 2px; scale: 1; transform: rotate(45deg); }
+#mimi[data-eye="volume"].squint:not(.m-yawn) .eye:last-child { transform: rotate(-135deg); }
+
+/* progress ring: an amber ring around the plate fills as the download or set-up goes on (a real progress value only) */
+#mimi[data-eye="ring"] .face::before { content: ''; position: absolute; inset: -4px; padding: 2.5px; border-radius: 99px; pointer-events: none;
+  background: conic-gradient(var(--am) calc(var(--pp, 0) * 1%), rgba(255, 176, 32, .22) 0);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+
+#mimi[data-eye="ring"]::after { opacity: 0; } /* the ring takes the bottom edge */
+/* rim light: the lamp on the bottom edge takes the album colour (snapped to mint, coral or amber; see styles.css) and its opacity follows the beat */
+/* --beat is set on #mimi up to 20 times a second. Not inherited: only #mimi and this lamp get new styles, not the whole panel under it. */
+@property --beat { syntax: "<number>"; inherits: false; initial-value: 0; }
+#mimi[data-eye="meter"]::after { --beat: inherit; opacity: calc(.45 + var(--beat) * .55); }
+@media (prefers-reduced-motion: reduce) { #mimi[data-eye="meter"]::after { opacity: .9; } }

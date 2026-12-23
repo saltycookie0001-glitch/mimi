@@ -1,10 +1,10 @@
-/* Settings volume slider (volume.ts) */
+/* Settings volume slider (volume.ts), Kiln Soft: a groove with an amber fill and a cream knob; the value is an LED window (panels.css .lw) */
 .vol-track { --v: 0; position: relative; flex: none; width: 140px; height: 24px; cursor: pointer; touch-action: none; }
-.vol-track::before { content: ''; position: absolute; left: 0; right: 0; top: 10px; height: 4px; border-radius: 2px; background: #ffffff1f; }
-.vol-track i { position: absolute; left: 0; top: 10px; height: 4px; border-radius: 2px; background: var(--accent); width: calc(var(--v) * (100% - 14px) + 7px); }
-.vol-track b { --tilt: 0deg; --sx: 1; position: absolute; top: 5px; left: calc(var(--v) * (100% - 14px)); width: 14px; height: 14px; border-radius: 50%; background: var(--txt);
-  transform: rotate(var(--tilt)) scaleX(var(--sx)); transition: transform .25s cubic-bezier(.2, .7, .2, 1), scale .15s cubic-bezier(.2, .7, .2, 1); }
-.vol-track b[data-drag] { scale: 1.3 .8; }
+.vol-track::before { content: ''; position: absolute; left: 0; right: 0; top: 6px; height: 12px; border-radius: 6px; background: var(--groove); box-shadow: var(--press); }
+.vol-track i { position: absolute; left: 2px; top: 8px; height: 8px; border-radius: 4px; background: linear-gradient(#FFC456, #FFAA14); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45); width: calc(var(--v) * (100% - 24px) + 10px); }
+.vol-track b { --tilt: 0deg; --sx: 1; position: absolute; top: 0; left: calc(var(--v) * (100% - 24px)); width: 24px; height: 24px; border-radius: 50%; background: radial-gradient(80% 70% at 30% 20%, #fff, rgba(255, 255, 255, 0) 60%), var(--cream);
+  box-shadow: inset 0 -2px 0 rgba(150, 110, 80, .3), 0 2px 0 #17100D, 0 3px 4px rgba(0, 0, 0, .3); transform: rotate(var(--tilt)) scaleX(var(--sx)); transition: transform .25s cubic-bezier(.2, .7, .2, 1), scale .15s cubic-bezier(.2, .7, .2, 1); }
+.vol-track b[data-drag] { scale: 1.2 .85; }
 .vol-track b:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.vol-pct { flex: none; width: 34px; text-align: right; font: 700 11px Nunito, sans-serif; color: var(--dim); font-variant-numeric: tabular-nums; }
+.vol-pct { --fs: 24px; min-width: 58px; }
 @media (prefers-reduced-motion: reduce) { .vol-track b { transition: none; transform: none; } .vol-track b[data-drag] { scale: none; } }

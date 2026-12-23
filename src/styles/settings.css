@@ -1,0 +1,15 @@
+/* Settings (settings.ts), Kiln Soft: top bar (back key, Fraunces title, version chip | face) 56, then one scrolling list: a clay volume card with an LED value window and an amber slider,
+   rows split by groove lines, amber switches, language chips. The panel height is capped at 368 (settings.ts) so the shadow fits the 380 px window; the list scrolls inside. */
+.sttl { font: 800 20px/24px var(--serif); font-variation-settings: var(--soft); color: var(--txt); white-space: nowrap; }
+#st-ver { flex: none; }
+#st-ver:empty { display: none; }
+.st-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; margin-top: 8px; max-height: 296px; overflow-y: auto; scrollbar-width: none; }
+.st-row { position: relative; display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 2px 4px; font: 700 14px/16px var(--sans); color: var(--txt); cursor: default; }
+.st-row + .st-row::before { content: ''; position: absolute; left: 0; right: 0; top: -2px; height: 4px; border-radius: 2px; background: var(--groove); box-shadow: var(--press); }
+.st-row small { display: block; margin-top: 2px; font: 500 11px/14px var(--sans); color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.st-row > .grow { min-width: 0; }
+.st-volrow { height: 52px; margin-bottom: 4px; padding: 0 16px 0 8px; border-radius: 16px; background: var(--hl), var(--clay); box-shadow: var(--puff); }
+.st-volrow + .st-row::before { display: none; }
+.st-vic { flex: none; width: 18px; height: 18px; margin-left: 4px; color: var(--am); }
+/* the one column never grows past the list (long Russian lines cut with an ellipsis instead of scrolling sideways) */
+#settings .rk { width: 32px; height: 32px; }

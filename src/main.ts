@@ -1,3 +1,5 @@
+import "./styles/tokens.css";
+import "./styles/panels.css";
 import "@fontsource/nunito/600.css";
 import "@fontsource/nunito/700.css";
 import "@fontsource/nunito/800.css";
@@ -15,6 +17,11 @@ import "./styles/fx.css";
 import "./styles/focus.css";
 import "./styles/seasons.css";
 import "./styles/home.css";
+import "./styles/settings.css";
+import "./styles/spot.css";
+import "./styles/music.css";
+import "./styles/strip.css";
+import "./styles/eyejobs.css";
 import "./styles/squash.css";
 import "./styles/volume.css";
 import "./styles/gcal.css";
@@ -30,13 +37,15 @@ import * as spotify from "./spotify";
 import * as music from "./music";
 import * as seek from "./seek";
 import * as alarm from "./alarm";
+import * as strip from "./strip";
+import * as eyes from "./eyes";
+import { snapAccent } from "./eyes-util";
 import * as status from "./status";
 import * as pet from "./pet";
 import * as sleep from "./sleep";
 import { $, S, setClickThrough, type Media } from "./state";
 import * as gesture from "./gesture";
 import * as press from "./press";
-import { trace } from "./trace";
 import { renderMedia, currentPos, tick, wave } from "./mediacard";
 import { SIZE, type Mode } from "./consts";
 import { shouldWobble } from "./wobble-util";
@@ -48,7 +57,6 @@ import * as sysmon from "./sysmon";
 import * as update from "./update";
 import * as homefit from "./home-fit";
 import * as i18n from "./i18n/boot";
-import { t } from "./i18n";
 import * as voice from "./voice";
 import * as convert from "./convert";
 import * as shelf from "./shelf";
@@ -62,6 +70,8 @@ import * as ask from "./ask";
 import * as pcmood from "./pcmood";
 import * as daily from "./daily";
 import * as sounds from "./sounds";
+import { wantedMode, sizeOf } from "./layout";
+import * as menu from "./menu";
 import * as yawn from "./yawn";
 import * as eyecolor from "./eyecolor";
 import * as fx from "./fx";
@@ -84,32 +94,9 @@ const PANELS: [Mode, HTMLElement, string][] = [
 
 // ---- state (shared object in state.ts) ----
 let idleTimer = 0, leaveTimer = 0;
-let tiles = 5; // visible tiles on the main menu: 5 or more need a wider island
+let menuRows = 2; // tile rows on the main menu: sets the island height (layout.ts, tiles-util.ts)
 // A page reload can leave the window catching clicks; start from "clicks go through".
 void setClickThrough(true);
-
-function wantedMode(): Mode {
-  const a = alarm.view();
-  if (a === "ring") return "ring";
-  if (alarm.panelOpen()) return "alarms"; // stays until the owner closes it
-  if (a === "notice") return "notice";
-  if (S.tucked) return "tucked";
-  if (tour.active()) return "tour"; // the first-start tips (a ring, the alarm panel and notices come first)
-  const cm = convert.mode();
-  if (cm === "gulp" || (cm === "convert" && S.open)) return cm;
-  if (cm === "chew" || cm === "ticket") return cm; // before the card: the ticket must fit in the window
-  if (S.open && spsetup.active()) return "spsetup";
-  if (S.open && gcal.active()) return "gcal";
-  if (S.open && settings.active()) return "settings";
-  if (S.open && ask.active()) return "ask";
-  if (S.open && sysmon.active()) return "sysmon";
-  if ((S.open && shelf.active()) || (shelf.popping() && !S.open)) return "shelf"; // a snip pops it open for a few seconds
-  if (S.open && spotmod.active()) return "spotify";
-  if (((S.open && S.showCard) || music.popping()) && S.media) return "card";
-  if (S.open) return "home";
-  if (S.media?.playing) return "mini";
-  return S.asleep ? "sleep" : "idle";
-}
 
 function setMood(m: string) {
   mimi.classList.remove("m-happy", "m-surprised", "m-focused", "m-sleepy", "m-slowblink", "m-strained", "m-tired", "m-yawn");
@@ -118,28 +105,32 @@ function setMood(m: string) {
 
 function render() {
   const next = wantedMode();
-  menuButtons();
+  menuRows = menu.refresh();
   homefit.fit();
-  const s = SIZE[next];
-  mimi.style.width = (next === "home" && tiles > 4 ? 470 : next === "mini" && music.extraHeight() ? 310 : next === "tucked" && S.hovered ? 96 : s.w) + "px"; // wider for a lyric line
-  mimi.style.height = (next === "tucked" && S.hovered ? 10 : next === "home" && tiles > 5 ? s.h + 68 : next === "convert" ? convert.height() : next === "settings" ? settings.height() : next === "shelf" ? shelf.height() : next === "ask" ? ask.height() : next === "gcal" ? gcal.height() : next === "card" || next === "spotify" ? s.h + (next === "card" ? music.extraHeight() : 0) + spotify.extraHeight() : next === "alarms" ? alarm.panelHeight() : s.h) + "px";
+  const s = SIZE[next], size = sizeOf(next, menuRows);
+  mimi.style.width = size.w + "px";
+  mimi.style.height = size.h + "px";
   mimi.classList.toggle("card", next === "card" || next === "alarms" || next === "ring" || next === "spotify" || next === "convert" || next === "home" || next === "spsetup" || next === "settings" || next === "shelf" || next === "tour" || next === "ask" || next === "gcal" || next === "sysmon");
+  mimi.dataset.mode = next; // CSS hooks for one panel (music.css, strip.css)
+  mimi.classList.toggle("hov", S.hovered); // hover keys on the strip
+  if (next === "mini") strip.paint(S.mode === "mini");
   mimi.classList.toggle("gulp", next === "gulp");
   mimi.classList.toggle("ringing", next === "ring");
   mimi.classList.toggle("tucked", next === "tucked");
   mimi.classList.toggle("near", next === "notice" && alarm.noticeStage() === "near");
   mimi.style.setProperty("--r", s.r + "px");
-  const noticeAccent = alarm.noticeStage() === "near" ? "#FF8A3D" : alarm.noticeStage() === "go" ? "#7CE8C3" : s.accent;
-  mimi.style.setProperty("--accent", ((next === "mini" || next === "card") && music.accent()) || (next === "notice" ? noticeAccent : s.accent));
+  const noticeAccent = alarm.noticeStage() === "near" ? "#FF8A65" : s.accent;
+  mimi.style.setProperty("--accent", (next === "mini" ? strip.accent() : next === "card" ? snapAccent(music.accent()) : null) || (next === "notice" ? noticeAccent : s.accent));
   mimi.style.justifyContent = next === "idle" || next === "sleep" || next === "gulp" || next === "ticket" ? "center" : "flex-start";
   const go = next === "notice" && alarm.noticeStage() === "go";
   const pcm = pcmood.mood(next, !!S.media?.playing); // also sets the hover text
   setMood(yawn.mood() || convert.mood(next) || (next === "ask" ? (ask.waitingNow() ? "m-focused" : "m-happy") : "") || (breaktime.active() && next === "notice" ? "m-slowblink" : next === "shelf" || next === "tour" ? "m-happy" : next === "ring" || (next === "notice" && !go) ? "m-surprised" : go ? "m-happy" : next === "alarms" ? "m-focused"
-    : pet.petting() ? "m-happy" : next === "sleep" ? (pcm || "m-sleepy") : focus.running() ? "m-focused" : S.media?.playing ? "m-happy" : pcm));
+    : pet.petting() ? "m-happy" : next === "sleep" ? (pcm || "m-sleepy") : next === "card" && !S.media ? "m-sleepy" : focus.running() ? "m-focused" : S.media?.playing ? "m-happy" : pcm));
   faceWrap.classList.toggle("bob", !!S.media?.playing);
+  eyes.update(next); // the eye job (meters, gauge, timer, volume, ring) overrides the mood shapes while it is active
   fx.update(); // rain, snow and confetti start or stop with the island state
   if (next !== S.mode) {
-    if ((S.mode !== "idle" && S.mode !== "sleep") || (next !== "idle" && next !== "sleep")) trace("mode", `${S.mode}->${next}`); // idle <-> sleep every few seconds would fill the log
+    if ((next === "card" || next === "mini") && S.media?.playing) refreshPosition(); // the stored position can be old
     for (const [m, el, display] of PANELS) {
       const on = m === next;
       el.classList.remove("show");
@@ -167,7 +158,7 @@ function render() {
     if (leftSysmon) sysmon.setActive(false);
     if (leftGcal) gcal.setActive(false);
     // After `mode = next`: cardShown can call render() again through the layout callback.
-    if (cardChanged) spotify.cardShown(next === "card");
+    if (cardChanged) { spotify.cardShown(next === "card"); music.cardShown(next === "card"); }
   }
 }
 
@@ -184,16 +175,16 @@ function setHover(on: boolean) {
     // Reset the id too: a stale id blocked every later close, and Mimi stayed open.
     clearTimeout(leaveTimer);
     leaveTimer = 0;
-    if (!S.hovered) { S.hovered = true; trace("hover", "on"); render(); }
+    if (!S.hovered) { S.hovered = true; render(); }
   } else if (S.hovered && !leaveTimer && !holding) {
     // Leaving does not close an open Mimi: only the owner closes it (a click on an empty part, see closeMimi).
-    leaveTimer = window.setTimeout(() => { leaveTimer = 0; S.hovered = false; trace("hover", "off"); render(); }, 450);
+    leaveTimer = window.setTimeout(() => { leaveTimer = 0; S.hovered = false; render(); }, 450);
   }
   // A "cursor is outside" signal in the middle of a press is stale or wrong for this press: keep the window as it is.
   // The release calls checkHover again (gesture.ts).
   if (holding) return;
   // Only take the mouse while the cursor is over Mimi; elsewhere clicks go to the desktop.
-  if (S.ignoring === on) { void setClickThrough(!on); trace("ignore", String(!on)); }
+  if (S.ignoring === on) { void setClickThrough(!on); }
 }
 
 function checkHover() {
@@ -210,18 +201,32 @@ function wake() {
 
 listen<{ x: number; y: number }>("cursor", ({ payload: { x, y } }) => {
   wake();
-  if (!glance.active()) look(x, y); // the eyes first look at a window that just opened
+  if (!glance.active() && !eyes.glancingAtKey()) look(x, y); // the eyes first look at a window that just opened
   S.lastCur = { x, y };
   checkHover();
   if (S.hovered && !S.tucked && S.mode !== "card" && S.mode !== "alarms" && S.mode !== "ring" && S.mode !== "spotify" && S.mode !== "spsetup" && S.mode !== "settings" && S.mode !== "convert" && S.mode !== "shelf" && S.mode !== "tour" && S.mode !== "ask" && S.mode !== "gcal" && S.mode !== "sysmon") pet.stroke(x);
 });
 
+let posAsk = 0, posBusy = false, posAt = -1e9;
+/** Players write the position only on play, pause and seek: ask Rust for the real one (media.rs, media_position). The newest answer for the same song wins. */
+function refreshPosition() {
+  const m = S.media;
+  if (!m || posBusy || performance.now() - posAt < 1000) return; // one call at a time, at most one a second
+  const ask = ++posAsk;
+  posBusy = true; posAt = performance.now();
+  invoke<number | null>("media_position").then((p) => {
+    if (ask !== posAsk || S.media !== m || p == null) return;
+    m.position = p; S.mediaAt = performance.now(); music.showLine();
+  }).catch(() => {}).finally(() => { posBusy = false; });
+}
 let gotMedia = false;
 const onMedia = (payload: Media | null) => {
   gotMedia = true;
   const wasPlaying = !!S.media?.playing;
+  if (payload?.playing && S.media && S.media.title !== payload.title) eyes.blink(180); // a new song: one blink
   if (S.media?.title !== payload?.title || S.media?.duration !== payload?.duration) seek.cancel(); // never seek the new song to an old time
   S.media = payload; S.mediaAt = performance.now();
+  if (payload?.playing) refreshPosition();
   spotify.setMedia(S.media);
   music.setMedia(S.media);
   music.showLine();
@@ -256,27 +261,23 @@ i18n.init(); // the static words first; everything below reads t()
 window.addEventListener("mimi-lang", () => { homefit.remeasure(); render(); });
 update.init();
 // Opening Settings (also from the tray) brings a tucked Mimi back, or the panel would stay hidden.
-settings.init({ layout: render, open: () => { if (S.tucked) gesture.setTucked(false, "panel"); S.open = true; } });
+settings.init({ layout: render, open: () => { if (S.tucked) gesture.setTucked(false); S.open = true; } });
 $("#home-set").addEventListener("click", () => settings.setActive(true));
-shelf.init({ layout: render, open: () => { if (S.tucked) gesture.setTucked(false, "panel"); S.open = true; }, checkHover, hovered: () => S.hovered, close: gesture.closeMimi, mode: () => S.mode });
+shelf.init({ layout: render, open: () => { if (S.tucked) gesture.setTucked(false); S.open = true; }, checkHover, hovered: () => S.hovered, close: gesture.closeMimi, mode: () => S.mode });
 $("#m-shelf").addEventListener("click", () => shelf.setActive(true));
 voice.init(mimi);
 spsetup.init({ layout: render, open: () => { S.open = true; }, done: () => { if (!settings.active()) spotmod.setActive(true); render(); } }); // from Settings: Back goes home
-function menuButtons() {
-  mMusic.style.display = S.media || daily.tile() ? "" : "none";
-  $("#m-music-sub").textContent = S.media ? t("home.now_playing") : daily.tile();
-  tiles = [...document.querySelectorAll<HTMLElement>(".menu .mtile")].filter((t) => !t.hidden && t.style.display !== "none").length;
-  document.querySelector(".menu")!.classList.toggle("two", tiles > 5); // 6 or more tiles: two rows (sysmon.css)
-  mSpot.querySelector("small")!.textContent = spotify.connected() ? t("home.your_player") : t("home.connect");
-}
 for (const b of document.querySelectorAll(".spot-open")) b.addEventListener("click", () => { spotmod.setActive(!spotmod.active()); S.open = true; render(); });
 music.init(render, currentPos);
+window.addEventListener("mimi-home-size", () => render()); // the menu card appeared or went
 seek.init(wave, {
   duration: () => S.media?.duration ?? 0, redraw: tick, released: checkHover,
   pressed: () => { if (!S.open) { S.open = true; render(); } }, // a press also keeps a new-song card open
   moved: (s) => { if (S.media) { S.media.position = s; S.mediaAt = performance.now(); music.showLine(); } },
 });
 alarm.init(render);
+strip.init({ layout: render });
+eyes.init();
 tell.init(() => S.tucked || ask.active() || settings.active()); // a weak notice must not replace an answer or a half-typed key
 breaktime.init({ layout: render, tucked: () => S.tucked });
 tour.init({ layout: render, tucked: () => S.tucked, before: () => settings.setActive(false) });
@@ -297,11 +298,10 @@ focusSettings.init();
 seasons.init();
 seasonsSettings.init();
 askSettings.init({ layout: render });
-gcal.init({ layout: render, open: () => { if (S.tucked) gesture.setTucked(false, "panel"); S.open = true; } });
+gcal.init({ layout: render, open: () => { if (S.tucked) gesture.setTucked(false); S.open = true; } });
 weatherSettings.init({ layout: render });
 status.init(render, () => S.tucked);
 pet.init(render);
 sleep.init();
 render();
 wake();
-trace("start", "tuck is not restored");

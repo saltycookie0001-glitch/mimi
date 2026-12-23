@@ -20,11 +20,16 @@ const row = $("#sp-row"), panel = $("#sp-panel"), list = $("#sp-list"), msg = $(
 const like = $("#sp-like"), shuffle = $("#sp-shuffle"), repeat = $("#sp-repeat"), more = $("#sp-more"), connectBtn = $("#sp-connect");
 
 let status: Status = { configured: false, connected: false };
+let queueN = 0; // length of the last loaded Up next list (0 = not loaded or empty)
+/** Songs in the last loaded queue, for the info line of the card. */
+export const queueCount = () => (status.connected ? queueN : 0);
 let isSpotify = false, trackKey = "", open = false, tab: Tab = "queue";
 let media: { title: string; app: string } | null = null, webMatch = false;
 // The Spotify mod (spotify-mode.ts) shows the row in its own panel: no media match needed then.
 let forced = false;
-const home = { parent: row.parentElement!, next: panel.nextSibling };
+// Where the row and the list live on the music card (the key pad grid and the card itself).
+const homeRow = { parent: row.parentElement!, next: row.nextSibling }, homePanel = { parent: panel.parentElement!, next: panel.nextSibling };
+const cardEl = document.querySelector("#card");
 const fromApp = () => !!media && media.app.toLowerCase().includes("spotify");
 let player = { uri: "", liked: false, shuffle: false, repeat: "off" };
 let onLayout = () => {};
@@ -44,15 +49,21 @@ const fail = (e: unknown) => say(te(e).slice(0, 80));
 // Spotify names its device types in English; these are the common ones.
 const DEVICE: Record<string, Key> = { Computer: "sp.dev_computer", Smartphone: "sp.dev_phone", Speaker: "sp.dev_speaker", Tablet: "sp.dev_tablet", TV: "sp.dev_tv" };
 
-/** Extra card height the Spotify parts need, for main.ts to size Mimi. */
+/** The Up next panel: 6 gap, 28 tabs, 2 whole rows of 36, 8 bottom padding (music.css, spot.css; the list snaps to whole rows). */
+export const PANEL_H = 6 + 28 + 72 + 8;
+
+/** Extra card height the Spotify parts need, for the size code (layout.ts). */
 export function extraHeight() {
   if (!isSpotify) return 0;
-  return 34 + (open && status.connected ? 196 : 0);
+  return (forced ? 34 : 0) + (open && status.connected ? PANEL_H : 0); // 34: the key row of the Spotify mod; the card keeps its keys in its own rows
 }
 
 function paint() {
   for (const b of document.querySelectorAll<HTMLElement>("#home .spot-open, #card .spot-open")) b.style.display = status.connected ? "" : "none";
   row.style.display = isSpotify ? "flex" : "none";
+  row.dataset.on = isSpotify ? "1" : ""; // music.css: on the card the row is part of the key pad grid
+  cardEl?.classList.toggle("k6", !forced && isSpotify && status.connected); // two rows of keys
+  cardEl?.classList.toggle("kc", !forced && isSpotify && !status.connected); // the Connect key sits in the top bar in place of the source chip
   for (const el of [like, shuffle, repeat, more]) el.style.display = status.connected ? "" : "none";
   connectBtn.style.display = status.connected ? "none" : "";
   like.classList.toggle("on", player.liked);
@@ -101,7 +112,7 @@ export function setMedia(m: { title: string; artist: string; app: string } | nul
   // it for that 0.9 s. Upgrade: compare the media session's playback source more closely.
   isSpotify = forced || fromApp() || webMatch;
   const key = m ? m.title + "\u001f" + m.artist : "";
-  if (key !== trackKey) { trackKey = key; refreshSoon(); if (open) loadTab(); }
+  if (key !== trackKey) { trackKey = key; queueN = 0; window.dispatchEvent(new Event("mimi-queue")); refreshSoon(); if (open) loadTab(); }
   if (was !== isSpotify) paint();
 }
 
@@ -140,7 +151,10 @@ async function loadTab() {
     const rows: HTMLElement[] = [];
     if (tab === "queue") {
       const q = await api("GET", "/me/player/queue");
-      for (const t of (q?.queue ?? []).slice(0, 12)) rows.push(item(t.name, artists(t), t.album?.images ?? t.images));
+      const items: any[] = q?.queue ?? [];
+      queueN = items.length;
+      window.dispatchEvent(new Event("mimi-queue")); // the card's info line shows the count
+      for (const t of items.slice(0, 12)) rows.push(item(t.name, artists(t), t.album?.images ?? t.images));
     } else if (tab === "playlists") {
       const r = await api("GET", "/me/playlists?limit=30");
       for (const p of r?.items ?? []) {
@@ -214,9 +228,8 @@ export const sync = () => refreshSoon(300);
 /** Moves the row and the list panel into `parent` (the Spotify mod), or back to the card (null). */
 export function mount(parent: HTMLElement | null) {
   forced = !!parent;
-  const to = parent ?? home.parent, before = parent ? null : home.next;
-  to.insertBefore(row, before);
-  to.insertBefore(panel, before);
+  if (parent) { parent.insertBefore(row, null); parent.insertBefore(panel, null); }
+  else { homeRow.parent.insertBefore(row, homeRow.next); homePanel.parent.insertBefore(panel, homePanel.next); }
   isSpotify = forced || fromApp() || webMatch;
   if (forced) refreshSoon(0);
   else open = false;

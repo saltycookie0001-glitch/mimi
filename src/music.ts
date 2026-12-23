@@ -2,13 +2,14 @@
 // and mouse-wheel volume. Works for any player that shows in the Windows media session.
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { S } from "./state";
+import * as eyes from "./eyes";
 
 type Track = { title: string; artist: string; playing: boolean; duration: number; art: string };
 type Line = { t: number; text: string };
 
 const $ = <T extends HTMLElement>(s: string) => document.querySelector(s) as T;
-const mimi = $("#mimi"), faceWrap = $(".face-wrap"), lyricEl = $("#lyric"), miniTitle = $("#mini-title");
-const eqBars = [...document.querySelectorAll<HTMLElement>(".eq i")];
+const mimi = $("#mimi"), faceWrap = $(".face-wrap"), lyricEl = $("#lyric");
 
 let onLayout = () => {};
 let position = () => 0;
@@ -16,13 +17,27 @@ let track: Track | null = null, trackKey = "", artSrc = "";
 let color: string | null = null;
 let lines: Line[] = [], lineIdx = -1;
 let popUntil = 0, popTimer = 0, settleTimer = 0;
+const volRead = $("#c-vol");
+
+/** The card shows the Windows volume ("vol 42"). Read it when the card opens; the wheel updates it. */
+function showVol(v: number) {
+  volRead.hidden = !(v >= 0);
+  if (v >= 0) volRead.querySelector("b")!.textContent = String(Math.round(v * 100));
+}
+export function cardShown(on: boolean) {
+  if (on) invoke<number>("volume_get").then(showVol, () => { volRead.hidden = true; });
+}
+
+/** The card shows its lyric bar only for a song with lyrics (main.ts sizes the card). */
+export const hasLyrics = () => lines.length > 0;
 
 /** Album color for the mini and card modes, or null to keep the default. */
 export const accent = () => color;
 /** True for a moment after the song changes: main.ts then shows the card. */
 export const popping = () => performance.now() < popUntil;
-/** Extra card height for the lyric line. */
-export const extraHeight = () => (lines.length ? 22 : 0);
+/** What the strip shows as title: the sung line while singing, else the song title. */
+let stripLine = { text: "", lyric: false };
+export const miniLine = () => stripLine;
 
 export function init(layout: () => void, pos: () => number) {
   onLayout = layout;
@@ -126,33 +141,42 @@ export function showLine() {
     lyricEl.animate([{ opacity: 0, transform: "translateY(4px)" }, { opacity: 1, transform: "none" }], { duration: 250, easing: "ease-out" });
   }
   // The small island shows the lyric line while singing, and the title between lines.
-  const mini = lines.length && text && text !== "♪" ? text : (track?.title ?? "");
-  if (miniTitle.textContent !== mini) miniTitle.textContent = mini;
+  const lyric = !!(lines.length && text && text !== "♪"), mini = lyric ? text : (track?.title ?? "");
+  if (stripLine.text !== mini || stripLine.lyric !== lyric) { stripLine = { text: mini, lyric }; window.dispatchEvent(new Event("mimi-line")); }
 }
 setInterval(() => { if (lines.length) showLine(); }, 200);
 
 // ---- dance to the real sound ----
 let target = 0, lvl = 0, lastLevelAt = 0, raf = 0;
+// No frame is asked for while tucked or hidden: the next level event starts the loop again.
+const wake = () => { if (!raf && !S.tucked && !document.hidden) raf = requestAnimationFrame(frame); };
+// The next frame after a 30 ms wait: a rAF on every vsync (144 Hz screens) would run the whole render pipeline just to skip it.
+const later = (ms: number) => { raf = window.setTimeout(() => { raf = 0; wake(); }, ms); };
 listen<number>("level", ({ payload }) => {
   target = Math.min(1, payload * 1.6);
   if (payload > 0) lastLevelAt = performance.now();
-  if (!raf) raf = requestAnimationFrame(frame);
+  wake();
 });
+let lastFrame = 0;
 function frame() {
   raf = 0;
+  if (S.tucked || document.hidden) return; // nothing to show: the next level event starts it again
+  const nowT = performance.now();
+  if (nowT - lastFrame < 30) { later(30 - (nowT - lastFrame)); return; } // 30 fps is enough for the meters and the bob
+  lastFrame = nowT;
   const live = !!track?.playing && performance.now() - lastLevelAt < 1500;
   mimi.classList.toggle("live", live);
   lvl += (target - lvl) * 0.35;
   if (!live) {
     faceWrap.style.translate = faceWrap.style.scale = "";
-    for (const b of eqBars) b.style.height = "";
+    eyes.beat(0);
     return;
   }
+  eyes.beat(lvl);
+  if (mimi.dataset.eye === "meter") { faceWrap.style.translate = faceWrap.style.scale = ""; later(30); return; } // the meters replace the bounce
   faceWrap.style.translate = `0 ${(-lvl * 4).toFixed(1)}px`;
   faceWrap.style.scale = (1 + lvl * 0.1).toFixed(3);
-  const t = performance.now() / 90;
-  eqBars.forEach((b, i) => (b.style.height = (3 + lvl * 11 * (0.6 + 0.4 * Math.abs(Math.sin(t + i * 1.7)))).toFixed(1) + "px"));
-  raf = requestAnimationFrame(frame);
+  later(30);
 }
 
 // A switch knob stretches while it slides (squash.css); the flag clears when the animation ends.
@@ -174,6 +198,8 @@ mimi.addEventListener("wheel", (e) => {
   wheelAt = now;
   invoke<number>("volume_step", { delta: e.deltaY < 0 ? 0.04 : -0.04 }).then((v) => {
     if (v < 0) return;
+    showVol(v);
+    window.dispatchEvent(new CustomEvent("mimi-volume", { detail: v })); // strip.ts shows the volume strip
     mimi.style.setProperty("--vol", v.toFixed(2));
     mimi.dataset.vol = Math.round(v * 100) + "%";
     mimi.classList.add("vol");

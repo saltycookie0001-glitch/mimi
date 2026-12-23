@@ -1,8 +1,5 @@
-/* Eye colour (eyecolor.ts): --eye-user is set on #anchor; a ringing alarm and a near warning keep their own colour */
-.eye { background: var(--eye-user, var(--accent)); border-color: var(--eye-user, var(--accent)); }
-.m-happy .eye { background: transparent; }
+/* Eye colour (eyecolor.ts): --eye-user is set on #anchor. In the Kiln look the beads stay dark: the colour tints the mood light (--lamp in styles.css) and the "z". A ringing alarm and a near warning keep their own colour */
 .zz { color: var(--eye-user, var(--accent)); }
-#mimi::after { background: var(--eye-user, var(--accent)); }
 #mimi.ringing, #mimi.near { --eye-user: var(--accent); }
 .swatches { display: flex; gap: 7px; flex-shrink: 0; }
 .swatch { width: 18px; height: 18px; padding: 0; border: 0; border-radius: 50%; background: var(--sw); cursor: pointer; transition: transform .15s var(--spring), box-shadow .15s; }

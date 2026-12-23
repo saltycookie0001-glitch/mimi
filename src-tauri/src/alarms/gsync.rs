@@ -4,7 +4,8 @@
 
 use super::{changed, store, Alarm, APP};
 use crate::gcal::sync::{self, AlarmEvent};
-use serde_json::Value;
+#[cfg(any(debug_assertions, feature = "testhooks"))]
+use serde_json::Value; // only the test hook alarm_gprobe needs it
 use std::sync::LazyLock;
 use tauri::AppHandle;
 
@@ -92,11 +93,9 @@ pub fn forget_event(alarm_id: String, gid: String) {
     }
 }
 
-/// Test hook (debug builds and --features testhooks only): the events that carry this alarm id (title, start, rule).
+/// Test hook (compiled only in debug builds and with --features testhooks, like testemits): the events that carry this alarm id (title, start, rule).
+#[cfg(any(debug_assertions, feature = "testhooks"))]
 #[tauri::command]
 pub async fn alarm_gprobe(app: AppHandle, id: String) -> Result<Vec<Value>, String> {
-    if !cfg!(any(debug_assertions, feature = "testhooks")) {
-        return Err("Not available.".into());
-    }
     sync::find(&app, &id).await
 }

@@ -10,9 +10,7 @@ export const WEEKDAYS = [1, 2, 3, 4, 5];
 /** Day circles start on Monday; stored days count from Sunday = 0. */
 export const CIRCLE_ORDER = [1, 2, 3, 4, 5, 6, 0];
 export const MAX_DAY = 13; // a one-off alarm can be set two weeks ahead
-export const SLIDE_AT = 0.85; // the knob must pass this share of the track
 export const SNOOZE_MIN = 5; // the ring's Snooze button
-export const HOLD_MS = 1000; // keyboard: hold Enter or Space this long
 
 export const p2 = (n: number) => String(n).padStart(2, "0");
 export const isOn = (a: Alarm) => !a.off;
@@ -76,6 +74,10 @@ export function targetAt(mins: number, dayOff: number, days: number[], now = new
   return d.getTime();
 }
 
-// ---- slide to stop ----
-export const slideDone = (x: number, max: number) => max > 0 && x / max >= SLIDE_AT;
-export const holdProgress = (elapsedMs: number) => Math.min(1, Math.max(0, elapsedMs / HOLD_MS));
+/** The countdown on the menu card: hours and minutes under 100 hours, then whole days ("3d"). */
+export const HOME_DAYS_AT = 100 * 60; // minutes
+export function homeCountdown(min: number): { text: string; days: boolean } {
+  const m = Math.max(0, Math.floor(min));
+  if (m >= HOME_DAYS_AT) return { text: Math.floor(m / 1440) + "d", days: true };
+  return { text: p2(Math.floor(m / 60)) + ":" + p2(m % 60), days: false };
+}

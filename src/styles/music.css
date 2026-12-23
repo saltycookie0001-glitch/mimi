@@ -1,0 +1,106 @@
+/* Music card, Kiln Soft look: top bar (source chip, face, small keys) 56, cover + title + key row 112, seek groove 40, lyric bar 36 only for a song with lyrics (220 without, 248 with).
+   Nothing plays: 470 x 96 nap state. Colours and shadows from tokens.css; only transform and opacity move. */
+#card .cd { position: relative; }
+.cd-top { height: 56px; display: flex; align-items: center; gap: 8px; }
+#card-empty .chip-s { display: inline-flex; align-items: center; gap: 6px; line-height: 16px; padding: 0 12px 0 10px; }
+#card .cd-side { display: flex; align-items: center; gap: 6px; margin-left: auto; min-width: 0; }
+/* small calm keys: clay capsules, a dim icon that wakes on hover */
+#card .cd-side .btn { width: 28px; height: 28px; color: var(--dim); background: var(--hl), var(--clay); box-shadow: var(--puff-s); }
+#card .cd-side .btn:hover { color: var(--txt); background: var(--hl), var(--raised); }
+#card .cd-side .btn svg { width: 14px; height: 14px; }
+#card #c-info:disabled { cursor: default; }
+#card #c-info:not(:disabled):hover { background: var(--hl), var(--raised); }
+#card.kc #c-info { display: none; } /* not connected: the Connect key takes the chip's place */
+/* one small chip: [headphone battery or speaker value | moon (sleep timer)]. The top bar has three items: this chip, Alarm, Convert. */
+#card .vs { display: flex; align-items: center; height: 28px; padding: 0 3px; border-radius: 14px; background: var(--hl), var(--clay); box-shadow: var(--puff-s); }
+#card .vs .vol-read:not([hidden])::after, #card .vs #c-hp:not(:empty)::after { content: ""; flex: none; width: 2px; height: 14px; margin-left: 6px; border-radius: 1px; background: var(--groove); box-shadow: var(--press); } /* the divider before the moon */
+#card .vs .vol-read, #card .vs #c-hp { padding: 0 6px; }
+#card #c-hp { height: 24px; font-size: 12px; background: none; box-shadow: none; }
+#card #c-hp:empty { display: none; }
+#card #c-hp:not(:empty) ~ #c-vol { display: none; } /* the headphone battery and the volume share one slot */
+#card .vs #c-sleep { width: auto; height: 24px; min-width: 24px; padding: 0 6px; gap: 4px; border-radius: 12px; background: none; box-shadow: none; font: 700 12px/16px var(--sans); }
+#card .vs #c-sleep b:empty { display: none; }
+#card .vs #c-sleep.on { color: var(--am); }
+
+/* cover: a raised clay plate with a warm art window */
+#card .cd-main { display: flex; gap: 16px; height: 112px; }
+#card .cover { width: 112px; height: 112px; border-radius: 28px; background: var(--hl), var(--raised); box-shadow: var(--puff); }
+#card .cover::before { content: ""; position: absolute; inset: 6px; border-radius: 22px; background: linear-gradient(#FFEFD2 0, #FFD69A 52%, #FFB066 100%); }
+#card .cover::after { content: ""; position: absolute; inset: 6px; border-radius: 22px; box-shadow: inset 0 2px 3px rgba(0, 0, 0, .3); pointer-events: none; }
+#card .cover svg { position: absolute; left: 50%; top: 50%; width: 32px; height: 32px; margin: -16px 0 0 -16px; color: var(--cocoa); opacity: .45; }
+#card .cover img { inset: 6px; width: calc(100% - 12px); height: calc(100% - 12px); border-radius: 22px; }
+#card .cd-col { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+#card #c-title { margin-top: 4px; font: 800 24px/32px var(--serif); font-variation-settings: var(--soft); color: var(--txt); }
+#card.k6 #c-title { margin-right: 40px; } /* room for Like */
+#card #c-sub { margin-top: 2px; font: 600 14px/18px var(--sans); }
+
+/* keys: raised clay rounds; Play is the one amber jelly key; a key that is on is pressed in with an amber icon */
+#card .cd-ctl { margin-top: auto; height: 48px; display: grid; grid-template-columns: 36px 40px 48px 40px 36px; justify-content: space-between; align-items: center; }
+#card .cd-ctl > .btn, #card #sp-shuffle, #card #sp-repeat { grid-row: 1; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; color: var(--txt); background: var(--hl), var(--raised); box-shadow: var(--puff-s); }
+#card .cd-ctl > .btn { width: 40px; height: 40px; box-shadow: var(--puff); }
+#card #sp-shuffle, #card #sp-repeat { width: 36px; height: 36px; }
+#card .cd-ctl > .btn.main { width: 48px; height: 48px; color: var(--cocoa); background: var(--jelly); box-shadow: var(--jk); }
+#card .cd-ctl > .btn svg, #card #sp-shuffle svg, #card #sp-repeat svg { width: 18px; height: 18px; }
+#card .cd-ctl > .btn.main svg { width: 20px; height: 20px; }
+#card [data-act="prev"] { grid-column: 2; } #card [data-act="toggle"] { grid-column: 3; } #card [data-act="next"] { grid-column: 4; }
+#card #sp-shuffle { grid-column: 1; } #card #sp-repeat { grid-column: 5; }
+#card .cd-ctl > .btn:not(.main):hover, #card #sp-shuffle:hover, #card #sp-repeat:hover, #card #sp-like:hover, #card #sp-more:hover { color: var(--txt); background: var(--hl), #5A4238; }
+#card .cd-ctl > .btn.main:hover { background: var(--jelly); }
+#card #sp-row[data-on="1"] { display: contents !important; }
+#card #sp-row:not([data-on="1"]) { display: none !important; }
+#card #sp-like.on, #card #sp-shuffle.on, #card #sp-repeat.on, #card #sp-more.on { color: var(--am); background: var(--groove); box-shadow: var(--press); }
+#card #sp-msg, #card #sp-connect, #card #sp-more, #card #sp-like { position: absolute; }
+#card #sp-like { right: 0; top: 60px; width: 32px; height: 32px; padding: 0; border-radius: 50%; color: var(--txt); background: var(--hl), var(--raised); box-shadow: var(--puff-s); }
+#card #sp-like svg { width: 16px; height: 16px; }
+#card #sp-more { left: 50%; margin-left: -14px; top: 192px; width: 28px; height: 16px; min-width: 0; padding: 0; border-radius: 8px; color: var(--txt); background: var(--hl), var(--raised); box-shadow: var(--puff-s); }
+#card #sp-more span { display: none; }
+#card #sp-more svg { width: 12px; height: 12px; }
+#card #sp-more::before { content: ""; position: absolute; inset: -4px -2px; } /* hit area 32 x 24 around the small pill */
+/* Spotify not connected: one small amber Connect key in the top bar, where the source chip would be */
+#card #sp-connect { left: 0; top: 12px; height: 32px; max-width: 168px; padding: 0 14px; border-radius: 16px; font: 700 12px/32px var(--sans); color: var(--cocoa); background: var(--jelly); box-shadow: var(--jk-s); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; cursor: pointer; }
+/* messages and the Up next key sit under the seek groove, in the middle between the two times */
+#card #sp-msg { left: 80px; right: 80px; top: 192px; height: 16px; line-height: 16px; text-align: center; font-size: 12px; z-index: 2; }
+#card #sp-msg:empty { display: none; }
+#card #sp-msg:not(:empty) ~ #sp-more { visibility: hidden; }
+
+/* seek groove: the fill slides inside a clip, the knob rides a track (transform only). seek.ts reads the whole bar width */
+#card .cd-seek { margin-top: 4px; height: 36px; }
+.wave { position: relative; height: 20px; touch-action: none; }
+.wave::before { content: ""; position: absolute; left: 0; right: 0; top: 4px; height: 12px; border-radius: 6px; background: var(--groove); box-shadow: var(--press); }
+.wave .gc { position: absolute; left: 2px; right: 2px; top: 6px; height: 8px; border-radius: 4px; overflow: hidden; }
+.wave .gf { position: absolute; inset: 0; border-radius: 4px; background: linear-gradient(#FFC456, #FFAA14); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45); transform: translateX(calc((var(--p, 0) - 1) * 100%)); }
+.wave .gt { position: absolute; left: 2px; right: 2px; top: 0; bottom: 0; transform: translateX(calc(var(--p, 0) * 100%)); }
+.wave .gk { position: absolute; top: -2px; left: -12px; width: 24px; height: 24px; border-radius: 50%; background: radial-gradient(80% 70% at 30% 20%, #fff, rgba(255, 255, 255, 0) 60%), var(--cream);
+  box-shadow: inset 0 -2px 0 rgba(150, 110, 80, .3), 0 2px 0 #17100D, 0 3px 4px rgba(0, 0, 0, .3); }
+.wave.seeking .gk { transform: scale(1.1); }
+#card .tms { display: flex; justify-content: space-between; font: 600 12px/16px var(--sans); color: var(--dim); }
+#card #c-pos { color: var(--txt); }
+
+/* lyric bar: only for a song with lyrics. A groove line, then the sung line (no lyrics: no bar, the card is 28 px shorter, layout.ts) */
+#card .cd-bot { display: none; position: relative; align-items: center; gap: 12px; height: 36px; padding-top: 4px; }
+.has-lyrics #card .cd-bot { display: flex; }
+#card .cd-bot::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 4px; border-radius: 2px; background: var(--groove); box-shadow: var(--press); }
+#card .lyr { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; color: var(--am); font: 700 13px/16px var(--sans); }
+#card .lyr svg { flex: none; width: 16px; height: 16px; }
+#card .lyric { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vol-read:not([hidden]) { display: flex; align-items: center; gap: 4px; font: 600 12px/16px var(--sans); color: var(--dim); }
+.vol-read svg { width: 14px; height: 14px; color: var(--am); }
+.vol-read b { color: var(--txt); }
+
+/* Up next, Playlists, Devices: tabs 28, 2 whole rows of 36 (the list snaps to rows), 8 bottom padding = spotify.ts PANEL_H */
+#card #sp-panel { margin-top: 6px; padding-bottom: 8px; }
+#card .tabs { margin-bottom: 0; height: 28px; align-items: center; }
+#card .tabs button { height: 24px; padding: 0 12px; border-radius: 12px; font: 700 12px/16px var(--sans); }
+#card #sp-list { height: 72px; }
+
+/* nothing plays: 470 x 96, sleepy face, one mould line and one amber key */
+#card-empty { display: none; }
+#card.nap .cd, #card.nap #sp-panel { display: none !important; }
+#card.nap #card-empty { display: block; }
+#card-empty .erow { display: flex; gap: 8px; height: 28px; }
+#card-empty .mould svg { flex: none; width: 16px; height: 16px; }
+#card-empty .mould span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 13px/16px var(--sans); color: #E3CEBF; }
+#card-empty .jkb { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px 0 8px; border: 0; border-radius: 14px; font: 700 13px/16px var(--sans); white-space: nowrap; color: var(--cocoa); background: var(--jelly); box-shadow: var(--jk-s); cursor: pointer; }
+#card-empty .jkb svg { width: 14px; height: 14px; }
+#card-empty .jkb:active { transform: scale(.96); }
+#card-empty button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

@@ -1,0 +1,52 @@
+/* Live strip (strip.ts): the 324 x 44 Kiln pill. Three slots: text | face | time or keys. The face plate (62 x 30) is centred over the middle slot.
+   Kinds: music, alarm, timer (LED time window), volume. */
+#mimi[data-mode="mini"] { padding: 0 8px; background: linear-gradient(var(--band) 0, var(--ink) 18px); } /* no sheen here: the title fade below must match the body colour */
+#mimi[data-mode="mini"] > .face-wrap { position: absolute; left: 50%; top: 50%; margin: -15px 0 0 -31px; } /* 131 and 7 px: whole pixels */
+#mini { align-items: center; gap: var(--s2); min-width: 0; }
+.marqbox { flex: 0 0 115px; min-width: 0; height: 32px; display: flex; align-items: center; overflow: hidden; white-space: nowrap; position: relative; padding-left: 4px; }
+.marqbox .mq { flex: none; display: inline-flex; flex-direction: column; align-items: flex-start; }
+.marqbox b { font: 700 12px/16px var(--sans); color: var(--txt); }
+.marqbox .dim { font: 600 12px/14px var(--sans); color: var(--dim); }
+.marqbox .lyr { font: 600 12px/16px var(--sans); color: var(--am); }
+.marqbox .acc { font: 600 12px/14px var(--sans); color: var(--am); font-variant-numeric: tabular-nums; }
+.marqbox.marq::after { content: ""; position: absolute; inset: 0 0 0 auto; width: 16px; background: linear-gradient(90deg, rgba(42, 29, 25, 0), #2B1E1A); pointer-events: none; } /* a static fade, not a mask: a mask on a box with a moving child is re-composited every frame */
+.marqbox.marq.go .mq { animation: nmarq var(--dur, 6s) ease-in-out 2 alternate both; } /* out and back once, then it rests (marquee.ts adds .go on a new title and on hover); transform only, keyframes in home.css */
+.paused .marqbox .mq, .tucked .marqbox .mq { animation-play-state: paused; }
+#mini-r { flex: none; margin-left: auto; font: 600 12px/16px var(--sans); color: var(--dim); }
+/* alarm: the countdown is an amber clay chip. timer: the time left is an LED window (Doto dots in a dark well, baked glow) */
+#mini[data-kind="alarm"] #mini-r { height: 24px; padding: 0 10px; border-radius: 12px; font-weight: 700; line-height: 24px; color: var(--am); background: var(--hl), var(--clay); box-shadow: var(--puff-s); }
+#mini[data-kind="timer"] #mini-r { height: 30px; padding: 4.5px 3px; border-radius: 6px; font: 900 30px/.7 var(--dot); font-variation-settings: "ROND" 100; color: var(--am); background: var(--glow), var(--win); box-shadow: var(--well); }
+#mini-r .cl { display: inline-block; position: relative; width: .2em; height: .7em; vertical-align: top; }
+#mini-r .cl b { position: absolute; left: .0071em; top: .2071em; width: .0857em; height: .0857em; border-radius: 50%; background: currentColor; }
+#mini-r .cl b + b { top: .4071em; }
+/* music: thumbnail left (28, radius 8), the play key always on the right */
+#mini-cov { display: none; }
+#mini[data-kind="music"] #mini-cov { display: block; flex: none; position: relative; width: 28px; height: 28px; border-radius: 8px; background: var(--hl), var(--raised); box-shadow: var(--puff-s); }
+#mini-cov::before { content: ""; position: absolute; inset: 2px; border-radius: 6px; background: linear-gradient(#FFEFD2, #FFD69A 52%, #FFB066); box-shadow: inset 0 1px 2px rgba(0, 0, 0, .3); }
+#mini-cov img { position: absolute; inset: 2px; width: 24px; height: 24px; border-radius: 6px; object-fit: cover; opacity: 0; }
+#mini-cov.has-art img { opacity: 1; }
+#mini[data-kind="music"] .marqbox { flex-basis: 79px; padding-left: 0; }
+#mini-keys { display: none; flex: none; gap: var(--s2); }
+.sk { width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; background: var(--hl), var(--raised); color: var(--txt); box-shadow: var(--puff-s); cursor: pointer; }
+.sk:hover { background: var(--hl), #5A4238; }
+.sk.main:hover { background: var(--jelly); }
+.sk:active { transform: scale(.94); }
+.sk.main { background: var(--jelly); color: var(--cocoa); box-shadow: var(--jk-s); }
+.sk svg { width: 14px; height: 14px; }
+.sk:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#mini[data-kind="music"] #mini-keys { display: flex; }
+#mini .sk:not(.main) { display: none; } /* Previous and Next show on hover or keyboard focus, left of the play key (no second play key) */
+#mimi.hov #mini[data-kind="music"] .sk:not(.main), #mini[data-kind="music"]:focus-within .sk:not(.main) { display: grid; }
+#mimi.hov #mini[data-kind="music"] #mini-r, #mini[data-kind="music"]:focus-within #mini-r { display: none; }
+#mimi.hov #mini[data-kind="music"] #mini-keys, #mini[data-kind="music"]:focus-within #mini-keys { margin-left: auto; }
+/* volume: icon + bar in the left slot, the number in the right slot */
+#mini[data-kind="volume"] #mini-vol { display: contents; color: var(--dim); }
+#mini-vol { display: none; }
+#mini-vol svg { flex: none; width: 16px; height: 16px; color: var(--am); }
+#mini-vol b { flex: none; margin-left: auto; min-width: 24px; text-align: right; font-size: 14px; color: var(--txt); }
+.vbar { flex: 0 0 91px; height: 12px; border-radius: 6px; background: var(--groove); box-shadow: var(--press); padding: 2px; overflow: hidden; }
+.vbar i { display: block; height: 100%; border-radius: 4px; background: linear-gradient(#FFC456, #FFAA14); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45); transform-origin: left center; transform: scaleX(var(--v, .5)); }
+#mini[data-kind="volume"] .marqbox, #mini[data-kind="volume"] #mini-r { display: none; }
+/* the strip shows the volume itself: no second bar on the mood light */
+#mimi[data-mode="mini"].vol::after { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .marqbox.marq.go .mq { animation: none; } .sk:active { transform: none; } }

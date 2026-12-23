@@ -1,24 +1,47 @@
-/* Alarm list (alarm-list.ts): "Next alarm" card, Later rows, calendar row */
+/* Alarm list (alarm-list.ts), Kiln Soft: top bar (armed chip, face, New alarm key) 56, next-alarm card 84 with an LED time window, clay rows 38 with amber switches, More row 24, calendar row 30.
+   The sizes here must match TOP, HERO, ROW, RGAP, FOOT, CAL, GAP and PAD in alarm-list.ts. */
 #alarms [hidden] { display: none !important; }
-.al-cap { font-size: 11px; font-weight: 600; color: var(--dim); line-height: 14px; }
-#al-hero { display: flex; align-items: center; gap: 16px; height: 84px; padding: 0 16px; border-radius: 16px; background: #ffffff0D; }
-.al-hl { flex: none; }
-.al-big { display: block; padding: 0; border: 0; background: none; color: var(--accent); font: 800 44px/48px Nunito, sans-serif; font-variant-numeric: tabular-nums; cursor: pointer; border-radius: 8px; }
-.al-big:active { transform: scale(1.04, .94); }
-#al-h-in { font-size: 20px; font-weight: 800; line-height: 24px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-html[lang="az"] #al-h-in { font-size: 18px; } /* "1 saat 47 dəq sonra" is longer than the en and ru texts */
-#al-head { height: 28px; margin-top: 8px; }
-#al-new { height: 28px; border-radius: 14px; padding: 0 12px; color: var(--txt); }
-#al-msg { font-size: 11px; text-align: right; }
-#al-later { overflow-y: auto; scrollbar-width: thin; scrollbar-color: #ffffff22 transparent; margin-top: 8px; }
-.al-row { display: flex; align-items: center; gap: 12px; height: 36px; padding-right: 8px; }
-.al-open { flex: 1; min-width: 0; height: 36px; display: flex; align-items: center; gap: 12px; padding: 0 8px; border: 0; border-radius: 10px; background: none;
-  color: var(--txt); font: inherit; text-align: left; cursor: pointer; }
-.al-open:hover { background: #ffffff0D; }
-.al-open:active { transform: scale(1.02, .94); }
+#al-armed:empty { display: none; }
+.chip-s:has(#al-armed:empty) { display: none; }
+#al-empty { height: 28px; flex: none; }
+#al-empty svg { flex: none; width: 16px; height: 16px; }
+#al-later-cap { font: 600 13px/16px var(--sans); color: var(--dim); }
+#al-hero { display: flex; align-items: center; gap: 16px; height: 72px; padding: 0 16px; }
+.al-big { flex: none; display: flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; color: var(--am); cursor: pointer; border-radius: 12px; }
+.al-big .lw { --fs: 48px; }
+.al-big:active { transform: scale(1.03, .96); }
+.ampm { font: 700 12px/16px var(--sans); color: var(--dim); }
+.al-hn { min-width: 0; }
+#al-h-sub { font: 800 24px/28px var(--serif); font-variation-settings: var(--soft); color: var(--txt); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.al-chips { display: flex; gap: 8px; margin-top: 6px; min-width: 0; }
+.al-cb, .al-tag { display: block; line-height: 24px; height: 24px; /* block, not flex: a flex box drops the spaces around the number spans (mono.ts) */ padding: 0 10px; border-radius: 12px; font: 700 12px/16px var(--sans); white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.al-cb { flex: none; max-width: 100%; color: var(--cocoa); background: var(--crk); box-shadow: var(--crs); }
+.al-cb:empty { display: none; }
+.al-tag { flex: 0 1 auto; display: block; line-height: 24px; color: var(--txt); background: var(--hl), var(--raised); box-shadow: var(--puff-s); }
+.al-tag[hidden] { display: none; }
+#al-later { grid-template-columns: minmax(0, 1fr); padding-bottom: 4px; margin: var(--s2) 0 -4px; /* room for the 3 px key shadow of the last row */ overflow-y: auto; scrollbar-width: none; display: grid; gap: 4px; align-content: start; }
+#al-later:empty { display: none; }
+.al-row { display: flex; align-items: center; gap: var(--s3); height: 44px; padding: 0 12px 0 0; border-radius: 16px; background: var(--hl), var(--clay); box-shadow: var(--puff-s); }
+.al-open { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 16px; padding: 0 0 0 16px; border: 0; border-radius: 16px; background: none; color: var(--txt); font: inherit; text-align: left; cursor: pointer; }
+.al-open:hover { background: var(--fill); }
+.al-open:active { transform: scale(1.01, .96); }
 .al-open:focus-visible, .al-big:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.al-t { flex: none; width: 44px; font-size: 14px; font-weight: 800; color: var(--accent); font-variant-numeric: tabular-nums; }
-.al-n { flex: 1; min-width: 0; font-size: 12px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.al-n small { font-size: 12px; font-weight: 600; color: var(--dim); }
-.al-row.off .al-t, .al-row.off .al-n { color: var(--dim); }
-@media (prefers-reduced-motion: reduce) { .al-big:active, .al-open:active { transform: none; } }
+/* the time is dough: cream Fraunces with a stacked shadow, as in the mockup */
+.al-t { flex: none; min-width: 64px; font: 800 22px/26px var(--serif); font-variation-settings: var(--soft); font-variant-numeric: lining-nums tabular-nums; color: #FFF3E4; text-shadow: 0 1px 0 #C98F68, 0 2px 0 #24160F; }
+.al-t .ampm { font: 700 11px/14px var(--sans); margin-left: 3px; text-shadow: none; }
+.al-x { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; }
+.al-n { display: block; font: 700 14px/18px var(--sans); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.al-m { display: block; font: 600 12px/14px var(--sans); color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.al-m:empty { display: none; }
+.al-m::first-letter, .al-tag::first-letter { text-transform: uppercase; } /* "weekdays" to "Weekdays", never the middle of a phrase */
+.al-row.off .al-t, .al-row.off .al-n, .al-row.off .al-m { color: var(--dim); text-shadow: none; }
+#al-head:has(#al-more[hidden]):has(#al-msg:empty) { display: none; }
+#al-head { height: 24px; margin-top: var(--s2); gap: var(--s2); }
+#al-msg { font-size: 12px; text-align: left; }
+#al-more { height: 24px; padding: 0 var(--s2); color: var(--dim); font-size: 13px; gap: var(--s1); }
+#al-more svg { width: 14px; height: 14px; transition: transform .2s; }
+#al-more[aria-expanded="true"] svg { transform: rotate(-90deg); }
+.al-cal { margin-top: var(--s2); height: 28px; padding: 0 4px; }
+.al-cal .t2 { flex-shrink: 1; min-width: 0; font-size: 12px; }
+.al-cal .chip { margin-left: auto; }
+@media (prefers-reduced-motion: reduce) { .al-big:active, .al-open:active { transform: none; } #al-more svg { transition: none; } }

@@ -58,7 +58,7 @@ function tell(text: string, stage: "soon" | "go", ms: number): boolean {
 /** The chip DOM is built once, so the fill can slide (CSS transition) when the level changes. */
 function paintHp(el: HTMLElement) {
   el.hidden = !hp;
-  el.title = hp ? hp.name : "";
+  if (hp) el.setAttribute("aria-label", hp.name); else el.removeAttribute("aria-label"); // no title: a tooltip at the right edge is cut by the window
   if (!hp) return;
   const fresh = !el.firstElementChild;
   if (fresh) el.innerHTML = HP_HTML; // constant markup; the device name only goes through `title`
@@ -76,7 +76,7 @@ function paintHp(el: HTMLElement) {
 
 function paint() {
   netEl.innerHTML = !net ? "" : !net.online ? ICON.off : net.kind === "wifi" ? ICON.wifi : ICON.wired;
-  netEl.title = !net ? "" : !net.online ? t("net.none") : net.kind === "wifi" ? t("net.wifi") : t("net.cable");
+  if (net) netEl.setAttribute("aria-label", !net.online ? t("net.none") : net.kind === "wifi" ? t("net.wifi") : t("net.cable")); else netEl.removeAttribute("aria-label");
   netEl.hidden = !net;
   netEl.classList.toggle("bad", offline());
   for (const el of hpEls) paintHp(el);

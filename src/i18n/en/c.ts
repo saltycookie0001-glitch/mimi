@@ -50,6 +50,7 @@ export const enC = {
   "whatsnew.n_0_3_0": "Calendar by private link",
   "whatsnew.n_0_3_1": "Azerbaijani language",
   "whatsnew.n_0_3_2": "Reliable Windows autostart",
+  "whatsnew.n_1_0_0": "New Kiln Soft look",
   "seasons.birthday": "Happy birthday! 🎂",
   "seasons.newyear": "Happy New Year! 🎉",
   "pcmood.busy": "Busy PC: CPU {n}%",

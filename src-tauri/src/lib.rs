@@ -41,7 +41,6 @@ mod system;
 #[cfg(any(debug_assertions, feature = "testhooks"))]
 mod testemits;
 mod tour;
-mod trace; // ponytail: temporary diagnostics (trace.rs)
 mod whatsnew;
 mod winwatch;
 
@@ -263,9 +262,9 @@ pub fn run() {
         .manage(shelf::Shelf::default())
         .invoke_handler(tauri::generate_handler![
             media_control,
-            trace::dbg_transition,
             system::set_click_through,
             media::media_now,
+            media::media_position,
             lang::lang_os,
             lang::lang_set,
             audio::volume_step,
@@ -278,6 +277,7 @@ pub fn run() {
             alarms::cmd::alarm_delete,
             alarms::cmd::alarm_snooze,
             alarms::gsync::alarm_gsync,
+            #[cfg(any(debug_assertions, feature = "testhooks"))]
             alarms::gsync::alarm_gprobe,
             alarms::cmd::alarm_update,
             alarms::cmd::alarm_set_off,
@@ -372,7 +372,6 @@ pub fn run() {
         ])
         .setup(move |app| {
             let win = app.get_webview_window("main").expect("main window is in tauri.conf.json");
-            trace::init(app.handle());
             place_window(&win)?;
             win.set_ignore_cursor_events(true)?;
             win.show()?;

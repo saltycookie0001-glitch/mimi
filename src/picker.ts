@@ -22,7 +22,7 @@ export const busy = () => eye;
 const history = () => parseHistory(prefs.getStr("picks", "[]"));
 function tip() {
   const h = history();
-  chip.title = h.length ? t("picker.tip_last", { list: h.join(", ") }) : t("picker.tip");
+  chip.setAttribute("aria-label", h.length ? t("picker.tip_last", { list: h.join(", ") }) : t("picker.tip")); // not a title: a tooltip at the right edge is cut by the window
 }
 
 async function done(hex: string) {

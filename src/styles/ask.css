@@ -5,7 +5,7 @@
   white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; scrollbar-width: auto; }
 #ak-out::-webkit-scrollbar { width: 4px; }
 #ak-out::-webkit-scrollbar-thumb { background: #ffffff2e; border-radius: 2px; }
-#ak-out.bad { color: #FF8A8A; }
+#ak-out.bad { color: var(--bad); }
 #ak-bar { margin-top: 8px; }
 .dots { display: inline-flex; align-items: center; gap: 6px; height: 17px; }
 .dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); animation: dot 1.8s ease-in-out infinite; }

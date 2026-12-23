@@ -29,7 +29,7 @@ static OWN: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
 /// True while a full-screen app, game or presentation covers Mimi's monitor.
 #[cfg(windows)]
 pub fn fullscreen_now() -> bool {
-    OWN.get().is_some_and(|&own| fullscreen_why(own).is_some())
+    OWN.get().is_some_and(|&own| covers_screen(own))
 }
 
 #[cfg(not(windows))]
@@ -48,9 +48,9 @@ pub fn set_click_through(win: WebviewWindow, on: bool) {
 
 fn apply_click_through(win: &WebviewWindow) {
     let want = WANT_IGNORE.load(SeqCst);
-    match win.set_ignore_cursor_events(want) {
-        Ok(()) => GIVEN_IGNORE.store(want, SeqCst),
-        Err(e) => crate::trace::log_line(&format!("rust click-through failed want={want}: {e}")),
+    // On an error GIVEN_IGNORE stays as it was: the drift check in the watcher sees it and tries again.
+    if win.set_ignore_cursor_events(want).is_ok() {
+        GIVEN_IGNORE.store(want, SeqCst);
     }
 }
 
@@ -108,46 +108,41 @@ pub fn spawn_fullscreen_watch(win: WebviewWindow) {
     }
     thread::spawn(move || {
         let (started, fake, legacy) = (Instant::now(), hook!("MIMI_TEST_FULLSCREEN"), hook!("MIMI_TEST_LEGACY_HIDE").is_some());
-        let mut last = ""; // the last action logged: a window that refuses to hide must not fill the log
+        let mut hid = false;
         let mut drift = Drift::default();
         loop {
             thread::sleep(Duration::from_millis(500));
             let own = win.hwnd().map(|h| h.0 as usize).unwrap_or(0);
             // A ringing alarm must be seen, even over a full-screen video or game.
-            let why = if crate::alarms::RINGING.load(SeqCst) {
-                None
+            let full = if crate::alarms::RINGING.load(SeqCst) {
+                false
             } else if fake.as_deref().is_some_and(|s| forced(s, started.elapsed().as_secs())) {
-                Some("test-forced".to_string())
+                true
             } else {
-                fullscreen_why(own)
+                covers_screen(own)
             };
             // Compare with the real window state, not a remembered flag: a show sent while the
             // lock screen is up (sleep / wake) can be lost, and Mimi must then come back by itself.
             // SAFETY: `own` is Mimi's live window handle.
             let visible = unsafe { IsWindowVisible(HWND(own as _)).as_bool() };
-            if why.is_some() {
+            if full {
                 HIDDEN.store(true, SeqCst); // before any hide: no click-through flip may reach a window that is going away (or that something else hid)
             }
-            match decide(why.is_some(), visible) {
+            match decide(full, visible) {
                 Act::Hide => {
-                    if last != "hide" {
-                        crate::trace::log_line(&format!("rust fullscreen-hide why={}", why.as_deref().unwrap_or("?")));
-                        last = "hide";
+                    if !hid {
+                        hid = true; // once per hide: a window that refuses to hide must not repeat the event
                         crate::calendar::watch::pause(); // the calendar dialog is out of sight: stop reading the clipboard (the dialog offers "look again")
                     }
                     if legacy { let _ = win.hide(); } else { show_window(own, false); } // legacy: the old tao hide (test hook, repro of the bug)
                 }
                 Act::Show => {
-                    // "other" = something else hid Mimi (not this watcher): the cause is unknown, so say so.
-                    if last != "show" {
-                        crate::trace::log_line(&format!("rust show by={}", if HIDDEN.load(SeqCst) { "fullscreen-end" } else { "other-hid-it" }));
-                        last = "show";
-                    }
+                    hid = false;
                     show_window(own, true);
                 }
-                Act::Keep => last = "",
+                Act::Keep => hid = false,
             }
-            if why.is_none() {
+            if !full {
                 if HIDDEN.swap(false, SeqCst) && WANT_IGNORE.load(SeqCst) != GIVEN_IGNORE.load(SeqCst) {
                     apply_click_through(&win); // a flip that came while hidden
                 }
@@ -156,7 +151,6 @@ pub fn spawn_fullscreen_watch(win: WebviewWindow) {
                     let actual = unsafe { GetWindowLongW(HWND(own as _), GWL_EXSTYLE) } as u32 & WS_EX_TRANSPARENT != 0;
                     let want = WANT_IGNORE.load(SeqCst);
                     if drift.step(actual, want) {
-                        crate::trace::log_line(&format!("rust heal click-through actual={actual} want={want}"));
                         apply_click_through(&win);
                         force_click_through(own, want);
                     }
@@ -202,9 +196,9 @@ fn show_window(own: usize, show: bool) {
     let _ = unsafe { ShowWindowAsync(HWND(own as _), if show { SW_SHOWNOACTIVATE } else { SW_HIDE }) };
 }
 
-/// Why a full-screen app covers Mimi's monitor, or None. Text for the trace: the reason and the window class (never the title).
+/// True when a full-screen app, game or presentation covers Mimi's monitor.
 #[cfg(windows)]
-fn fullscreen_why(own: usize) -> Option<String> {
+fn covers_screen(own: usize) -> bool {
     use windows::Win32::Foundation::{HWND, RECT};
     use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow};
     use windows::Win32::UI::Shell::{QUNS_PRESENTATION_MODE, QUNS_RUNNING_D3D_FULL_SCREEN, SHQueryUserNotificationState};
@@ -216,40 +210,39 @@ fn fullscreen_why(own: usize) -> Option<String> {
     unsafe {
         let fg = GetForegroundWindow();
         if fg.0.is_null() || fg.0 as usize == own || fg == GetShellWindow() {
-            return None;
+            return false;
         }
         let mut class = [0u16; 32];
         let n = GetClassNameW(fg, &mut class) as usize;
         let class = String::from_utf16_lossy(&class[..n]);
         // The desktop, Task view and Alt-Tab cover the screen but are not full-screen apps.
         if matches!(class.as_str(), "Progman" | "WorkerW" | "MultitaskingViewFrame" | "XamlExplorerHostIslandWindow" | "ForegroundStaging") {
-            return None;
+            return false;
         }
         let (mon, mine) = (MonitorFromWindow(fg, MONITOR_DEFAULTTONEAREST), MonitorFromWindow(HWND(own as _), MONITOR_DEFAULTTONEAREST));
         if mon != mine {
-            return None; // full screen on another monitor does not cover Mimi
+            return false; // full screen on another monitor does not cover Mimi
         }
         // Exclusive full-screen games and slide shows (checked only for Mimi's monitor).
         if let Ok(s) = SHQueryUserNotificationState() {
             if s == QUNS_RUNNING_D3D_FULL_SCREEN {
-                return Some(format!("d3d-state class={class}"));
+                return true;
             }
             if s == QUNS_PRESENTATION_MODE {
-                return Some(format!("presentation-state class={class}"));
+                return true;
             }
         }
         // A maximized window also covers the monitor when the taskbar auto-hides; it is not full screen.
         if IsZoomed(fg).as_bool() || GetWindowLongW(fg, GWL_STYLE) as u32 & WS_THICKFRAME.0 != 0 {
-            return None;
+            return false;
         }
         let mut info = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
         let mut r = RECT::default();
         if !GetMonitorInfoW(mon, &mut info).as_bool() || GetWindowRect(fg, &mut r).is_err() {
-            return None;
+            return false;
         }
         let m = info.rcMonitor;
-        (r.left <= m.left && r.top <= m.top && r.right >= m.right && r.bottom >= m.bottom)
-            .then(|| format!("rect class={class} size={}x{}", r.right - r.left, r.bottom - r.top))
+        r.left <= m.left && r.top <= m.top && r.right >= m.right && r.bottom >= m.bottom
     }
 }
 
