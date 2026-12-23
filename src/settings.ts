@@ -7,6 +7,7 @@ import * as volume from "./volume";
 import { t, tp, te, getPref, type Pref } from "./i18n";
 import { choose } from "./i18n/boot";
 import { renderList } from "./callist";
+import * as flow from "./update-flow";
 import type { CalInfo } from "./callink-util";
 
 type Settings = { voice: boolean; autostart: boolean; version: string };
@@ -17,10 +18,10 @@ const voice = $<HTMLInputElement>("#st-voice"), auto = $<HTMLInputElement>("#st-
 const spState = $("#st-sp-state"), spBtn = $<HTMLButtonElement>("#st-sp");
 const calState = $("#st-cal-state"), calBtn = $<HTMLButtonElement>("#st-cal"), calList = $("#st-cal-list");
 const advBtn = $<HTMLButtonElement>("#st-adv"), advBox = $("#st-adv-box");
-const langSub = $("#st-lang-sub"), upState = $("#st-up-state"), upBtn = $<HTMLButtonElement>("#st-up");
+const stList = $(".st-list"), langSub = $("#st-lang-sub"), upState = $("#st-up-state"), upBtn = $<HTMLButtonElement>("#st-up");
 
 let on = false, adv = false, spotOn = false, calMsg = "", cal: Cal = { connected: false, ok: false, events: 0, error: "", via: "", ical: false, list: [] };
-let version = "", pending: string | null = null, upBusy = false, upFail = "", upMsg: "" | "ok" | "offline" = "", upStep: "" | "update" | "check" = "";
+let version = "", upBusy = false, upMsg: "" | "ok" | "offline" = "";
 let hooks = { layout: () => {}, open: () => {}, reveal: () => {} }; // reveal: closes the panels that sit on top of Settings (tray menu)
 
 export const active = () => on;
@@ -31,6 +32,7 @@ export function setActive(v: boolean) {
   else { adv = false; for (const p of parts) p.reset(); }
   paint();
   hooks.layout();
+  if (v && flow.gear()) stList.scrollTop = 0; // after the layout: a hidden panel keeps no scroll. Settings opens at the top, where the update card is
 }
 /** Panel height: header, one row each (calendar rows too), the Advanced row while it is open. The 380 px window is the limit: then the list scrolls. */
 export const height = () => Math.min(368, 84 + 40 * (document.querySelectorAll(".st-row:not([data-sub])").length + (adv ? 1 : 0)) + parts.reduce((n, p) => n + p.height(), 0));
@@ -56,10 +58,14 @@ function paint() {
   advBox.hidden = !adv;
   advBtn.textContent = adv ? t("set.hide") : t("set.show");
   if (calList.children.length !== rows && on) hooks.layout();
-  if (!upBusy) {
-    upState.textContent = upFail ? t("set.up_failed", { why: upFail }) : pending ? t("set.up_ready", { v: pending }) : upMsg === "ok" ? t("set.up_to_date", { v: version }) : upMsg === "offline" ? t("set.no_github") : t("set.up_auto");
-    upBtn.textContent = pending ? t("set.install") : t("set.check");
-  } else upState.textContent = upStep === "update" ? t("set.updating") : t("set.checking");
+  // This row only checks. The card at the top of the list starts, shows and retries the download, so there is one Install key and no second download can start.
+  upBtn.textContent = t("set.check");
+  if (flow.isRunning()) { upState.textContent = t("set.updating"); upBtn.disabled = true; }
+  else if (!upBusy) {
+    upBtn.disabled = false;
+    const waiting = flow.available();
+    upState.textContent = flow.failed() ? t("set.up_failed", { why: flow.detail().slice(0, 60) }) : /* the raw error is only here, never in the panel */ waiting ? t("set.up_ready", { v: waiting }) : upMsg === "ok" ? t("set.up_to_date", { v: version }) : upMsg === "offline" ? t("set.no_github") : t("set.up_auto");
+  } else upState.textContent = t("set.checking");
   for (const b of document.querySelectorAll<HTMLElement>("#st-lang button")) b.setAttribute("aria-pressed", String(b.dataset.lang === getPref()));
   const chosen = document.querySelector<HTMLElement>(`#st-lang button[data-lang="${getPref()}"]`);
   langSub.textContent = getPref() === "auto" || !chosen ? t("set.language_sub") : t("set.language_chosen", { name: chosen.getAttribute("aria-label") ?? "" }); // the label holds the language's own name
@@ -71,21 +77,16 @@ function setSwitch(key: string, el: HTMLInputElement) {
   });
 }
 
+/** "Check now": the answer comes as update-ready or update-none too (update-flow.ts), which moves the gear and the card. */
 async function update() {
-  if (upBusy) return;
-  upBusy = true; upBtn.disabled = true; upFail = "";
+  if (upBusy || flow.isRunning()) return;
+  upBusy = true; upBtn.disabled = true;
   try {
-    if (pending) {
-      upStep = "update"; paint();
-      await invoke("update_install"); // success restarts the app
-    } else {
-      upStep = "check"; paint();
-      pending = await invoke<string | null>("update_check");
-      upMsg = pending ? "" : "ok";
-    }
-  } catch (e) {
-    if (pending) upFail = te(e).slice(0, 60);
-    else upMsg = "offline";
+    paint();
+    const found = await invoke<string | null>("update_check");
+    upMsg = found ? "" : "ok";
+  } catch {
+    upMsg = "offline";
   }
   upBusy = false; upBtn.disabled = false;
   paint();
@@ -116,14 +117,14 @@ export function init(h: typeof hooks) {
   });
   calBtn.addEventListener("click", () => window.dispatchEvent(new Event("mimi-open-calink"))); // gcal.ts shows the dialog
   advBtn.addEventListener("click", () => { adv = !adv; paint(); hooks.layout(); });
-  upBtn.addEventListener("click", update);
+  upBtn.addEventListener("click", () => void update());
   void listen<Settings>("settings", ({ payload }) => apply(payload));
   void listen<{ connected: boolean }>("spotify-status", ({ payload }) => { spotOn = payload.connected; paint(); });
   void listen<Cal>("calendar", ({ payload }) => { cal = { ...payload, list: payload.list ?? [] }; paint(); });
-  void listen<string>("update-ready", ({ payload }) => { pending = payload; paint(); });
+  void listen("update-none", () => { upMsg = "ok"; paint(); }); // a later check found nothing: the card goes (update-flow.ts)
+  window.addEventListener("mimi-update", paint); // the update flow runs in its own panel; this row mirrors it
   void listen("open-settings", () => { hooks.reveal(); setActive(true); });
   invoke<Settings>("settings_get").then(apply, () => {});
   invoke<{ connected: boolean }>("spotify_status").then((s) => { spotOn = s.connected; paint(); }, () => {});
   invoke<Cal>("calendar_status").then((c) => { cal = { ...c, list: c.list ?? [] }; paint(); }, () => {});
-  invoke<string | null>("update_pending").then((v) => { pending = v; paint(); }, () => {});
 }

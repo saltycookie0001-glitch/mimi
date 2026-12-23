@@ -1,5 +1,5 @@
 // Mode sizes and shared icons (constants only). Kiln Soft: amber is the one accent (red for a ringing alarm, Spotify green); panel radius 32, pill 22.
-export type Mode = "idle" | "sleep" | "mini" | "card" | "home" | "alarms" | "notice" | "ring" | "tucked" | "spotify" | "spsetup" | "settings" | "gulp" | "convert" | "chew" | "ticket" | "shelf" | "tour" | "ask" | "gcal" | "sysmon";
+export type Mode = "idle" | "sleep" | "mini" | "card" | "home" | "alarms" | "notice" | "ring" | "tucked" | "spotify" | "spsetup" | "settings" | "gulp" | "convert" | "chew" | "ticket" | "shelf" | "tour" | "ask" | "gcal" | "sysmon" | "update";
 
 export const SIZE: Record<Mode, { w: number; h: number; r: number; accent: string }> = {
   idle: { w: 132, h: 40, r: 20, accent: "#FFB020" },
@@ -18,6 +18,7 @@ export const SIZE: Record<Mode, { w: number; h: number; r: number; accent: strin
   ask: { w: 450, h: 112, r: 32, accent: "#FFB020" }, // Ask Mimi (ask.ts sets the real height)
   gcal: { w: 450, h: 176, r: 32, accent: "#FFB020" }, // Google account setup and Meeting form (gcal.ts sets the real height)
   sysmon: { w: 450, h: 236, r: 32, accent: "#FFB020" }, // System monitor (sysmon.ts)
+  update: { w: 470, h: 250, r: 32, accent: "#FFB020" }, // the update panel (update-flow.ts, update.css)
   spsetup: { w: 450, h: 188, r: 32, accent: "#1ED760" }, // Spotify setup (spotify-setup.ts)
   // file converter (convert.ts): mouth open, pick panel (height from convert.ts), chewing, ticket
   gulp: { w: 150, h: 64, r: 32, accent: "#FFB020" },

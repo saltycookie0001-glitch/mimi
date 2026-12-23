@@ -19,6 +19,7 @@ const NOTE_KEYS: Record<string, Key> = {
   "0.3.2": "whatsnew.n_0_3_2",
   "1.0.0": "whatsnew.n_1_0_0",
   "1.0.1": "whatsnew.n_1_0_1",
+  "1.0.2": "whatsnew.n_1_0_2",
 };
 /** Release lines in the language in use, by version. */
 export const notes = (): Record<string, string> => Object.fromEntries(Object.entries(NOTE_KEYS).map(([v, k]) => [v, t(k)]));

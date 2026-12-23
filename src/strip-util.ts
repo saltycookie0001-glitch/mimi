@@ -1,10 +1,11 @@
 import { t } from "./i18n";
-// Live strips: which one-line strip the island shows (pure, tested with bun). Priority: alarm > timer > volume (short) > music.
-export type StripKind = "alarm" | "timer" | "volume" | "music";
-export type StripIn = { alarmSoon: boolean; timer: boolean; volumeUntil: number; musicPlaying: boolean; now: number };
+// Live strips: which one-line strip the island shows (pure, tested with bun). Priority: update pill > alarm > timer > volume (short) > music.
+export type StripKind = "update" | "alarm" | "timer" | "volume" | "music";
+export type StripIn = { alarmSoon: boolean; timer: boolean; volumeUntil: number; musicPlaying: boolean; now: number; update?: boolean };
 export const VOLUME_MS = 2000; // the volume strip stays this long after the last change
 
 export function pickStrip(i: StripIn): StripKind | null {
+  if (i.update) return "update"; // a running update (the pill) comes before the other strips; a ringing alarm and the notices are modes that come before every strip (layout.ts)
   if (i.alarmSoon) return "alarm";
   if (i.timer) return "timer";
   if (i.now < i.volumeUntil) return "volume";

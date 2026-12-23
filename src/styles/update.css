@@ -1,0 +1,90 @@
+/* Update: the pill (a strip kind, 324 x 44) and the glaze bowl panel (470 x 250). Mockup: mockup/update-ring/mix.html.
+   Rules: transform and opacity only, no blur, no inline style. The glaze moves on percent events and, while it runs, in at most 2 stepped frames a second; nothing moves when the panel is hidden or with reduced motion. */
+
+/* ---- the pill: a ring of 48 segments around the real face (62 x 30), Updating left, percent right ---- */
+#upd-ring, #upd-keys { display: none; }
+#mimi[data-mode="mini"]:has(#mini[data-kind="update"])::after { opacity: 0; } /* no lamp under the ring */
+#mini[data-kind="update"] #upd-ring { display: block; position: absolute; left: calc(50% - 35px); top: calc(50% - 19px); width: 70px; height: 38px; overflow: visible; pointer-events: none; }
+#mini[data-kind="update"] #mini-title b { font: 700 13px/16px var(--sans); color: var(--txt); }
+#mini[data-kind="update"] #mini-r { font: 800 14px/16px var(--sans); font-variant-numeric: tabular-nums; color: var(--txt); }
+#mini[data-kind="update"][data-ustate="inst"] #mini-r { font: 600 12px/16px var(--sans); color: var(--dim); }
+#mini[data-kind="update"][data-ustate="done"] #mini-r { display: flex; align-items: center; gap: 6px; font: 600 12px/16px var(--sans); color: var(--dim); }
+#mini[data-kind="update"][data-ustate="done"] #mini-r::before { content: ""; width: 20px; height: 20px; border-radius: 50%; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232A1D19' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12.5l4 4L18 8'/%3E%3C/svg%3E") center / 14px no-repeat, var(--jelly); }
+#mini[data-kind="update"][data-ustate="fail"] #mini-r { display: none; }
+#mini[data-kind="update"][data-ustate="fail"] #upd-keys { display: flex; flex: none; gap: var(--s2); margin-left: auto; }
+#mini #upd-keys .sk:not(.main) { display: grid; }
+#mini #upd-keys .sk.main { background: var(--jelly); color: var(--cocoa); }
+#upd-keys .ic { width: 14px; height: 14px; }
+.upd-ring .rtk { fill: none; stroke: rgba(255, 176, 32, .24); }
+.upd-ring .sg { fill: none; stroke: var(--am); opacity: 0; }
+.upd-ring.bad .sg { stroke: var(--red); }
+.upd-ring.unk .rtk { animation: updpulse 2.4s steps(4) infinite; }
+.paused .upd-ring *, .paused #upd * { animation-play-state: paused; }
+.upd-ring.work .rtk { stroke: var(--am); }
+.upd-ring.done .rtk { stroke: var(--am); } /* Done: a solid ring */
+.upd-ring.done .sgs { opacity: 0; }
+.upd-ring.work .sgs { animation: updpulse 2s steps(4) infinite; } /* installing: every segment lit, one slow stepped pulse (transform and opacity only) */
+@keyframes updpulse { 50% { opacity: .4; } }
+#upd .ic, #upd-keys .ic { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ---- the panel: the real face sits over the bowl, eyes look down ---- */
+#mimi.card[data-mode="update"] { padding: 0; align-items: stretch; --pw: 108px; --ph: 52px; --bw: 18px; --bh: 26px; --st: 4px; --p: 5px; --ww: 35px; --wh: 40px; --cd: 44px; --cw: 17px; --chh: 10px; --cx: 3.5px; --cy: 6px; }
+#mimi[data-mode="update"] > .face-wrap { position: absolute; margin: 0; left: 62px; top: 9px; translate: none !important; scale: none !important; animation: none !important; }
+#mimi[data-mode="update"] .face { transform: translate(0, 2px) !important; transition: none; } /* the eyes look down at the bowl (not at the cursor) */
+#upd { position: relative; align-self: stretch; flex-direction: row; align-items: center; gap: 22px; padding: 0 24px; }
+#upd-back { position: absolute; left: 14px; top: 14px; z-index: 4; }
+.ubw { position: relative; flex: none; width: 184px; height: 218px; align-self: flex-end; margin-bottom: 14px; }
+.ubowl { position: absolute; left: 0; bottom: 0; width: 184px; height: 184px; border-radius: 50%; padding: 12px; background: var(--hl), var(--raised); box-shadow: var(--puff); --h: 1.6px; }
+.ubowl::before { content: ""; position: absolute; inset: 5px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px rgba(255, 222, 190, .16); }
+.ucav { position: relative; width: 100%; height: 100%; border-radius: 50%; overflow: hidden; background: var(--groove); box-shadow: var(--press); }
+.ucav::after { content: ""; position: absolute; inset: 0; border-radius: 50%; pointer-events: none; box-shadow: inset 0 5px 0 rgba(0, 0, 0, .28), inset 0 -2px 0 rgba(255, 222, 190, .08); }
+.ut1, .ut2 { position: absolute; display: grid; place-items: center; font: 900 50px/1 var(--serif); font-variation-settings: var(--soft); font-variant-numeric: lining-nums tabular-nums; white-space: nowrap; }
+.ut1 { inset: 0; color: var(--cream); }
+.ut2 { left: 12px; top: 0; width: calc(100% - 24px); height: 160px; color: var(--cocoa); transform: translateY(calc(var(--v, 100) * var(--h) * -1 + 7px)); transition: transform .22s linear; }
+.ut1 small, .ut2 small { font-size: 24px; margin-left: 2px; }
+.ut1 .ic, .ut2 .ic { width: 58px; height: 58px; stroke-width: 2.6; }
+.ugl { position: absolute; left: -12px; width: calc(100% + 24px); top: 0; height: calc(100% + 14px); transform: translateY(calc(var(--v, 100) * var(--h) - 7px)); transition: transform .22s linear; background: linear-gradient(#FFC456 0, #FFB020 45%, #FFA40E 100%);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='14'%3E%3Cpath d='M0 7C20 1 40 1 60 7S100 13 120 7V14H0Z'/%3E%3C/svg%3E") 0 0 / 120px 14px repeat-x, linear-gradient(#000, #000) 0 13px / 100% 100% no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='14'%3E%3Cpath d='M0 7C20 1 40 1 60 7S100 13 120 7V14H0Z'/%3E%3C/svg%3E") 0 0 / 120px 14px repeat-x, linear-gradient(#000, #000) 0 13px / 100% 100% no-repeat; }
+.ugl.bk { background: #FFB020; opacity: .4; transform: translateY(calc(var(--v, 100) * var(--h) - 12px)); -webkit-mask-position: 60px 0, 0 13px; mask-position: 60px 0, 0 13px; }
+.ugl .ucr { position: absolute; left: 0; right: 0; top: 3px; height: 14px; opacity: .9; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='14'%3E%3Cpath d='M0 7C20 1 40 1 60 7S100 13 120 7' fill='none' stroke='%23FFF1C8' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E") 0 0 / 120px 14px repeat-x; }
+.ugl .usp { position: absolute; left: 30px; top: 30px; width: 46px; height: 16px; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 255, 255, .55), rgba(255, 255, 255, 0)); transform: rotate(-22deg); }
+#upd[data-state="fail"] .ugl { background: linear-gradient(#FF9078 0, #FF7A5C 50%, #F2603F 100%); }
+#upd[data-state="fail"] .ugl.bk { background: #FF7A5C; }
+#upd.unk .ucav { animation: updpulse 2.4s steps(4) infinite; } /* unknown size: no number, a slow stepped pulse */
+#upd.live .ugl:not(.bk), #upd.live .ut2 { animation: 3.6s steps(6) infinite; }
+#upd.live .ugl:not(.bk) { animation-name: updsl; }
+#upd.live .ut2 { animation-name: updsl2; }
+@keyframes updsl { 0%, 100% { translate: -6px 0; } 50% { translate: 6px 0; } }
+@keyframes updsl2 { 0%, 100% { translate: 6px 0; } 50% { translate: -6px 0; } }
+.upaw { position: absolute; z-index: 3; width: 38px; height: 24px; border-radius: 13px; background: radial-gradient(90% 80% at 30% 10%, #fff 0, rgba(255, 255, 255, 0) 70%), linear-gradient(#FBEBDB, #F1DAC4); box-shadow: inset 0 2px 0 rgba(255, 255, 255, .8), inset 0 -3px 0 rgba(150, 96, 66, .28), 0 2px 0 #160E0B, 0 3px 4px rgba(0, 0, 0, .3); }
+.upaw::after { content: ""; position: absolute; right: 5px; top: 5px; bottom: 7px; width: 11px; border-radius: 2px; background: repeating-linear-gradient(0deg, rgba(150, 96, 66, .55) 0 1.6px, transparent 1.6px 4.6px); }
+.upaw.l { left: 8px; top: 52px; transform: rotate(36deg); }
+.upaw.r { right: 8px; top: 52px; transform: rotate(-36deg) scaleX(-1); }
+.utx { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; padding: 4px 0 10px; }
+.uchip { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 11px 0 8px; border-radius: 13px; margin-bottom: 10px; font: 700 12.5px/16px var(--sans); color: var(--cream); white-space: nowrap; background: var(--hl), var(--clay); box-shadow: var(--puff-s); }
+.uchip .ic { width: 14px; height: 14px; color: var(--am); }
+#upd[data-state="fail"] .uchip .ic { color: var(--bad); }
+#upd[data-state="done"] .uchip .ic { display: none; }
+#upd[data-state="done"] .uchip { padding: 0 12px; } /* no download arrow once it is installed */
+.utt { margin: 0; font: 800 27px/30px var(--serif); font-variation-settings: var(--soft); color: var(--cream); }
+:lang(ru) .utt { font-size: 24px; line-height: 27px; }
+:lang(az) .utt { font-size: 25px; }
+.usb { margin: 6px 0 0; font: 600 15px/20px var(--sans); color: var(--dim); }
+.usb.bad { color: var(--bad); }
+.unt { margin: 4px 0 0; font: 600 13px/17px var(--sans); color: var(--dim); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.ukeys { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+.ukeys:empty { display: none; }
+.ubtn { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 15px 0 12px; border: 0; border-radius: 18px; font: 700 14px/16px var(--sans); white-space: nowrap; color: var(--cocoa); cursor: pointer; }
+.ubtn .ic { width: 17px; height: 17px; }
+.ubtn.jkb { background: var(--jelly); box-shadow: var(--jk-s); }
+.ubtn.plain { color: var(--cream); background: var(--hl), var(--raised); box-shadow: var(--puff-s); }
+#upd #upd-ok { padding: 0 20px; }
+#upd #upd-retry, #upd #upd-dl, #upd #upd-ok { display: none; }
+#upd[data-state="fail"] #upd-retry, #upd[data-state="fail"] #upd-dl, #upd[data-state="done"] #upd-ok { display: inline-flex; }
+.ubtn:focus-visible, #mini .sk:focus-visible, #upd-back:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.usr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* worried (failed): full bead eyes with a slanted brow over each, inner ends up (the mockup) */
+.m-worried .face::before, .m-worried .face::after { content: ""; position: absolute; z-index: 2; width: calc(var(--bw) * 1.5); height: max(2px, calc(var(--bw) * .2)); border-radius: 2px; background: var(--bead); top: calc(50% - var(--bh) / 2 - var(--bw) * .55); left: calc(50% - var(--cd) / 2 - var(--bw) * .75); transform: rotate(-16deg); }
+.m-worried .face::after { left: calc(50% + var(--cd) / 2 - var(--bw) * .75); transform: rotate(16deg); }
+@media (prefers-reduced-motion: reduce) { #upd *, #upd *::before, .upd-ring, .upd-ring * { transition: none !important; animation: none !important; } }

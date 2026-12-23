@@ -13,13 +13,21 @@
 #home-wx { display: flex; align-items: center; gap: 4px; padding: 0 10px 0 8px; font: 700 13px var(--sans); white-space: nowrap; cursor: default; }
 #home-wx[hidden] { display: none; }
 #home-wx svg { width: 16px; height: 16px; color: var(--am); }
-/* update ready: a small amber dot on the Settings key (update.ts); the key itself opens Settings */
+/* update (update.ts): the Settings key gets an amber ring and a small mark by state. The icon stays cream. The mark takes no clicks: a click anywhere on the gear is a click on the gear. */
 .rkw { position: relative; display: flex; flex: none; }
-.upd-dot { position: absolute; top: -3px; right: -3px; width: 12px; height: 12px; padding: 0; border: 0; border-radius: 50%; cursor: pointer; box-shadow: 0 0 0 2px var(--ink);
-  background: radial-gradient(circle closest-side, #FFD98E 0, #FFB020 60%, #E69500 100%); }
-.upd-dot[hidden] { display: none; }
-.upd-dot[data-state="busy"], .upd-dot[data-state="progress"] { opacity: .55; }
-.upd-dot[data-state="failed"] { background: var(--bad); }
+.rkw[data-lit] > .rk { box-shadow: 0 0 0 2px #FFB020, var(--puff-s); }
+.rkw[data-lit="down"] > .rk { box-shadow: 0 0 0 2px #FFB020B8, var(--puff-s); }
+.rkw[data-lit="fail"] > .rk { box-shadow: 0 0 0 2px var(--bad), var(--puff-s); }
+.gmark { position: absolute; top: -5px; right: -5px; z-index: 2; display: grid; place-items: center; width: 12px; height: 12px; border-radius: 50%; pointer-events: none; font: 900 9px/1 var(--sans); color: var(--cocoa);
+  background: radial-gradient(circle closest-side, #FFD98E 0, #FFB020 60%, #E69500 100%); box-shadow: 0 0 0 2px var(--ink); }
+.gmark[hidden] { display: none; }
+.gmark[data-st="down"] { background: var(--ink); box-shadow: 0 0 0 2px var(--ink), inset 0 0 0 2.5px #FFB020B8; } /* a hollow ring: the shape differs from the ready dot, not only the colour */
+.gmark[data-st="fail"] { background: var(--bad); }
+.gmark.in { position: relative; top: 0; right: 0; flex: none; margin: 0 2px 0 4px; box-shadow: none; }
+.gmark.in[data-st="down"] { box-shadow: inset 0 0 0 2.5px #FFB020B8; }
+@keyframes gpop { 0% { transform: scale(.3); } 55% { transform: scale(1.3); } 100% { transform: scale(1); } }
+.gmark.pop { animation: gpop .45s cubic-bezier(.3, 1.5, .5, 1) 1; } /* one short pop when an update is first found: no loop */
+@media (prefers-reduced-motion: reduce) { .gmark.pop { animation: none; } }
 .stats { display: flex; align-items: center; gap: 2px; height: 28px; padding: 0 4px; border-radius: 14px; background: var(--hl), var(--clay); box-shadow: var(--puff-s); flex-shrink: 0; }
 .stats:not(:has(> :not([hidden]))) { display: none; }
 .stats .stat { background: none; min-width: 20px; padding: 0 4px; color: var(--txt); }

@@ -241,7 +241,6 @@ button.li:hover { background: var(--fill); }
 #sp-setup .row > .t2 { margin-right: 10px; }
 .ss-steps code { color: var(--txt); font-size: 11px; user-select: text; }
 #ss-msg { min-height: 16px; margin-top: 6px; }
-#home-update { color: var(--accent); }
 /* Greeting voice (voice.ts): the eyes bounce while Mimi talks. */
 #mimi.talking .eye { animation: talk .16s ease-in-out infinite alternate; }
 @keyframes talk { to { transform: scaleY(.6) translateY(2px); } }

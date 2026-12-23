@@ -59,12 +59,20 @@ test("every Home back key is wired to the menu pin in main.ts, and Esc reaches t
   }
 });
 
+test("the update panel back key goes Home (the menu pin) and Esc presses it", () => {
+  expect(HOME_BACKS.some((b) => b.key === "#upd-back" && !b.parent)).toBe(true);
+  expect(ESC_BACK.update).toBe("#upd-back");
+  const main = readFileSync(new URL("../src/main.ts", import.meta.url), "utf8");
+  expect(main).toMatch(/#home-set, #home-alarm, #home-upnext"\)\) b\.addEventListener\("click", \(\) => \{ opener = b; \}, true\)/); // Back from the update panel (started from the Settings card) returns the focus to the gear
+  expect(keyTag("upd", "#upd-back")![0]).toContain('data-i18n-aria="common.back_menu"');
+});
+
 test("the music card has a back key in the full card and in the empty card", () => {
   expect(SECTIONS.filter((s) => s.panel === "card").length).toBe(2);
   expect(keyTag("card", "#card .cd-top .c-back")!.length).toBe(2); // the two top bars
 });
 
-test("Esc presses the back key of Settings, Spotify setup, Spotify list, Convert and Shelf; the card keeps closing Mimi", () => {
-  expect(ESC_BACK).toEqual({ spsetup: "#ss-back", spotify: "#sp-back", convert: "#cv-back", shelf: "#sh-back", settings: "#st-back" });
+test("Esc presses the back key of Settings, Spotify setup, Spotify list, Convert, Shelf and the update panel; the card keeps closing Mimi", () => {
+  expect(ESC_BACK).toEqual({ spsetup: "#ss-back", spotify: "#sp-back", convert: "#cv-back", shelf: "#sh-back", settings: "#st-back", update: "#upd-back" });
   expect(SECTIONS.filter((s) => s.panel === "card").every((s) => s.esc === "closes-mimi")).toBe(true);
 });

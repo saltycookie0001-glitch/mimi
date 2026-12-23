@@ -15,6 +15,7 @@ import * as shelf from "./shelf";
 import * as tour from "./tour";
 import * as ask from "./ask";
 import * as homeNext from "./home-next";
+import * as updateFlow from "./update-flow";
 import { cardOrHome } from "./menu-rule";
 
 export const NO_LYRICS = 28; // the card has no lyric bar (36) but keeps 8 px of bottom padding
@@ -29,6 +30,7 @@ export function wantedMode(): Mode {
   const cm = convert.mode();
   if (cm === "gulp" || (cm === "convert" && S.open)) return cm;
   if (cm === "chew" || cm === "ticket") return cm; // before the card: the ticket must fit in the window
+  if (updateFlow.panelShown()) return "update"; // the update panel (the owner pressed Install, the dot or the pill, or Mimi just restarted). Another section the owner opens closes it (main.ts yieldPanel); a dragged file shows the open mouth over it. A closed panel leaves the pill: a strip kind (strip.ts)
   if (S.open && spsetup.active()) return "spsetup";
   if (S.open && gcal.active()) return "gcal";
   if (S.open && settings.active()) return "settings";

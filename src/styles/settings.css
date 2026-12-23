@@ -13,3 +13,14 @@
 .st-vic { flex: none; width: 18px; height: 18px; margin-left: 4px; color: var(--am); }
 /* the one column never grows past the list (long Russian lines cut with an ellipsis instead of scrolling sideways) */
 #settings .rk { width: 32px; height: 32px; }
+/* The update card (update.ts): the first item of the list (it scrolls away with the list), only while an update is ready, downloading or failed. The ring shows the same state as the gear. */
+.st-pin { display: flex; align-items: center; gap: 8px; min-height: 54px; margin: 2px 2px 8px; padding: 0 10px 0 12px; border-radius: 16px; background: var(--hl), var(--clay); box-shadow: 0 0 0 2px #FFB020, var(--puff-s); }
+.st-pin[hidden] { display: none; }
+.st-pin[data-st="down"] { box-shadow: 0 0 0 2px #FFB020B8, var(--puff-s); }
+.st-pin[data-st="fail"] { box-shadow: 0 0 0 2px var(--bad), var(--puff-s); }
+.st-pin .pt { flex: 1; min-width: 0; display: block; font: 800 14px/18px var(--sans); color: var(--txt); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.st-pin .pt > span { display: block; overflow: hidden; text-overflow: ellipsis; }
+.st-pin .pt small { display: block; margin: 0; font: 500 11px/14px var(--sans); color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.st-pin .chip { flex: none; }
+.st-pin .chip[hidden] { display: none; }
+.chip.gok { background: var(--jelly); box-shadow: var(--jk-s); color: var(--cocoa); font-weight: 800; }

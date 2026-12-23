@@ -31,6 +31,12 @@
             <button class="sk main" data-sk="toggle" aria-label="Play or pause" data-i18n-aria="common.play_pause"></button>
           </div>
           <div id="mini-vol"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h4l5 4v-13l-5 4z"/><path d="M16.5 9a4 4 0 0 1 0 6"/></svg><span id="mini-vbar" class="vbar"><i></i></span><b id="mini-vnum" class="n"></b></div>
+          <!-- update pill (update-flow.ts): the ring of segments around the face, the retry and download keys after a failure -->
+          <svg id="upd-ring" class="upd-ring" viewBox="0 0 70 38" role="progressbar" aria-valuemin="0" aria-valuemax="100"></svg>
+          <div id="upd-keys">
+            <button id="upd-p-retry" class="sk main" type="button" aria-label="Try again" data-i18n-aria="upd.retry_key"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button>
+            <button id="upd-p-dl" class="sk" type="button" aria-label="Download" data-i18n-aria="upd.download_key"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg></button>
+          </div>
         </div>
 
         <!-- hover with no music: next alarm, opens the alarm panel -->
@@ -38,7 +44,7 @@
         <div id="home" class="panel">
           <div class="tb home-top">
             <span id="home-title" class="chip-s ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg><span data-i18n="home.what_shall_we_do">What shall we do?</span></span><span class="stats"><span id="home-net" class="stat" hidden></span><span id="home-hp" class="stat hp" hidden></span></span>
-            <div class="tb-r"><span id="home-wx" class="chip wx" hidden></span><span class="grp"><button id="home-focus" class="chip" aria-label="Focus timer" data-i18n-aria="home.focus_timer_aria"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 1.5M9.5 2.5h5"/></svg><span></span></button><button id="home-focus-x" class="chip" aria-label="Stop focus" hidden data-i18n-aria="home.stop_focus_aria">✕</button></span><button id="home-pick" class="rk" aria-label="Pick a colour" data-i18n-aria="home.pick_colour_aria"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m2 22 1-1h3l9-9"/><path d="M3 21v-3l9-9"/><path d="m15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3l.4.4Z"/></svg></button><span class="rkw"><button id="home-set" class="rk" aria-label="Settings" data-i18n-aria="common.settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button><button id="home-update" class="upd-dot" hidden></button></span></div>
+            <div class="tb-r"><span id="home-wx" class="chip wx" hidden></span><span class="grp"><button id="home-focus" class="chip" aria-label="Focus timer" data-i18n-aria="home.focus_timer_aria"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 1.5M9.5 2.5h5"/></svg><span></span></button><button id="home-focus-x" class="chip" aria-label="Stop focus" hidden data-i18n-aria="home.stop_focus_aria">✕</button></span><button id="home-pick" class="rk" aria-label="Pick a colour" data-i18n-aria="home.pick_colour_aria"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m2 22 1-1h3l9-9"/><path d="M3 21v-3l9-9"/><path d="m15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3l.4.4Z"/></svg></button><span class="rkw"><button id="home-set" class="rk" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button><i id="home-mark" class="gmark" hidden aria-hidden="true"></i></span></div>
           </div>
           <button id="home-upnext" class="cardc hn" hidden>
             <span class="hn-l"><span class="hn-k" data-i18n="alarm.next">Next alarm</span><b id="hn-t" class="hn-t"></b><span id="hn-w" class="hn-w"></span></span>
@@ -224,6 +230,7 @@
         <div id="settings" class="panel">
           <div class="tb"><button id="st-back" class="rk" aria-label="Back to menu" data-i18n-aria="common.back_menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><span class="sttl" data-i18n="common.settings">Settings</span><span id="st-ver" class="chip-s tb-r"></span></div>
           <div class="st-list">
+            <div id="st-upcard" class="st-pin" role="group" aria-labelledby="st-upcard-t" hidden><i class="gmark in" aria-hidden="true"></i><span class="pt"><span id="st-upcard-t"></span><small id="st-upcard-r" hidden></small></span><button id="st-upcard-main" class="chip wide gok"></button><button id="st-upcard-dl" class="chip wide" hidden></button></div>
             <div class="st-row st-volrow"><span id="st-vol-pct" class="vol-pct lw">--</span><svg class="st-vic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h4l5 4v-13l-5 4z"/><path d="M16.5 9a4 4 0 0 1 0 6"/></svg><span class="grow"><span data-i18n="set.volume">Volume</span><small data-i18n="set.windows_sound">Windows sound</small></span><div id="st-vol" class="vol-track"><i id="st-vol-fill"></i><b id="st-vol-knob" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="100" aria-disabled="true" aria-label="Volume" data-i18n-aria="set.volume"></b></div></div>
             <label class="st-row"><span class="grow"><span data-i18n="set.greeting_voice">Greeting voice</span><small data-i18n="set.mimi_says_hello_when">Mimi says hello when Windows starts</small></span><input id="st-voice" type="checkbox" class="sw" /></label>
             <label class="st-row"><span class="grow"><span data-i18n="set.start_with_windows">Start with Windows</span><small data-i18n="set.mimi_opens_when_you">Mimi opens when you sign in</small></span><input id="st-auto" type="checkbox" class="sw" /></label>
@@ -314,6 +321,35 @@
           </div>
         </div>
         <!-- first-start tour: three tips (tour.ts) -->
+        <!-- update (update-flow.ts, update.css): the glaze bowl panel. The face is the real one, moved over the bowl (update.css). -->
+        <div id="upd" class="panel" data-state="down">
+          <button id="upd-back" class="rk" type="button" aria-label="Back to menu" data-i18n-aria="common.back_menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+          <div class="ubw">
+            <div id="upd-bowl" class="ubowl" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-labelledby="upd-title">
+              <div class="ucav">
+                <div class="ut1" id="upd-t1" aria-hidden="true"></div>
+                <i class="ugl bk"></i>
+                <div class="ugl"><i class="ucr"></i><i class="usp"></i><div class="ut2" id="upd-t2" aria-hidden="true"></div></div>
+              </div>
+            </div>
+            <i class="upaw l"></i><i class="upaw r"></i>
+          </div>
+          <div class="utx">
+            <span class="uchip"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg><span id="upd-chip"></span></span>
+            <h3 class="utt" id="upd-title"></h3>
+            <p class="usb" id="upd-sub"></p>
+            <p class="unt" id="upd-note" hidden></p>
+            <div class="ukeys">
+              <button id="upd-retry" class="ubtn jkb" type="button"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg><span data-i18n="upd.retry_key">Try again</span></button>
+              <button id="upd-dl" class="ubtn plain" type="button"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg><span data-i18n="upd.download_key">Download</span></button>
+              <button id="upd-ok" class="ubtn jkb" type="button"><span data-i18n="upd.ok_key">OK</span></button>
+            </div>
+          </div>
+        </div>
+
+        <!-- the update announcements: outside the panel, so a failure in the pill is read out too (update-flow.ts) -->
+        <div id="upd-live" class="usr" role="status" aria-live="polite"></div>
+
         <div id="tour" class="panel">
           <div id="t-text" class="t1"></div>
           <div class="row tour-bar"><span id="t-dots"></span><button id="t-skip" class="chip wide" data-i18n="tour.skip">Skip</button><button id="t-next" class="chip wide" data-i18n="common.next">Next</button></div>

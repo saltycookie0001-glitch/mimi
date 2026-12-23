@@ -1,5 +1,5 @@
 // Every section of Mimi and its back key (the shared round "rk" key at the far left of the top bar). Pure data; tests/back-rule.test.ts checks index.html and the click handlers against it.
-// home: Back goes to Home for good (main.ts sets the menu pin, as the card's back key does): also when the section was opened from the music card or a strip while music plays.
+// home: Back goes to Home for good (also the update panel, opened from the Settings card or the pill: the download goes on, the pill shows when Mimi closes, and a keyboard Back puts the focus on the gear: main.ts opener) (main.ts sets the menu pin, as the card's back key does): also when the section was opened from the music card or a strip while music plays.
 // parent: the section can sit on top of Settings; then Back returns to Settings and not to Home.
 // esc: "back-key" = gesture.ts clicks the key on Esc (the first Esc in a text field only leaves the field); "own" = the panel's own Esc handler, which clicks the same key;
 // "closes-mimi" = the music card keeps closing Mimi on Esc.
@@ -16,6 +16,7 @@ export const SECTIONS: Section[] = [
   { panel: "shelf", key: "#sh-back", mode: "shelf", esc: "back-key", target: "home", home: true },
   { panel: "settings", key: "#st-back", mode: "settings", esc: "back-key", target: "home", home: true },
   { panel: "ask", key: "#ak-back", esc: "own", target: "home", home: true },
+  { panel: "upd", key: "#upd-back", mode: "update", esc: "back-key", target: "home", home: true },
   { panel: "sysmon", key: "#sm-back", esc: "own", target: "home", home: true },
   { panel: "gcal", key: "#gc-sback", esc: "own", target: "form, Settings or home", home: true, parent: true },
   { panel: "gcal", key: "#gc-fback", esc: "own", target: "home", home: true },

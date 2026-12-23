@@ -21,6 +21,7 @@ import "./styles/settings.css";
 import "./styles/spot.css";
 import "./styles/music.css";
 import "./styles/strip.css";
+import "./styles/update.css";
 import "./styles/eyejobs.css";
 import "./styles/squash.css";
 import "./styles/volume.css";
@@ -64,6 +65,7 @@ import * as tell from "./tell";
 import * as breaktime from "./breaktime";
 import * as tour from "./tour";
 import * as whatsnew from "./whatsnew";
+import * as updateFlow from "./update-flow";
 import * as weather from "./weather";
 import * as picker from "./picker";
 import * as ask from "./ask";
@@ -84,7 +86,7 @@ import * as askSettings from "./ask-settings";
 import * as weatherSettings from "./weather-settings";
 import { pressMenuKey, pressMusicTile } from "./menu-rule";
 import { HOME_BACKS } from "./back-rule";
-import { coversToClose } from "./cover-rule";
+import { coversForNote, coversToClose } from "./cover-rule";
 
 const mimi = $("#mimi"), face = $(".face"), faceWrap = $(".face-wrap");
 const mini = $("#mini"), card = $("#card");
@@ -92,7 +94,7 @@ const mMusic = $("#m-music"), mSpot = $("#m-spot"); // main menu tiles
 // Which element each mode shows, and its CSS display.
 const PANELS: [Mode, HTMLElement, string][] = [
   ["mini", mini, "flex"], ["card", card, "block"], ["home", $("#home"), "block"],
-  ["alarms", $("#alarms"), "block"], ["spotify", $("#spot"), "block"], ["spsetup", $("#sp-setup"), "block"], ["settings", $("#settings"), "block"], ["convert", $("#conv"), "block"], ["chew", $("#chew"), "flex"], ["notice", $("#notice"), "flex"], ["ring", $("#ring"), "flex"], ["shelf", $("#shelf"), "block"], ["tour", $("#tour"), "flex"], ["ask", $("#ask"), "block"], ["gcal", $("#gcal"), "block"], ["sysmon", $("#sysmon"), "block"],
+  ["alarms", $("#alarms"), "block"], ["update", $("#upd"), "flex"], ["spotify", $("#spot"), "block"], ["spsetup", $("#sp-setup"), "block"], ["settings", $("#settings"), "block"], ["convert", $("#conv"), "block"], ["chew", $("#chew"), "flex"], ["notice", $("#notice"), "flex"], ["ring", $("#ring"), "flex"], ["shelf", $("#shelf"), "block"], ["tour", $("#tour"), "flex"], ["ask", $("#ask"), "block"], ["gcal", $("#gcal"), "block"], ["sysmon", $("#sysmon"), "block"],
 ];
 
 // ---- state (shared object in state.ts) ----
@@ -102,7 +104,7 @@ let menuRows = 2; // tile rows on the main menu: sets the island height (layout.
 void setClickThrough(true);
 
 function setMood(m: string) {
-  mimi.classList.remove("m-happy", "m-surprised", "m-focused", "m-sleepy", "m-slowblink", "m-strained", "m-tired", "m-yawn");
+  mimi.classList.remove("m-happy", "m-surprised", "m-focused", "m-sleepy", "m-slowblink", "m-strained", "m-tired", "m-yawn", "m-worried");
   if (m) mimi.classList.add(m);
 }
 
@@ -113,7 +115,7 @@ function render() {
   const s = SIZE[next], size = sizeOf(next, menuRows);
   mimi.style.width = size.w + "px";
   mimi.style.height = size.h + "px";
-  mimi.classList.toggle("card", next === "card" || next === "alarms" || next === "ring" || next === "spotify" || next === "convert" || next === "home" || next === "spsetup" || next === "settings" || next === "shelf" || next === "tour" || next === "ask" || next === "gcal" || next === "sysmon");
+  mimi.classList.toggle("card", next === "card" || next === "alarms" || next === "ring" || next === "spotify" || next === "convert" || next === "home" || next === "spsetup" || next === "settings" || next === "shelf" || next === "tour" || next === "ask" || next === "gcal" || next === "sysmon" || next === "update");
   mimi.dataset.mode = next; // CSS hooks for one panel (music.css, strip.css)
   mimi.classList.toggle("hov", S.hovered); // hover keys on the strip
   if (next === "mini") strip.paint(S.mode === "mini");
@@ -127,7 +129,7 @@ function render() {
   mimi.style.justifyContent = next === "idle" || next === "sleep" || next === "gulp" || next === "ticket" ? "center" : "flex-start";
   const go = next === "notice" && alarm.noticeStage() === "go";
   const pcm = pcmood.mood(next, !!S.media?.playing); // also sets the hover text
-  setMood(yawn.mood() || convert.mood(next) || (next === "ask" ? (ask.waitingNow() ? "m-focused" : "m-happy") : "") || (breaktime.active() && next === "notice" ? "m-slowblink" : next === "shelf" || next === "tour" ? "m-happy" : next === "ring" || (next === "notice" && !go) ? "m-surprised" : go ? "m-happy" : next === "alarms" ? "m-focused"
+  setMood(yawn.mood() || ((next === "update" || (next === "mini" && strip.kind() === "update")) ? updateFlow.mood() : "") || convert.mood(next) || (next === "ask" ? (ask.waitingNow() ? "m-focused" : "m-happy") : "") || (breaktime.active() && next === "notice" ? "m-slowblink" : next === "shelf" || next === "tour" ? "m-happy" : next === "ring" || (next === "notice" && !go) ? "m-surprised" : go ? "m-happy" : next === "alarms" ? "m-focused"
     : pet.petting() ? "m-happy" : next === "sleep" ? (pcm || "m-sleepy") : next === "card" && !S.media ? "m-sleepy" : focus.running() ? "m-focused" : S.media?.playing ? "m-happy" : pcm));
   faceWrap.classList.toggle("bob", !!S.media?.playing);
   eyes.update(next); // the eye job (meters, gauge, timer, volume, ring) overrides the mood shapes while it is active
@@ -207,7 +209,7 @@ listen<{ x: number; y: number }>("cursor", ({ payload: { x, y } }) => {
   if (!glance.active() && !eyes.glancingAtKey()) look(x, y); // the eyes first look at a window that just opened
   S.lastCur = { x, y };
   checkHover();
-  if (S.hovered && !S.tucked && S.mode !== "card" && S.mode !== "alarms" && S.mode !== "ring" && S.mode !== "spotify" && S.mode !== "spsetup" && S.mode !== "settings" && S.mode !== "convert" && S.mode !== "shelf" && S.mode !== "tour" && S.mode !== "ask" && S.mode !== "gcal" && S.mode !== "sysmon") pet.stroke(x);
+  if (S.hovered && !S.tucked && S.mode !== "card" && S.mode !== "alarms" && S.mode !== "ring" && S.mode !== "spotify" && S.mode !== "spsetup" && S.mode !== "settings" && S.mode !== "convert" && S.mode !== "shelf" && S.mode !== "tour" && S.mode !== "ask" && S.mode !== "gcal" && S.mode !== "sysmon" && S.mode !== "update") pet.stroke(x);
 });
 
 let posAsk = 0, posBusy = false, posAt = -1e9;
@@ -255,7 +257,7 @@ spotmod.init(render);
 convert.init({
   layout: render,
   canEat: () => !S.tucked && !shelf.dragging() && !shelf.active() && S.mode !== "ring" && S.mode !== "alarms" && S.mode !== "notice",
-  open: () => { S.open = true; },
+  open: () => { S.open = true; updateFlow.yieldPanel(); }, // a dropped file: the update panel closes (the download goes on)
 });
 // Main menu: Music shows the song card (only while something plays).
 mMusic.addEventListener("click", () => { if (S.media) pressMusicTile(S); else daily.showToday(); render(); });
@@ -291,19 +293,25 @@ mSpot.addEventListener("click", () => { S.open = true; if (spotify.connected()) 
 i18n.init(); // the static words first; everything below reads t()
 window.addEventListener("mimi-lang", () => { homefit.remeasure(); render(); });
 update.init();
+updateFlow.init({ render, close: gesture.closeMimi, home: () => settings.setActive(false) }); // Back opens Home: a Settings page under the panel (Install key) is left
 // Opening Settings (also from the tray) brings a tucked Mimi back, or the panel would stay hidden.
 settings.init({
   layout: render,
   open: () => { if (S.tucked) gesture.setTucked(false); S.open = true; },
   // The tray "Settings..." must show Settings: close what sits on top of it (cover-rule.ts; a ringing alarm stays).
   reveal: () => {
-    for (const c of coversToClose({ ringing: alarm.view() === "ring", alarms: alarm.panelOpen(), spsetup: spsetup.active(), gcal: gcal.active(), convert: convert.mode() === "convert" })) {
-      if (c === "alarms") alarm.closePanel(false); else if (c === "spsetup") spsetup.setActive(false); else if (c === "gcal") gcal.setActive(false); else convert.leftPick();
+    for (const c of coversToClose({ ringing: alarm.view() === "ring", alarms: alarm.panelOpen(), spsetup: spsetup.active(), gcal: gcal.active(), convert: convert.mode() === "convert", update: updateFlow.panelShown() })) {
+      if (c === "update") updateFlow.yieldPanel(); // the download goes on; the pill shows when Mimi closes
+      else if (c === "alarms") alarm.closePanel(false); else if (c === "spsetup") spsetup.setActive(false); else if (c === "gcal") gcal.setActive(false); else convert.leftPick();
     }
   },
 });
-$("#home-set").addEventListener("click", () => settings.setActive(true));
-shelf.init({ layout: render, open: () => { if (S.tucked) gesture.setTucked(false); S.open = true; }, checkHover, hovered: () => S.hovered, close: gesture.closeMimi, mode: () => S.mode });
+$("#home-set").addEventListener("click", (e) => { settings.setActive(true); if (e.detail === 0) update.focusCard(); }); // a click anywhere on the gear opens Settings (the update card is at its top); the keyboard lands on the card key
+shelf.init({ layout: render, open: () => {
+  if (S.tucked) gesture.setTucked(false);
+  S.open = true;
+  for (const c of coversForNote({ settings: settings.active(), update: updateFlow.panelShown() })) { if (c === "update") updateFlow.yieldPanel(); else settings.setActive(false); } // the note field must not be hidden under Settings or the update panel
+}, checkHover, hovered: () => S.hovered, close: gesture.closeMimi, mode: () => S.mode });
 $("#m-shelf").addEventListener("click", () => shelf.setActive(true));
 voice.init(mimi);
 spsetup.init({ layout: render, open: () => { S.open = true; }, done: () => { if (!settings.active()) spotmod.setActive(true); render(); } }); // from Settings: Back goes home

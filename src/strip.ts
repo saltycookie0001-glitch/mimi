@@ -12,6 +12,7 @@ import { currentPos } from "./mediacard";
 import { clock } from "./alarm-util";
 import { snapAccent } from "./eyes-util";
 import * as marquee from "./marquee";
+import * as flow from "./update-flow";
 import { fmtClock, fmtRemain, fmtSoon, pickStrip, VOLUME_MS, type StripKind } from "./strip-util";
 
 const $ = <T extends HTMLElement>(s: string) => document.querySelector(s) as T;
@@ -27,12 +28,12 @@ let replayNext = false; // a new title: slide once when it is measured
 let layout = () => {}, volUntil = 0, volTimer = 0, sig = "", measureTimer = 0;
 
 export const kind = (): StripKind | null =>
-  pickStrip({ alarmSoon: !!alarm.soon(), timer: focus.running(), volumeUntil: volUntil, musicPlaying: !!S.media?.playing, now: Date.now() });
+  pickStrip({ update: flow.pillOn(), alarmSoon: !!alarm.soon(), timer: focus.running(), volumeUntil: volUntil, musicPlaying: !!S.media?.playing, now: Date.now() });
 
 /** Accent of the strip: amber for alarm, timer and volume; the album colour (mint, coral or amber; styles.css maps it to Kiln colours) for music. */
 export function accent(): string | null {
   const k = kind();
-  return k === "alarm" || k === "timer" || k === "volume" ? "#FFB020" : k === "music" ? snapAccent(music.accent()) : null;
+  return k === "alarm" || k === "timer" || k === "volume" || k === "update" ? "#FFB020" : k === "music" ? snapAccent(music.accent()) : null;
 }
 
 const el = (tag: string, cls: string, text: string) => { const e = document.createElement(tag); if (cls) e.className = cls; e.textContent = text; return e; };
@@ -51,6 +52,7 @@ const measureSoon = (ms: number) => { clearTimeout(measureTimer); measureTimer =
 
 function right_(k: StripKind): string {
   if (k === "music") return S.media ? fmtRemain(S.media.duration, currentPos()) : "";
+  if (k === "update") return flow.pillRight();
   if (k === "alarm") { const a = alarm.soon(); return a ? fmtSoon(a.at - Date.now()) : ""; }
   if (k === "timer") { const f = focus.info(); return f?.end_at ? fmtClock(f.end_at - Date.now()) : ""; } // the LED time window (strip.css)
   return "";
@@ -84,11 +86,15 @@ export function paint(wasMini: boolean) {
   const k = kind();
   if (!k) return;
   mini.dataset.kind = k;
+  mini.dataset.ustate = k === "update" ? flow.state() : "";
   let s = k, nodes: Node[] = [];
   if (k === "music" && S.media) {
     const m = music.miniLine();
     s = "m|" + m.text + "|" + (m.lyric ? "" : S.media.artist);
     nodes = m.lyric ? [el("span", "lyr", m.text)] : [el("b", "", m.text), ...(S.media.artist ? [el("span", "dim", S.media.artist)] : [])];
+  } else if (k === "update") {
+    s = "u|" + flow.pillLeft();
+    nodes = [el("b", "", flow.pillLeft())];
   } else if (k === "alarm") {
     const a = alarm.soon();
     if (!a) return;
@@ -134,6 +140,7 @@ export function init(h: { layout: () => void }) {
   window.addEventListener("mimi-volume", ((e: CustomEvent<number>) => volume(e.detail)) as EventListener);
   window.addEventListener("mimi-line", () => { if (S.mode === "mini") paint(true); });
   window.addEventListener("mimi-lang", () => { sig = ""; if (S.mode === "mini") paint(true); });
+  window.addEventListener("mimi-update", () => { if (S.mode === "mini") paint(true); });
   window.setInterval(tick, 1000);
   // A hidden page (full-screen hide, minimised) must not keep the title sliding.
   // The pointer comes over Mimi: the title slides again.

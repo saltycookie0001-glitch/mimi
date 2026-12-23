@@ -2,7 +2,7 @@
 import type { Mode } from "./consts";
 
 /** Modes that open to a full panel (menu, card and every panel). */
-const EXPANDED = new Set<Mode>(["card", "home", "alarms", "ring", "spotify", "spsetup", "settings", "shelf", "tour", "ask", "gcal", "sysmon", "convert"]);
+const EXPANDED = new Set<Mode>(["card", "home", "alarms", "ring", "spotify", "spsetup", "settings", "shelf", "tour", "ask", "gcal", "sysmon", "convert", "update"]);
 export const isExpanded = (m: Mode) => EXPANDED.has(m);
 
 /** Wobble only for small changes: idle, sleep, mini, peek/notice. Never when either side is expanded, and no wobble for idle<->sleep or into or out of tucked. */

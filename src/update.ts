@@ -1,39 +1,47 @@
-// In-app update: Rust (updater.rs) checks GitHub Releases and says "update-ready"; a chip on the
-// small dot on the main menu installs it. The download is signature-checked before it runs.
-import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
-import { t } from "./i18n";
-import * as eyes from "./eyes";
+// In-app update, the part you see before the download panel: Rust (updater.rs) checks GitHub Releases and says "update-ready".
+// The Home gear shows the state (an amber ring on the key and a small mark: filled = ready, hollow ring = downloading, "!" = failed) and
+// opens Settings like always; Settings has a card at the top with the key (Install, Show or Try again and Download). update-flow.ts holds the flow.
+// The gear icon itself stays cream. The mark takes no clicks: a click anywhere on the gear is a click on the gear.
+import { t, type Key } from "./i18n";
+import * as flow from "./update-flow";
 
-const chip = document.querySelector("#home-update") as HTMLButtonElement;
-let busy = false, version: string | null = null, state: "" | "progress" | "busy" | "failed" = "", pct = 0;
+const $ = <T extends HTMLElement>(s: string) => document.querySelector(s) as T;
+const gear = $("#home-set"), box = $(".rkw"), mark = $("#home-mark");
+const card = $("#st-upcard"), cmark = $("#st-upcard .gmark"), title = $("#st-upcard-t"), reason = $("#st-upcard-r"), main = $<HTMLButtonElement>("#st-upcard-main"), dl = $<HTMLButtonElement>("#st-upcard-dl");
 
-/** The update key is a small amber dot on the Settings key (home.css .upd-dot): the text is its tooltip and label. */
 function paint() {
-  chip.hidden = !version;
-  if (!version) return;
-  const text = state === "progress" ? t("upd.progress", { n: pct }) : state === "busy" ? t("upd.updating") : state === "failed" ? t("upd.retry") : t("upd.update");
-  chip.setAttribute("aria-label", t("upd.to", { v: version }) + ". " + text); // no title: a tooltip at the right edge is cut by the window
-  chip.dataset.state = state; // busy, progress and failed show in the dot (home.css)
+  const g = flow.gear(), pop = flow.takePop();
+  if (g) box.dataset.lit = g; else delete box.dataset.lit;
+  mark.hidden = !g;
+  for (const m of [mark, cmark]) { m.dataset.st = g; m.textContent = g === "fail" ? "!" : ""; }
+  if (pop && g === "avail") { mark.classList.remove("pop"); void mark.offsetWidth; mark.classList.add("pop"); } // one short pop, no loop
+  gear.setAttribute("aria-label", g ? t(("upd.gear_" + g) as Key) : t("common.settings")); // the state is in the label (the mark itself is hidden from readers)
+  card.hidden = !g;
+  card.dataset.st = g;
+  if (!g) return;
+  const n = flow.percent();
+  title.textContent = g === "avail" ? t("upd.card_ready", { v: flow.available() ?? "" }) : g === "down" ? (n === null ? t("upd.card_down") : t("upd.card_pct", { n })) : t("upd.card_fail");
+  reason.hidden = g !== "fail";
+  reason.textContent = g === "fail" ? flow.reason() : "";
+  main.textContent = g === "avail" ? t("set.install") : g === "down" ? t("set.show") : t("upd.retry_key");
+  dl.hidden = g !== "fail";
+  dl.textContent = t("upd.download_key");
 }
 
-function show(v: string | null) {
-  version = v;
-  if (!busy) state = "";
-  paint();
+/** The gear was pressed with the keyboard: the focus goes to the card key (Settings opens at the top, where the card is). */
+export function focusCard() {
+  if (!card.hidden) window.setTimeout(() => main.focus({ preventScroll: true }), 120);
 }
 
 export function init() {
-  show(null);
-  invoke<string | null>("update_pending").then(show, () => {});
-  void listen<string>("update-ready", ({ payload }) => show(payload));
-  void listen<number>("update-progress", ({ payload }) => { pct = payload; state = "progress"; paint(); eyes.setProgress(payload / 100); });
+  paint();
   window.addEventListener("mimi-lang", paint);
-  chip.addEventListener("click", () => {
-    if (busy) return;
-    busy = true; chip.disabled = true;
-    state = "busy"; paint();
-    // Success restarts Mimi, so only a failure comes back here.
-    invoke("update_install").catch(() => { busy = false; chip.disabled = false; state = "failed"; paint(); eyes.setProgress(null); });
+  window.addEventListener("mimi-update", paint);
+  mark.addEventListener("animationend", () => mark.classList.remove("pop"));
+  main.addEventListener("click", (e) => {
+    const kbd = e.detail === 0, g = flow.gear();
+    if (g === "down") flow.open(kbd);
+    else flow.start(g === "fail" ? undefined : flow.available() ?? undefined, kbd);
   });
+  dl.addEventListener("click", flow.download);
 }

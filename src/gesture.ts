@@ -7,6 +7,7 @@ import * as settings from "./settings";
 import * as convert from "./convert";
 import * as alarm from "./alarm";
 import * as strip from "./strip";
+import * as updateFlow from "./update-flow";
 import { escStep } from "./esc-rule";
 import { closeAll } from "./menu-rule";
 import { ESC_BACK } from "./back-rule";
@@ -100,6 +101,7 @@ export function init(r: () => void, released: () => void) {
       // The main menu; a popped song card stays. A strip opens its own panel: music the song card, alarm the alarm panel.
       const k = m === "mini" ? strip.kind() : null;
       if (k === "alarm") alarm.openPanel(); // the alarm panel itself, not the main menu
+      else if (k === "update") updateFlow.open(); // the update panel
       else { S.open = true; S.showCard = m === "card" || k === "music"; }
       sounds.play("open"); render();
     }
