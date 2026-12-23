@@ -27,7 +27,10 @@ export const dragging = () => !!dragId;
 export const height = () => (beam.active() ? BEAM_H : shelfLayout(shots().length, notes().length).height);
 
 export function setActive(v: boolean) {
-  if (on === v) return hooks.layout();
+  if (on === v) {
+    if (!v) { popUntil = 0; clearTimeout(popTimer); } // Back or Esc on a popped shelf ends the pop
+    return hooks.layout();
+  }
   on = v;
   if (v) { popUntil = 0; hooks.open(); }
   else {

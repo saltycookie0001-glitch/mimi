@@ -15,6 +15,7 @@ export const S = {
   // Opened by a click: Mimi stays small (lyrics, alarms) until the owner clicks it.
   open: false,
   showCard: false, // the owner picked Music in the menu
+  menu: false, // the owner pressed the menu key on the card: Home stays until the island closes (menu-rule.ts)
   ignoring: true,
   // Tucked away: Mimi is only a thin line at the top edge until the owner pulls it down.
   tucked: false, // not remembered across starts: a killed or updated Mimi lost the last localStorage write, and a stale "tucked" made her start as a thin line (owner: "disappears")

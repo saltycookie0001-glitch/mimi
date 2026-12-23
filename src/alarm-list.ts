@@ -115,7 +115,7 @@ export function init(edit: (a: Alarm | null) => void, layout: () => void) {
   onLayout = layout;
   more.addEventListener("click", () => { expanded = !expanded; render(all); onLayout(); });
   $("#al-new").addEventListener("click", () => onEdit(null));
-  calBtn.addEventListener("click", () => window.dispatchEvent(new Event("mimi-open-calink"))); // gcal.ts shows the dialog
+  calBtn.addEventListener("click", () => window.dispatchEvent(new CustomEvent("mimi-open-calink", { detail: "alarms" }))); // gcal.ts shows the dialog
   // The countdown moves once a minute, on the minute.
   const loop = () => { tick(); window.setTimeout(loop, 60000 - (Date.now() % 60000) + 50); };
   loop();

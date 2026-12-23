@@ -4,6 +4,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { S } from "./state";
 import * as eyes from "./eyes";
+import { rowShown } from "./lyric-rule";
 
 type Track = { title: string; artist: string; playing: boolean; duration: number; art: string };
 type Line = { t: number; text: string };
@@ -15,7 +16,7 @@ let onLayout = () => {};
 let position = () => 0;
 let track: Track | null = null, trackKey = "", artSrc = "";
 let color: string | null = null;
-let lines: Line[] = [], lineIdx = -1;
+let lines: Line[] = [], lineIdx = -1, lineShown = false;
 let popUntil = 0, popTimer = 0, settleTimer = 0;
 const volRead = $("#c-vol");
 
@@ -28,8 +29,8 @@ export function cardShown(on: boolean) {
   if (on) invoke<number>("volume_get").then(showVol, () => { volRead.hidden = true; });
 }
 
-/** The card shows its lyric bar only for a song with lyrics (main.ts sizes the card). */
-export const hasLyrics = () => lines.length > 0;
+/** The card shows its lyric bar only while there is a lyric line to show (main.ts sizes the card). */
+export const hasLyrics = () => lineShown;
 
 /** Album color for the mini and card modes, or null to keep the default. */
 export const accent = () => color;
@@ -125,16 +126,25 @@ function parseLrc(lrc: string): Line[] {
 function setLines(l: Line[]) {
   lines = l; lineIdx = -1;
   lyricEl.textContent = "";
-  mimi.classList.toggle("has-lyrics", l.length > 0);
   showLine();
   onLayout();
+}
+let posHold = false, posHoldTimer = 0;
+/** main.ts asks Rust for the real position: until it answers (at most 3 s) a media event with an old position must not hide the lyric row. */
+export function holdRow(on: boolean) {
+  clearTimeout(posHoldTimer);
+  posHold = on;
+  if (on) posHoldTimer = window.setTimeout(() => holdRow(false), 3000);
+  else showLine();
 }
 /** Owns the small island's text: the sung line while singing, else the song title. */
 export function showLine() {
   const pos = position() + 0.25;
   let i = -1;
   while (i + 1 < lines.length && lines[i + 1].t <= pos) i++;
+  if (i < 0 && rowShown({ idx: i, shown: lineShown, hasLines: lines.length > 0, holding: posHold })) return; // an old position: keep the row and its line until media_position answers
   const text = i >= 0 ? lines[i].text || "♪" : "";
+  if ((i >= 0) !== lineShown) { lineShown = i >= 0; mimi.classList.toggle("has-lyrics", lineShown); onLayout(); } // the bar waits for the first line
   if (i !== lineIdx) {
     lineIdx = i;
     lyricEl.textContent = text;

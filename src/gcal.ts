@@ -6,6 +6,7 @@ import * as prefs from "./prefs";
 import { dayLabel } from "./alarm-parse";
 import { t, te } from "./i18n";
 import * as meetings from "./meetings";
+import { escStep } from "./esc-rule";
 import * as link from "./callink";
 import { DONE_EXTRA, FORM_H, SETUP_H, TITLE_MAX, bump, buttonKey, defaultWhen, payload, stateKey, type Gs, type Unit, type When } from "./gcal-util";
 
@@ -20,8 +21,8 @@ const foot = $("#gc-foot"), done = $("#gc-done"), doneText = $("#gc-done-t"), co
 const listEl = $("#gc-list"), listBtn = $("#gc-meetings"), linkEl = $("#gc-link");
 const rowState = $("#st-gc-state"), rowBtn = $<HTMLButtonElement>("#st-gc");
 
-let hooks = { layout: () => {}, open: () => {} };
-let on = false, view: View = "form", back: View | "" = "", state: Gs = "off", loginBusy = false, saveBusy = false, rowBusy = false;
+let hooks = { layout: () => {}, open: () => {}, alarms: () => {}, closeAlarms: () => {} }; // alarms: shows the Alarms panel again; closeAlarms: hides it
+let on = false, fromAlarms = false, view: View = "form", back: View | "" = "", state: Gs = "off", loginBusy = false, saveBusy = false, rowBusy = false;
 let when: When = defaultWhen(), len = 30, result: Created | null = null, rowMsg = "", setupSaid: (() => string) | null = null, copyTimer = 0;
 
 export const active = () => on;
@@ -31,7 +32,7 @@ export function setActive(v: boolean) {
   if (on === v) return hooks.layout();
   on = v;
   if (v) hooks.open();
-  else secIn.value = "";
+  else { secIn.value = ""; fromAlarms = false; }
   paint();
   hooks.layout();
 }
@@ -138,8 +139,13 @@ export function init(h: typeof hooks) {
   meetSw.checked = prefs.getBool("gcal_meet", true);
   tile.addEventListener("click", () => open("form"));
   meetings.init(() => { if (view === "list") hooks.layout(); });
-  link.init({ layout: () => hooks.layout(), close: () => setActive(false) });
-  window.addEventListener("mimi-open-calink", () => open("link")); // Settings and the alarm panel ask for it
+  // Back from the link dialog returns to the Alarms panel when it was opened from there (Esc is the same key), else to Settings or Home.
+  link.init({ layout: () => hooks.layout(), close: () => { const a = fromAlarms; setActive(false); if (a) hooks.alarms(); } });
+  window.addEventListener("mimi-open-calink", (e) => { // Settings and the alarm panel ask for it
+    fromAlarms = (e as CustomEvent).detail === "alarms";
+    if (fromAlarms) hooks.closeAlarms(); // the Alarms panel is always on top: it must give way to the dialog
+    open("link");
+  });
   listBtn.addEventListener("click", () => { view = "list"; back = "form"; paint(); hooks.layout(); });
   $("#gc-lback").addEventListener("click", leave);
   $("#gc-sback").addEventListener("click", leave);
@@ -171,7 +177,12 @@ export function init(h: typeof hooks) {
     });
   });
   $("#gc-new").addEventListener("click", () => { reset(); refresh(); title.focus(); });
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && on) leave(); });
+  document.addEventListener("keydown", (e) => { // Esc presses the back key of the view that shows
+    if (e.key !== "Escape" || !on) return;
+    e.preventDefault();
+    if (escStep(!!(e.target as Element | null)?.closest?.("input, textarea"), true) === "blur") return (e.target as HTMLElement).blur(); // typed text stays; the next Esc is Back
+    [...document.querySelectorAll<HTMLElement>("#gc-sback, #gc-fback, #gc-lback, #cl-back")].find((b) => b.offsetParent)?.click();
+  });
   // Settings row: Connect opens the setup (or logs in again with the saved client); Disconnect forgets the account.
   rowBtn.addEventListener("click", () => {
     if (state === "on") { invoke("gcal_logout").catch(() => {}); return; }

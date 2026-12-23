@@ -3,6 +3,8 @@
 #alarms [hidden] { display: none !important; }
 #al-armed:empty { display: none; }
 .chip-s:has(#al-armed:empty) { display: none; }
+#al-ev .tb .chip-s { max-width: 120px; }
+#al-ev .tb .chip-s span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* "Edit alarm" ellipsizes before the face; the back key takes the room */
 #al-empty { height: 28px; flex: none; }
 #al-empty svg { flex: none; width: 16px; height: 16px; }
 #al-later-cap { font: 600 13px/16px var(--sans); color: var(--dim); }

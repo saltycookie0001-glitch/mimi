@@ -176,6 +176,7 @@ export function init(layout: () => void, back: (text?: string) => void) {
   dayBox.querySelectorAll("button")[1].addEventListener("click", () => setDay(1));
   delBtn.addEventListener("click", () => { if (cur) void invoke("alarm_delete", { id: cur.id }).then(() => finish()); });
   $("#ae-cancel").addEventListener("click", () => finish());
+  $("#al-eback").addEventListener("click", () => finish()); // the back key is Cancel
   saveBtn.addEventListener("click", save);
   name.addEventListener("keydown", (e) => { if (e.key === "Enter") save(); });
   name.addEventListener("input", () => { if (!cur) note.classList.remove("bad"); });

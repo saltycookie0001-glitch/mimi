@@ -82,6 +82,9 @@ import * as seasons from "./seasons";
 import * as seasonsSettings from "./seasons-settings";
 import * as askSettings from "./ask-settings";
 import * as weatherSettings from "./weather-settings";
+import { pressMenuKey, pressMusicTile } from "./menu-rule";
+import { HOME_BACKS } from "./back-rule";
+import { coversToClose } from "./cover-rule";
 
 const mimi = $("#mimi"), face = $(".face"), faceWrap = $(".face-wrap");
 const mini = $("#mini"), card = $("#card");
@@ -209,15 +212,16 @@ listen<{ x: number; y: number }>("cursor", ({ payload: { x, y } }) => {
 
 let posAsk = 0, posBusy = false, posAt = -1e9;
 /** Players write the position only on play, pause and seek: ask Rust for the real one (media.rs, media_position). The newest answer for the same song wins. */
-function refreshPosition() {
+function refreshPosition(force = false) {
   const m = S.media;
-  if (!m || posBusy || performance.now() - posAt < 1000) return; // one call at a time, at most one a second
+  if (!m || (!force && (posBusy || performance.now() - posAt < 1000))) return; // one call at a time, at most one a second; a new media event (rare) always asks: its position can be old
   const ask = ++posAsk;
   posBusy = true; posAt = performance.now();
+  music.holdRow(true); // the lyric row stays until the real position is here
   invoke<number | null>("media_position").then((p) => {
     if (ask !== posAsk || S.media !== m || p == null) return;
     m.position = p; S.mediaAt = performance.now(); music.showLine();
-  }).catch(() => {}).finally(() => { posBusy = false; });
+  }).catch(() => {}).finally(() => { posBusy = false; if (ask === posAsk) music.holdRow(false); });
 }
 let gotMedia = false;
 const onMedia = (payload: Media | null) => {
@@ -226,7 +230,7 @@ const onMedia = (payload: Media | null) => {
   if (payload?.playing && S.media && S.media.title !== payload.title) eyes.blink(180); // a new song: one blink
   if (S.media?.title !== payload?.title || S.media?.duration !== payload?.duration) seek.cancel(); // never seek the new song to an old time
   S.media = payload; S.mediaAt = performance.now();
-  if (payload?.playing) refreshPosition();
+  if (payload?.playing) refreshPosition(true);
   spotify.setMedia(S.media);
   music.setMedia(S.media);
   music.showLine();
@@ -254,25 +258,61 @@ convert.init({
   open: () => { S.open = true; },
 });
 // Main menu: Music shows the song card (only while something plays).
-mMusic.addEventListener("click", () => { if (S.media) S.showCard = true; else daily.showToday(); render(); }); // nothing plays: say today's music time instead
+mMusic.addEventListener("click", () => { if (S.media) pressMusicTile(S); else daily.showToday(); render(); });
+// The back key on the music card (to the menu): Home opens and stays while the music keeps playing (menu-rule.ts).
+$("#sp-back").addEventListener("click", () => { spotmod.setActive(false); render(); }); // Back key of the Spotify list (the same as Esc)
+// Every back key with the target Home (back-rule.ts) takes the same path as the card's back key: the menu pin. Capture phase: before the key closes its own panel.
+// After a keyboard use (Enter, Space, Esc: click detail 0) the focus goes to the tile that opened the section, else to the first tile.
+let opener: HTMLElement | null = null;
+for (const b of document.querySelectorAll<HTMLElement>("#home .mtile, #home-set, #home-alarm, #home-upnext")) b.addEventListener("click", () => { opener = b; }, true);
+$("#card").addEventListener("click", (e) => { if (!(e.target as Element).closest(".c-back")) opener = null; }, true); // a section opened from the card has no Home tile
+for (const { key, parent } of HOME_BACKS) {
+  for (const b of document.querySelectorAll<HTMLElement>(key)) b.addEventListener("click", (e) => {
+    if (parent && settings.active()) return; // opened from Settings: Back returns there
+    pressMenuKey(S); render();
+    if (e.detail === 0) focusHome();
+  }, true);
+}
+function focusHome() {
+  const tile = opener; opener = null;
+  let tries = 0, timer = 0;
+  const step = () => { // the panel may need a moment to show: try again for about 0.6 s
+    const ae = document.activeElement as HTMLElement | null;
+    if (++tries > 10 || (ae && ae !== document.body && ae.offsetParent && !ae.closest("#home"))) return clearInterval(timer); // a stale tile focus from before is replaced, other controls keep theirs
+    const el = tile?.offsetParent ? tile : [...document.querySelectorAll<HTMLElement>("#home .mtile")].find((x) => x.offsetParent);
+    el?.focus({ preventScroll: true });
+    if (el && document.activeElement === el) clearInterval(timer);
+  };
+  timer = window.setInterval(step, 60);
+  setTimeout(step, 0); // after the key has closed its panel (not a microtask: that runs between two listeners of the same key press)
+}
 // Spotify: the player when connected, else the setup panel (each user makes their own free Spotify app).
 mSpot.addEventListener("click", () => { S.open = true; if (spotify.connected()) spotmod.setActive(true); else spsetup.setActive(true); render(); });
 i18n.init(); // the static words first; everything below reads t()
 window.addEventListener("mimi-lang", () => { homefit.remeasure(); render(); });
 update.init();
 // Opening Settings (also from the tray) brings a tucked Mimi back, or the panel would stay hidden.
-settings.init({ layout: render, open: () => { if (S.tucked) gesture.setTucked(false); S.open = true; } });
+settings.init({
+  layout: render,
+  open: () => { if (S.tucked) gesture.setTucked(false); S.open = true; },
+  // The tray "Settings..." must show Settings: close what sits on top of it (cover-rule.ts; a ringing alarm stays).
+  reveal: () => {
+    for (const c of coversToClose({ ringing: alarm.view() === "ring", alarms: alarm.panelOpen(), spsetup: spsetup.active(), gcal: gcal.active(), convert: convert.mode() === "convert" })) {
+      if (c === "alarms") alarm.closePanel(false); else if (c === "spsetup") spsetup.setActive(false); else if (c === "gcal") gcal.setActive(false); else convert.leftPick();
+    }
+  },
+});
 $("#home-set").addEventListener("click", () => settings.setActive(true));
 shelf.init({ layout: render, open: () => { if (S.tucked) gesture.setTucked(false); S.open = true; }, checkHover, hovered: () => S.hovered, close: gesture.closeMimi, mode: () => S.mode });
 $("#m-shelf").addEventListener("click", () => shelf.setActive(true));
 voice.init(mimi);
 spsetup.init({ layout: render, open: () => { S.open = true; }, done: () => { if (!settings.active()) spotmod.setActive(true); render(); } }); // from Settings: Back goes home
-for (const b of document.querySelectorAll(".spot-open")) b.addEventListener("click", () => { spotmod.setActive(!spotmod.active()); S.open = true; render(); });
+for (const b of document.querySelectorAll(".spot-open")) b.addEventListener("click", () => { const was = spotmod.active(); spotmod.setActive(!was); S.open = true; if (was && S.media) pressMusicTile(S); render(); }); // from the Spotify panel: back to the music card
 music.init(render, currentPos);
 window.addEventListener("mimi-home-size", () => render()); // the menu card appeared or went
 seek.init(wave, {
   duration: () => S.media?.duration ?? 0, redraw: tick, released: checkHover,
-  pressed: () => { if (!S.open) { S.open = true; render(); } }, // a press also keeps a new-song card open
+  pressed: () => { if (!S.open) { S.open = true; S.showCard = S.mode === "card"; render(); } }, // a press also keeps a new-song card open
   moved: (s) => { if (S.media) { S.media.position = s; S.mediaAt = performance.now(); music.showLine(); } },
 });
 alarm.init(render);
@@ -298,7 +338,7 @@ focusSettings.init();
 seasons.init();
 seasonsSettings.init();
 askSettings.init({ layout: render });
-gcal.init({ layout: render, open: () => { if (S.tucked) gesture.setTucked(false); S.open = true; } });
+gcal.init({ layout: render, open: () => { if (S.tucked) gesture.setTucked(false); S.open = true; }, alarms: alarm.openPanel, closeAlarms: () => alarm.closePanel(false) });
 weatherSettings.init({ layout: render });
 status.init(render, () => S.tucked);
 pet.init(render);

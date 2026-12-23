@@ -3,6 +3,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { t, te } from "./i18n";
+import { escStep } from "./esc-rule";
 import { PROMPT_MAX, clampPrompt, panelHeight, tileVisible, type AskStatus } from "./ask-util";
 
 const $ = <T extends HTMLElement>(s: string) => document.querySelector(s) as T;
@@ -80,7 +81,7 @@ export function init(h: typeof hooks) {
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape" || !on) return;
     if (waiting) { req++; waiting = false; paint(); hooks.layout(); } // cancel: the request's result is ignored
-    else setActive(false);
+    else if (escStep(!!(e.target as Element | null)?.closest?.("input, textarea"), true) === "back") $("#ak-back").click(); // the same as the back key (Home); in the field the first Esc only leaves it
     input.blur();
   });
   copy.addEventListener("click", () => {

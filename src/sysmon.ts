@@ -47,7 +47,7 @@ export function init(h: typeof hooks) {
   hooks = h;
   $("#m-sys").addEventListener("click", () => setActive(true));
   $("#sm-back").addEventListener("click", () => setActive(false));
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && on) setActive(false); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && on) $("#sm-back").click(); }); // the same as the back key (Home)
   void listen<Look>("sysmon", ({ payload }) => {
     if (!on) return; // a late look after the panel closed
     last = payload;

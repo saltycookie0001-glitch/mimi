@@ -15,6 +15,7 @@ import * as shelf from "./shelf";
 import * as tour from "./tour";
 import * as ask from "./ask";
 import * as homeNext from "./home-next";
+import { cardOrHome } from "./menu-rule";
 
 export const NO_LYRICS = 28; // the card has no lyric bar (36) but keeps 8 px of bottom padding
 
@@ -35,9 +36,8 @@ export function wantedMode(): Mode {
   if (S.open && sysmon.active()) return "sysmon";
   if ((S.open && shelf.active()) || (shelf.popping() && !S.open)) return "shelf"; // a snip pops it open for a few seconds
   if (S.open && spotmod.active()) return "spotify";
-  if (S.open && S.showCard) return "card"; // no media: the card shows the 470 x 96 nap state (mediacard.ts, music.css)
-  if (music.popping() && S.media) return "card";
-  if (S.open) return "home";
+  const c = cardOrHome(S, music.popping() && !!S.media); // no media: the card shows the 470 x 96 nap state (mediacard.ts, music.css)
+  if (c) return c;
   if (strip.kind()) return "mini"; // the live strip: alarm soon, timer, volume, music
   return S.asleep ? "sleep" : "idle";
 }

@@ -133,11 +133,13 @@ $("#home-alarm").addEventListener("click", openPanel);
 $("#c-alarm").addEventListener("click", openPanel);
 $("#home-upnext").addEventListener("click", openPanel);
 setInterval(() => homeCard.paint(pickNext(alarms)), 20000); // the LED countdown on the menu
+$("#al-back").addEventListener("click", () => closePanel()); // the back key: the same as Esc on the list
 // Esc works from anywhere while the panel is open (also with the focus on the body); not on the ring, and an open editor closes first.
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape" || e.defaultPrevented || !panel || ringing) return;
   e.preventDefault(); // gesture.ts must not close the island too (the panel is gone and the mode is home by then)
-  if (edit.active()) edit.close(); else { (document.activeElement as HTMLElement | null)?.blur(); closePanel(); }
+  (document.activeElement as HTMLElement | null)?.blur();
+  $(edit.active() ? "#al-eback" : "#al-back").click(); // the same keys as a click: the editor cancels with finish(), the list goes Home
 });
 $("#notice").addEventListener("click", (e) => {
   const n = notice;

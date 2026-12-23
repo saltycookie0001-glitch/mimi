@@ -8,6 +8,8 @@ import * as convert from "./convert";
 import * as alarm from "./alarm";
 import * as strip from "./strip";
 import { escStep } from "./esc-rule";
+import { closeAll } from "./menu-rule";
+import { ESC_BACK } from "./back-rule";
 import * as pet from "./pet";
 import * as shelf from "./shelf";
 import * as ask from "./ask";
@@ -22,8 +24,7 @@ const CLOSE_MAX_MS = 700; // a click that closes Mimi is quick; a long press is 
 /** The owner closed Mimi: drop every open panel. */
 export function closeMimi() {
   if (S.open) sounds.play("close");
-  S.open = false;
-  S.showCard = false;
+  closeAll(S);
   spotmod.setActive(false);
   spsetup.setActive(false);
   settings.setActive(false);
@@ -37,8 +38,7 @@ export function closeMimi() {
 
 export function setTucked(on: boolean) {
   S.tucked = on;
-  S.open = false;
-  S.showCard = false;
+  closeAll(S);
   if (on) alarm.closePanel(false);
   render();
 }
@@ -108,7 +108,7 @@ export function init(r: () => void, released: () => void) {
   });
   // Esc closes an open island (only when Mimi has the keyboard; the alarm panel and text fields handle their own Esc).
   // On Settings, the Spotify setup, the Spotify list, Convert and the Shelf it is the Back key (in a text field the first Esc only leaves the field).
-  const BACK: Partial<Record<string, string>> = { settings: "#st-back", spsetup: "#ss-back", spotify: "#spot .spot-open", convert: "#cv-back", shelf: "#sh-back" };
+  const BACK = ESC_BACK;
   document.addEventListener("keydown", (e) => {
     const back = BACK[S.mode];
     if (e.key === "Escape" && !e.defaultPrevented && back) {

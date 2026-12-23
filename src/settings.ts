@@ -21,7 +21,7 @@ const langSub = $("#st-lang-sub"), upState = $("#st-up-state"), upBtn = $<HTMLBu
 
 let on = false, adv = false, spotOn = false, calMsg = "", cal: Cal = { connected: false, ok: false, events: 0, error: "", via: "", ical: false, list: [] };
 let version = "", pending: string | null = null, upBusy = false, upFail = "", upMsg: "" | "ok" | "offline" = "", upStep: "" | "update" | "check" = "";
-let hooks = { layout: () => {}, open: () => {} };
+let hooks = { layout: () => {}, open: () => {}, reveal: () => {} }; // reveal: closes the panels that sit on top of Settings (tray menu)
 
 export const active = () => on;
 export function setActive(v: boolean) {
@@ -121,7 +121,7 @@ export function init(h: typeof hooks) {
   void listen<{ connected: boolean }>("spotify-status", ({ payload }) => { spotOn = payload.connected; paint(); });
   void listen<Cal>("calendar", ({ payload }) => { cal = { ...payload, list: payload.list ?? [] }; paint(); });
   void listen<string>("update-ready", ({ payload }) => { pending = payload; paint(); });
-  void listen("open-settings", () => setActive(true));
+  void listen("open-settings", () => { hooks.reveal(); setActive(true); });
   invoke<Settings>("settings_get").then(apply, () => {});
   invoke<{ connected: boolean }>("spotify_status").then((s) => { spotOn = s.connected; paint(); }, () => {});
   invoke<Cal>("calendar_status").then((c) => { cal = { ...c, list: c.list ?? [] }; paint(); }, () => {});
