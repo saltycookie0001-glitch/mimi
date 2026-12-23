@@ -14,6 +14,8 @@ Built with Tauri 2, TypeScript (Vite, Bun) and Rust.
 
 Get `Mimi_x.y.z_x64-setup.exe` from [Releases](https://github.com/saltycookie0001-glitch/mimi/releases/latest) and run it. Mimi starts with Windows by default; turn this off in the tray menu ("Start with Windows").
 
+**Old version? Install 1.0 by hand.** Mimi 0.3.1 and older cannot update to 1.0 by themselves. Download [Mimi_1.0.0_x64-setup.exe](https://github.com/saltycookie0001-glitch/mimi/releases/download/v1.0.0/Mimi_1.0.0_x64-setup.exe) (direct link) and run it over your old Mimi. Your alarms and settings stay. After that, updates work by themselves.
+
 The installer is not code-signed, so Windows SmartScreen may say "Windows protected your PC". Click **More info**, then **Run anyway**. Each release lists the file's SHA-256, so you can check the download with `Get-FileHash`.
 
 **Updates:** Mimi checks GitHub for a new version a minute after it starts and every 6 hours. When there is one, an "Update to x.y.z" button shows on the main menu (or use "Check for updates" in the tray). Each update is signed; Mimi refuses a file without a valid signature. Version 0.1.0 has no updater: install 0.2.0 or newer by hand once.
