@@ -1,6 +1,7 @@
 import { setPref } from "../src/i18n";
 import { expect, test } from "bun:test";
-import { MAX_H, MIN_H, WAIT_H, PROMPT_MAX, clampPrompt, hostOf, isLocalAddress, lineCount, panelHeight, stateText, tileVisible } from "../src/ask-util";
+import { PANEL_H, PANEL_W, PROMPT_MAX, clampPrompt, hostOf, isLocalAddress, stateText, tileVisible } from "../src/ask-util";
+import { SIZE } from "../src/consts";
 
 test("the tile shows only when ready", () => {
   expect(tileVisible("ready")).toBe(true);
@@ -23,13 +24,9 @@ test("local address and host detection", () => {
   expect(hostOf(" https://API.openai.com/v1")).toBe("api.openai.com");
   expect(hostOf("nope")).toBe("");
 });
-test("panel height grows with the answer and stops at the window limit", () => {
-  expect(panelHeight("", false, "")).toBe(MIN_H);
-  expect(panelHeight("", true, "")).toBe(WAIT_H);
-  expect(panelHeight("Hello there.", false, "")).toBe(110 + 17);
-  expect(panelHeight("x".repeat(800), false, "")).toBe(MAX_H);
-  expect(panelHeight("", false, "Ask Mimi is not available right now.")).toBe(78 + 17); // no Copy bar
-  expect(lineCount("a\n\nb")).toBe(3);
+test("the panel is one fixed card, the same size in every state", () => {
+  expect([PANEL_W, PANEL_H]).toEqual([470, 330]); // the mockup panel; the window is 480 x 380
+  expect([SIZE.ask.w, SIZE.ask.h]).toEqual([PANEL_W, PANEL_H]);
 });
 
 test("state text in Russian", () => {

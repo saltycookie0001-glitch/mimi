@@ -7,20 +7,25 @@
 //! - ponytail: for a web host the system proxy (if any) is used, and a proxy resolves the name itself, so the address
 //!   check cannot cover it. Upgrade: a "no proxy" option in Settings.
 //! - The address has no user name, query or fragment. The key goes only into the Authorization header.
+//! - The body is limited: a JSON body 64 KB, a stream 256 KB (sse.rs), a line 64 KB, an answer 800 letters.
+//! - The question runs in live.rs on the async client built here (client_async: the same rules as the blocking client used by the status probe).
 
 use crate::calendar::{public_host, public_v4, public_v6};
 use reqwest::blocking::{Client, RequestBuilder};
 use reqwest::header::{AUTHORIZATION, HeaderValue};
 use reqwest::{StatusCode, Url};
 use serde::Deserialize;
-use std::io::Read;
 use std::net::{IpAddr, SocketAddr, ToSocketAddrs};
 use std::time::Duration;
 
-const BODY_MAX: u64 = 64 * 1024;
+pub const BODY_MAX: u64 = 64 * 1024;
 pub const ANSWER_MAX: usize = 800;
-pub const SYSTEM: &str = "Answer in at most three short sentences. No markdown.";
+/// The fixed system text. It is honest about what this helper cannot do: the page, not the AI, sets alarms and timers (ask-cmd.ts), and only after a tap.
+pub const SYSTEM: &str = "Answer in at most three short sentences. No markdown. You cannot set, change or cancel alarms, timers or reminders. \
+You cannot control music, volume or the PC. You do not know the current time or the calendar. \
+When asked to do one of these, say plainly that you cannot, and never say that you did it.";
 
+#[derive(Clone)]
 pub struct Endpoint {
     /// The base address without a closing slash.
     pub base: String,
@@ -112,14 +117,37 @@ fn client(ep: &Endpoint, secs: u64) -> Result<Client, String> {
     b.build().map_err(|_| "Could not start the connection.".to_string())
 }
 
+/// The Authorization value for a key: marked sensitive, so it is never shown in debug output.
+pub fn bearer(key: Option<&str>) -> Option<HeaderValue> {
+    let mut v = key.and_then(|k| HeaderValue::from_str(&format!("Bearer {k}")).ok())?;
+    v.set_sensitive(true);
+    Some(v)
+}
+
 fn authed(rb: RequestBuilder, key: Option<&str>) -> RequestBuilder {
-    match key.and_then(|k| HeaderValue::from_str(&format!("Bearer {k}")).ok()) {
-        Some(mut v) => {
-            v.set_sensitive(true); // never shown in debug output
-            rb.header(AUTHORIZATION, v)
-        }
+    match bearer(key) {
+        Some(v) => rb.header(AUTHORIZATION, v),
         None => rb,
     }
+}
+
+/// The async client for a question (live.rs): the same rules as client(). The wait for a silent server is bounded here (connect 10 s, idle 30 s, whole answer 120 s);
+/// a Stop ends it at once (live.rs Cancel).
+pub fn client_async(ep: &Endpoint) -> Result<reqwest::Client, String> {
+    let mut b = reqwest::Client::builder()
+        .connect_timeout(Duration::from_secs(10))
+        .read_timeout(Duration::from_secs(30))
+        .timeout(Duration::from_secs(120))
+        .redirect(reqwest::redirect::Policy::none())
+        .https_only(!ep.loopback)
+        .user_agent(concat!("Mimi/", env!("CARGO_PKG_VERSION")));
+    if ep.loopback {
+        b = b.no_proxy();
+    }
+    if let Some(url::Host::Domain(d)) = ep.url.host() {
+        b = b.resolve_to_addrs(d, &checked_addrs(ep)?); // pinned, as in client()
+    }
+    b.build().map_err(|_| "Could not start the connection.".to_string())
 }
 
 #[derive(Debug, PartialEq)]
@@ -181,33 +209,17 @@ pub fn parse_reply(body: &[u8]) -> Result<String, String> {
     if text.is_empty() { Err("empty answer".into()) } else { Ok(text) }
 }
 
-/// One question. The error text is for the owner: short, and it never holds the address, the key or the question.
-pub fn chat(ep: &Endpoint, model: &str, key: Option<&str>, prompt: &str) -> Result<String, String> {
-    let down = || "Ask Mimi is not available right now.".to_string();
-    let c = client(ep, 60).map_err(|_| down())?;
-    let body = serde_json::json!({
-        "model": model,
-        "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": prompt}],
-        "max_tokens": 300, "temperature": 0.5, "stream": false,
-    });
-    let resp = authed(c.post(format!("{}/chat/completions", ep.base)), key).json(&body).send().map_err(|_| down())?;
-    match resp.status().as_u16() {
-        200..=299 => {}
-        401 | 403 => return Err("The key was refused. Check it in Settings.".into()),
-        429 => return Err("Too many questions. Try again soon.".into()),
-        _ => return Err(down()),
-    }
-    let mut buf = Vec::new();
-    resp.take(BODY_MAX + 1).read_to_end(&mut buf).map_err(|_| down())?;
-    if buf.len() as u64 > BODY_MAX {
-        return Err(down());
-    }
-    parse_reply(&buf).map_err(|_| down())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_system_text_says_what_the_helper_cannot_do() {
+        for must in ["cannot set, change or cancel alarms, timers or reminders", "cannot control music, volume or the PC", "do not know the current time or the calendar", "never say that you did it"] {
+            assert!(SYSTEM.contains(must), "missing: {must}");
+        }
+        assert!(SYSTEM.len() < 600 && !SYSTEM.contains('\n') && !SYSTEM.contains("  "), "one short line");
+    }
     use std::io::{Read, Write};
     use std::net::TcpListener;
 
@@ -282,42 +294,6 @@ mod tests {
     }
     fn http(status: &str, extra: &str, body: &str) -> String {
         format!("HTTP/1.1 {status}\r\n{extra}Content-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len())
-    }
-
-    #[test]
-    fn chat_sends_the_key_only_as_a_header_and_reads_the_answer() {
-        let (port, srv) = serve(http("200 OK", "Content-Type: application/json\r\n", r#"{"choices":[{"message":{"content":"Hi!"}}]}"#));
-        let ep = parse_base(&format!("http://127.0.0.1:{port}/v1")).unwrap();
-        assert_eq!(chat(&ep, "m1", Some("sk-test-123"), "Say hi").unwrap(), "Hi!");
-        let req = srv.join().unwrap().to_ascii_lowercase();
-        assert!(req.starts_with("post /v1/chat/completions"), "{req}");
-        assert!(req.contains("authorization: bearer sk-test-123"));
-        assert!(req.contains(r#""model":"m1""#) && req.contains("say hi") && req.contains(r#""stream":false"#));
-        assert!(req.contains("user-agent: mimi/"));
-    }
-
-    #[test]
-    fn no_key_means_no_header() {
-        let (port, srv) = serve(http("200 OK", "", r#"{"choices":[{"message":{"content":"ok"}}]}"#));
-        chat(&parse_base(&format!("http://127.0.0.1:{port}/v1")).unwrap(), "m", None, "q").unwrap();
-        assert!(!srv.join().unwrap().to_ascii_lowercase().contains("authorization"));
-    }
-
-    #[test]
-    fn a_redirect_is_not_followed_and_errors_are_short() {
-        let (port, srv) = serve(http("302 Found", "Location: http://127.0.0.1:9/steal\r\n", ""));
-        let ep = parse_base(&format!("http://127.0.0.1:{port}/v1")).unwrap();
-        let e = chat(&ep, "m", Some("sk-secret-key"), "my private question").unwrap_err();
-        assert_eq!(e, "Ask Mimi is not available right now.");
-        assert!(!e.contains("secret") && !e.contains("127.0.0.1") && !e.contains("private"));
-        srv.join().unwrap();
-        let (port, srv) = serve(http("401 Unauthorized", "", "{}"));
-        let e = chat(&parse_base(&format!("http://127.0.0.1:{port}/v1")).unwrap(), "m", Some("k"), "q").unwrap_err();
-        assert!(e.contains("key was refused"));
-        srv.join().unwrap();
-        let (port, srv) = serve(http("200 OK", "", &"x".repeat(70_000)));
-        assert!(chat(&parse_base(&format!("http://127.0.0.1:{port}/v1")).unwrap(), "m", None, "q").is_err(), "an oversized answer is refused");
-        srv.join().unwrap();
     }
 
     #[test]

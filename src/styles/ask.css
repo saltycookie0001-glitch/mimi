@@ -1,17 +1,69 @@
-/* Ask Mimi: panel (ask.ts), menu tile, Settings fields (ask-settings.ts) */
-#m-ask[hidden], #ak-out[hidden], #ak-bar[hidden], #st-ak-ok-row[hidden], #st-ak-key-x[hidden] { display: none; }
-#ask .row { gap: 8px; }
-#ak-out { margin-top: 10px; padding-right: 4px; overflow-y: auto; font: 700 12.5px/17px Nunito, sans-serif; color: var(--txt);
-  white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; scrollbar-width: auto; }
-#ak-out::-webkit-scrollbar { width: 4px; }
-#ak-out::-webkit-scrollbar-thumb { background: #ffffff2e; border-radius: 2px; }
-#ak-out.bad { color: var(--bad); }
-#ak-bar { margin-top: 8px; }
-.dots { display: inline-flex; align-items: center; gap: 6px; height: 17px; }
-.dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); animation: dot 1.8s ease-in-out infinite; }
+/* Ask Mimi, variation B "One card" (ask.ts, ask-view.ts, ask-chat.ts): a top bar (Back, title, Clear | the face), one raised card per turn (a small question line, a large answer,
+   dots for the earlier turns), follow-up chips and the input row. Fixed 470 x 330. Only opacity and transform move; no blur, no shadow animation, no inline styles. Settings fields: ask-settings.ts. */
+#m-ask[hidden], #st-ak-ok-row[hidden], #st-ak-key-x[hidden] { display: none; }
+#st-ak-ok-row { cursor: pointer; }
+#mimi.card #ask { align-self: stretch; }
+#ak-body { height: calc(100% - 56px); box-sizing: border-box; display: flex; flex-direction: column; padding-bottom: 14px; }
+#ak-stack { position: relative; flex: 1; min-height: 0; margin: 6px 8px 0; }
+#ak-stack::before { content: ''; position: absolute; left: 12px; right: 12px; top: 24px; bottom: 0; border-radius: 20px; background: var(--clay); opacity: .6; }
+#ak-stack.one::before { display: none; }
+#ak-card { position: absolute; inset: 0 0 12px 0; z-index: 1; display: flex; flex-direction: column; min-height: 0; overflow: hidden; padding: 4px 14px 8px; border-radius: 20px;
+  background: var(--hl), var(--raised); box-shadow: var(--puff-s); }
+#ak-stack.one #ak-card { bottom: 0; }
+#ak-card.pop { animation: akin .28s ease-out 1; }
+@keyframes akin { from { opacity: 0; transform: translateY(6px); } }
+#ask .ch { flex: none; display: flex; align-items: center; justify-content: space-between; min-height: 30px; }
+#ask .ca { display: inline-flex; gap: 6px; }
+#ask .dt { display: flex; align-items: center; flex: 1 1 0; min-width: 0; }
+#ask .ca { flex: none; margin-left: 8px; }
+#ask .dt button { appearance: none; border: 0; background: none; padding: 0; flex: 0 1 24px; min-width: 12px; height: 30px; display: grid; place-items: center; cursor: pointer; }
+#ask .dt button i { display: block; width: 8px; height: 8px; border-radius: 50%; background: #ffffff40; }
+#ask .dt button[aria-current="true"] i { width: 18px; border-radius: 4px; background: var(--accent); }
+#ask .qq { flex: none; font: 600 12px/16px var(--sans); color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; user-select: text; }
+#ask .big { flex: 1; min-height: 0; margin: 2px -6px 0; padding: 4px 6px; overflow-y: auto; overflow-wrap: anywhere; white-space: pre-wrap; user-select: text; scrollbar-width: thin; scrollbar-color: #ffffff2e transparent;
+  font: 700 15px/19px var(--serif); font-variation-settings: "SOFT" 100, "WONK" 0, "opsz" 36; color: var(--txt); }
+#ask .big.bad { color: var(--bad); }
+#ask .big.e { display: grid; align-content: center; gap: 10px; font-size: 19px; line-height: 24px; white-space: normal; }
+#ak-card.emp .ch, #ak-card.emp .qq { display: none; } /* the empty card: the title and the three examples fill it, centered */
+#ask .exs .pr { max-width: none; }
+#ask .big .nt { display: block; margin-top: 6px; font: 600 12px/16px var(--sans); color: var(--dim); }
+#ask .big .cf, #ask .big .dn, #ask .big .pr { font-family: var(--sans); white-space: normal; }
+#ask .big .cf { display: grid; gap: 6px; margin-top: 2px; }
+#ask .exs { display: grid; gap: 8px; }
+#ask .led { display: inline-flex; align-items: center; gap: 10px; }
+#ask .led .lw { --fs: 26px; }
+#ask .cfd { font: 700 14px/18px var(--sans); color: var(--txt); }
+#ask .cfb { display: flex; gap: 8px; flex-wrap: wrap; }
+#ask .cfn { font: 600 12px/16px var(--sans); color: var(--dim); }
+#ask .ed { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+#ask .ed .rk { width: 28px; height: 28px; }
+#ask .rk:disabled { opacity: .5; cursor: default; }
+#ask .cfn.bad { color: var(--bad); }
+#ask .dn { display: flex; align-items: center; gap: 10px; }
+#ask .dn .cfd { flex: 1; min-width: 0; }
+#ask .dn.bad .cfd { color: var(--bad); }
+#ask .tick { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--jelly); box-shadow: var(--jk-s); color: var(--cocoa); }
+#ask .tick svg { width: 16px; height: 16px; }
+#ask .btn36 { flex: none; height: 36px; min-width: 64px; padding: 0 14px; border: 0; border-radius: 18px; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  font: 800 13px var(--sans); color: var(--txt); background: var(--hl), var(--raised); box-shadow: var(--puff-s); cursor: pointer; }
+#ask .btn36.gok { background: var(--jelly); box-shadow: var(--jk-s); color: var(--cocoa); }
+#ask .btn36:disabled { opacity: .5; cursor: default; }
+#ask .btn36 svg, #ask .cpy svg, #ask .pr svg { width: 14px; height: 14px; flex: none; }
+#ask .cpy { height: 32px; min-width: 32px; padding: 0 10px; border: 0; border-radius: 16px; display: inline-flex; align-items: center; gap: 5px; font: 700 12px var(--sans); color: var(--txt);
+  background: var(--hl), var(--raised); box-shadow: var(--puff-s); cursor: pointer; }
+#ask .pr { flex: none; min-height: 34px; padding: 0 14px; border: 0; border-radius: 18px; display: inline-flex; align-items: center; justify-content: flex-start; gap: 8px; width: 100%; max-width: 330px;
+  font: 700 13px var(--sans); text-align: left; color: var(--txt); background: var(--hl), var(--raised); box-shadow: var(--puff-s); cursor: pointer; }
+#ask .pr svg { width: 15px; height: 15px; color: var(--am); }
+#ask .chips { flex: none; display: flex; gap: 8px; margin-top: 8px; min-height: 36px; overflow: hidden; }
+#ask .chips .pr { width: auto; min-height: 36px; white-space: nowrap; }
+#ask .inrow { flex: none; display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+#ask .inrow .st-in { height: 36px; font: 600 13px var(--sans); box-shadow: var(--press); }
+#ask .inrow .st-in::placeholder { color: var(--dim); }
+#ask .inrow .st-in:disabled { opacity: .6; }
+#ask [hidden] { display: none; }
+#ask button:focus-visible, #ask .big:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.dots { display: inline-flex; align-items: center; gap: 6px; height: 19px; }
+.dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); animation: dot 1.8s ease-in-out infinite; }
 .dots i:nth-child(2) { animation-delay: .3s; } .dots i:nth-child(3) { animation-delay: .6s; }
 @keyframes dot { 0%, 100% { opacity: .2; transform: scale(.8); } 50% { opacity: 1; transform: scale(1); } }
-#ak-send { background: var(--accent); color: var(--ink); }
-#ak-send:disabled { opacity: .5; cursor: default; }
-#st-ak-ok-row { cursor: pointer; }
-@media (prefers-reduced-motion: reduce) { .dots i { animation: none; opacity: .7; } }
+@media (prefers-reduced-motion: reduce) { #ak-card.pop { animation: none; } .dots i { animation: none; opacity: .7; } }

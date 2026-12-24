@@ -354,11 +354,21 @@
           <div id="t-text" class="t1"></div>
           <div class="row tour-bar"><span id="t-dots"></span><button id="t-skip" class="chip wide" data-i18n="tour.skip">Skip</button><button id="t-next" class="chip wide" data-i18n="common.next">Next</button></div>
         </div>
-        <!-- Ask Mimi: one short question (ask.ts) -->
+        <!-- Ask Mimi: one card per turn (ask.ts, ask-view.ts); the card's inside is built by ask-view.ts -->
         <div id="ask" class="panel">
-          <div class="row"><button id="ak-back" class="rk" aria-label="Back to menu" data-i18n-aria="common.back_menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><input id="ak-in" class="st-in" type="text" maxlength="600" spellcheck="false" autocomplete="off" placeholder="Ask me anything short" data-i18n-ph="ask.ask_me_anything_short_ph" /><button id="ak-send" class="chip wide" data-i18n="home.ask">Ask</button></div>
-          <div id="ak-out" aria-live="polite" hidden></div>
-          <div id="ak-bar" class="row" hidden><span id="ak-host" class="t2 grow"></span><button id="ak-copy" class="chip wide" data-i18n="ssu.copy">Copy</button><button id="ak-clear" class="chip" aria-label="Clear" data-i18n-aria="common.clear">✕</button></div>
+          <div class="tb"><button id="ak-back" class="rk" aria-label="Back to menu" data-i18n-aria="common.back_menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><span class="sttl" data-i18n="set.ask_mimi">Ask Mimi</span><span class="tb-r"><button id="ak-clear" class="chip" aria-label="Clear" data-i18n-aria="common.clear">✕</button></span></div>
+          <div id="ak-body">
+          <div id="ak-stack" class="stack one">
+            <div id="ak-card" class="cdd">
+              <div class="ch"><div id="ak-dots" class="dt" role="group" aria-label="Earlier answers" data-i18n-aria="ask.turns"></div><span class="ca"><button id="ak-copy" class="cpy" hidden></button></span></div>
+              <div id="ak-q" class="qq"></div>
+              <div id="ak-out" class="big" tabindex="0" role="region" aria-label="Answer" data-i18n-aria="ask.answer"></div>
+            </div>
+          </div>
+          <div id="ak-chips" class="chips" hidden></div>
+          <div class="inrow"><input id="ak-in" class="st-in" type="text" maxlength="600" spellcheck="false" autocomplete="off" placeholder="Ask me anything short" data-i18n-ph="ask.ask_me_anything_short_ph" /><button id="ak-send" class="btn36 gok" data-i18n="home.ask">Ask</button><button id="ak-stop" class="btn36" hidden></button></div>
+          <div id="ak-live" class="usr" role="status" aria-live="polite"></div>
+          </div>
         </div>
         <!-- screenshot shelf: Win+Shift+S snips (shelf.ts) -->
         <div id="shelf" class="panel">

@@ -15,7 +15,7 @@ export const SIZE: Record<Mode, { w: number; h: number; r: number; accent: strin
   settings: { w: 470, h: 280, r: 32, accent: "#FFB020" }, // settings.ts sets the real height
   shelf: { w: 470, h: 168, r: 32, accent: "#FFB020" }, // shelf.ts
   tour: { w: 400, h: 96, r: 32, accent: "#FFB020" }, // first-start tour (tour.ts)
-  ask: { w: 450, h: 112, r: 32, accent: "#FFB020" }, // Ask Mimi (ask.ts sets the real height)
+  ask: { w: 470, h: 330, r: 32, accent: "#FFB020" }, // Ask Mimi: one card, a fixed 470 x 330 (ask.ts height())
   gcal: { w: 450, h: 176, r: 32, accent: "#FFB020" }, // Google account setup and Meeting form (gcal.ts sets the real height)
   sysmon: { w: 450, h: 236, r: 32, accent: "#FFB020" }, // System monitor (sysmon.ts)
   update: { w: 470, h: 250, r: 32, accent: "#FFB020" }, // the update panel (update-flow.ts, update.css)

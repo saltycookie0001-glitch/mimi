@@ -189,6 +189,12 @@ fn stage_for(left: i64) -> u8 {
     if left <= 0 { 3 } else if left <= NEAR_MS { 2 } else if left <= SOON_MS { 1 } else { 0 }
 }
 
+/// The stage a new alarm starts at: the stage its time left already is, but never "ring" (the tick must still ring it).
+/// Without this a 5-minute timer would send its "soon" notice about 1 s after it was set, and the notice would cover whatever the owner was doing.
+fn start_stage(left: i64) -> u8 {
+    stage_for(left).min(2)
+}
+
 /// Snooze: ring again in `minutes` (1 to 30), straight to the "near" stage (no new 10/2-minute warnings).
 fn snooze_alarm(a: &mut Alarm, now: i64, minutes: u32) {
     a.planned.get_or_insert(a.at);
@@ -245,6 +251,23 @@ fn tick(app: &AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_new_short_alarm_starts_past_its_notice_but_still_rings() {
+        // A 5-minute timer: the tick must not send "soon" about 1 s later (the notice would end the Ask chat) ...
+        for left in [600_000, 300_000, 120_000, 90_000, 1_000] {
+            assert_eq!(start_stage(left), stage_for(left), "left {left}");
+        }
+        assert_eq!(start_stage(300_000), 1);
+        assert_eq!(start_stage(90_000), 2);
+        // ... and the ring still comes: the stage at its time (3) is above every start stage, also for a time a little in the past.
+        for left in [900_000, 600_000, 300_000, 60_000, 0, -30_000] {
+            assert!(stage_for(0) > start_stage(left), "left {left}");
+        }
+        // A normal alarm keeps its notices: far away it starts at 0, so "soon" (1) and "near" (2) still come.
+        assert_eq!(start_stage(3_600_000), 0);
+        assert!(stage_for(SOON_MS) > start_stage(3_600_000) && stage_for(NEAR_MS) > start_stage(3_600_000));
+    }
 
     #[test]
     fn join_offer_comes_once_in_the_last_minute() {

@@ -69,6 +69,7 @@ import * as updateFlow from "./update-flow";
 import * as weather from "./weather";
 import * as picker from "./picker";
 import * as ask from "./ask";
+import { askCloses } from "./ask-util";
 import * as pcmood from "./pcmood";
 import * as daily from "./daily";
 import * as sounds from "./sounds";
@@ -153,13 +154,14 @@ function render() {
     // or the window can keep catching clicks under a cursor that is now outside Mimi.
     setTimeout(checkHover, 650); // after the .55 s size transition in styles.css
     const cardChanged = (S.mode === "card") !== (next === "card");
-    const leftSpot = S.mode === "spotify", leftSetup = S.mode === "spsetup" && next !== "spsetup", leftSettings = S.mode === "settings" && next !== "settings" && next !== "spsetup" && next !== "gcal", leftGcal = S.mode === "gcal" && next !== "gcal", leftShelf = S.mode === "shelf" && next !== "shelf", leftAsk = S.mode === "ask" && next !== "ask", leftSysmon = S.mode === "sysmon" && next !== "sysmon";
+    const leftSpot = S.mode === "spotify", leftSetup = S.mode === "spsetup" && next !== "spsetup", leftSettings = S.mode === "settings" && next !== "settings" && next !== "spsetup" && next !== "gcal", leftGcal = S.mode === "gcal" && next !== "gcal", leftShelf = S.mode === "shelf" && next !== "shelf", leftAsk = askCloses(S.mode, next, ask.active()), resumeAsk = next === "ask" && (S.mode === "ring" || S.mode === "notice"), leftSysmon = S.mode === "sysmon" && next !== "sysmon";
     S.mode = next;
     if (leftSpot) spotmod.setActive(false); // Mimi closed or showed something else
     if (leftSetup) spsetup.setActive(false);
     if (leftSettings) settings.setActive(false);
     if (leftShelf) shelf.setActive(false);
     if (leftAsk) ask.setActive(false);
+    if (resumeAsk) ask.resume();
     if (leftSysmon) sysmon.setActive(false);
     if (leftGcal) gcal.setActive(false);
     // After `mode = next`: cardShown can call render() again through the layout callback.

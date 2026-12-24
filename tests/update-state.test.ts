@@ -215,15 +215,15 @@ test("a hyphen inside a word of an update text cannot break the line (word joine
   expect(az["upd.f_signature"].replaceAll("\u2060", "")).toContain("Mimi-ni"); // the text still reads as Mimi-ni
 });
 
-test("Done auto-close uses S.hovered; the update panel is not petted; 1.0.2 has its what's-new line and all versions agree", () => {
+test("Done auto-close uses S.hovered; the update panel is not petted; 1.0.3 has its what's-new line and all versions agree", () => {
   const read = (f: string) => readFileSync(new URL("../" + f, import.meta.url), "utf8");
   expect(read("src/update-flow.ts")).toContain("S.hovered || panel.contains(document.activeElement)");
   expect(read("src/update-flow.ts")).not.toContain(':hover"');
   expect(read("src/main.ts")).toMatch(/S\.mode !== "update"\) pet\.stroke/);
-  expect(read("src/whatsnew-notes.ts")).toContain('"1.0.2": "whatsnew.n_1_0_2"');
-  for (const d of [en, ru, az] as Record<string, string>[]) expect(d["whatsnew.n_1_0_2"].length).toBeGreaterThan(5);
+  expect(read("src/whatsnew-notes.ts")).toContain('"1.0.3": "whatsnew.n_1_0_3"');
+  for (const d of [en, ru, az] as Record<string, string>[]) expect(d["whatsnew.n_1_0_3"].length).toBeGreaterThan(5);
   const v = JSON.parse(read("package.json")).version;
-  expect(v).toBe("1.0.2");
+  expect(v).toBe("1.0.3");
   expect(JSON.parse(read("src-tauri/tauri.conf.json")).version).toBe(v);
   expect(read("src-tauri/Cargo.toml")).toMatch(new RegExp('^version = "' + v + '"', "m"));
   expect(read("src-tauri/Cargo.lock")).toContain('name = "mimi"\nversion = "' + v + '"');

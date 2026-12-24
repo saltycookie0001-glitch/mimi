@@ -104,6 +104,16 @@ export const RU_ERRORS: Record<string, string> = {
   "Your time zone is unknown.": "Часовой пояс неизвестен.",
   "That alarm is gone.": "Этот будильник удалён.",
   "This alarm cannot be changed.": "Этот будильник нельзя изменить.",
+  "Ask a short question (up to 600 letters).": "Задай короткий вопрос (до 600 букв).",
+  "Wait for the last answer first.": "Сначала дождись последнего ответа.",
+  "The alarm was not saved.": "Будильник не сохранён.",
+  "The alarm was not removed.": "Будильник не удалён.",
+  "The setup changed. Ask again.": "Настройки изменились. Спроси ещё раз.",
+  "Ask Mimi is not available right now.": "Спросить Mimi сейчас нельзя.",
+  "Ask Mimi could not start this question.": "Mimi не смогла начать этот вопрос.",
+  "The follow-up is not valid. Start a new question.": "Уточнение не подходит. Задай новый вопрос.",
+  "The address does not resolve.": "Адрес не найден.",
+  "Use https:// (plain http is only for this PC).": "Используй https:// (простой http только для этого ПК).",
 };
 
 export const RU_ERROR_PATTERNS: [RegExp, (m: RegExpExecArray) => string][] = [

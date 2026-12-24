@@ -1,8 +1,8 @@
 /* Kiln Soft panel kit (batch 2b): the panels with a top bar (music card, alarms, ring, home, settings, Spotify mod) put the large 84 x 40 face in the middle of a 56 px bar.
    Shared parts: .tb bar, .chip-s chip, .jkb amber key, .lw LED window (Doto), .sw switch. Only transform and opacity move; glows are baked. */
-#mimi.card:is([data-mode="card"], [data-mode="alarms"], [data-mode="ring"], [data-mode="home"], [data-mode="settings"], [data-mode="spotify"]) {
+#mimi.card:is([data-mode="card"], [data-mode="alarms"], [data-mode="ring"], [data-mode="home"], [data-mode="settings"], [data-mode="spotify"], [data-mode="ask"]) {
   padding: 0 16px; --pw: 84px; --ph: 40px; --bw: 14px; --bh: 20px; --st: 3.5px; --p: 4px; --ww: 28px; --wh: 32px; --cd: 36px; --cw: 12px; --chh: 8px; --cx: 2px; --cy: 4px; }
-#mimi.card:is([data-mode="card"], [data-mode="alarms"], [data-mode="ring"], [data-mode="home"], [data-mode="settings"], [data-mode="spotify"]) > .face-wrap { position: absolute; left: 50%; top: 8px; margin: 0 0 0 -42px; }
+#mimi.card:is([data-mode="card"], [data-mode="alarms"], [data-mode="ring"], [data-mode="home"], [data-mode="settings"], [data-mode="spotify"], [data-mode="ask"]) > .face-wrap { position: absolute; left: 50%; top: 8px; margin: 0 0 0 -42px; }
 .tb { height: 56px; display: flex; align-items: center; gap: 8px; min-width: 0; }
 .tb .tb-r { margin-left: auto; display: flex; align-items: center; gap: 8px; min-width: 0; }
 .chip-s { display: block; min-width: 0; max-width: 160px; height: 32px; padding: 0 12px; border-radius: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 13px/32px var(--sans);

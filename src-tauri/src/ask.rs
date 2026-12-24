@@ -2,16 +2,20 @@
 //! this PC (http://localhost:20128/v1); other users can set their own address, model and key in Settings.
 //! The tile on the main menu shows only while the address answers. Nothing is kept: no history, no log.
 //! Network rules: net.rs. The key: cred.rs (Windows Credential Manager only). The 60 s status probe sends no key.
+//! A question streams its answer to the page (run.rs, live.rs, sse.rs); the page may send the last few turns with it (memory only: Rust keeps none).
 
 pub(crate) mod cred;
+mod live;
 mod net;
+mod run;
+mod sse;
 
 use net::{Endpoint, Probe, parse_base};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::mpsc::{self, Sender};
-use std::sync::{Mutex, OnceLock};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -45,33 +49,34 @@ pub struct Status {
 static PATH: OnceLock<PathBuf> = OnceLock::new();
 static NUDGE: OnceLock<Sender<()>> = OnceLock::new();
 static LAST: Mutex<Option<Status>> = Mutex::new(None);
-/// Questions in flight. A page that gave up on one may start another, but never more than 2 at once.
-static BUSY: AtomicU8 = AtomicU8::new(0);
 /// Held while the address and key are read or changed, so a question never pairs one address with another one's key.
 static GATE: Mutex<()> = Mutex::new(());
 
-/// Frees a question slot even if the question panics.
-struct Slot;
-impl Slot {
-    fn take() -> Option<Slot> {
-        if BUSY.fetch_add(1, Ordering::SeqCst) >= 2 {
-            BUSY.fetch_sub(1, Ordering::SeqCst);
-            return None;
-        }
-        Some(Slot)
-    }
-}
-impl Drop for Slot {
-    fn drop(&mut self) {
-        BUSY.fetch_sub(1, Ordering::SeqCst);
-    }
+/// Counts every change of the address, model or key (changed under GATE). The page sends the number it knows with each question:
+/// turns written for an older setup are never sent to a new address or key, even if the page did not hear of the change yet.
+static GEN: AtomicU64 = AtomicU64::new(1);
+/// Set when GEN moved, until changed() has told the page (a save that fails halfway still moves it).
+static GEN_BUMPED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+fn bump_gen() {
+    GEN.fetch_add(1, Ordering::SeqCst);
+    GEN_BUMPED.store(true, Ordering::SeqCst);
 }
 
-/// The saved address and its key, read together.
-fn snapshot() -> (Config, Option<String>) {
+/// The saved address, its key and the setup number, read together.
+fn snapshot() -> (Config, Option<String>, u64) {
     let _g = GATE.lock().unwrap_or_else(|e| e.into_inner());
     let c = load();
-    (c, cred::get())
+    (c, cred::get(), GEN.load(Ordering::SeqCst))
+}
+
+fn gen_check(page: u64, now: u64) -> Result<(), String> {
+    if page == now { Ok(()) } else { Err("The setup changed. Ask again.".into()) }
+}
+
+/// The setup number, for the page.
+#[tauri::command]
+pub fn ask_gen() -> u64 {
+    GEN.load(Ordering::SeqCst)
 }
 
 fn load() -> Config {
@@ -158,7 +163,25 @@ pub fn ask_config() -> Shown {
 /// Saves address, model and (when given) the key. A new origin (scheme, host or port) drops the old key: it was meant for the old one.
 /// consent: the host the owner ticked "send my questions to ..." for (needed for any host that is not this PC; it must be this address's host).
 #[tauri::command(async)]
-pub fn ask_set(base: String, model: String, key: Option<String>, consent: String) -> Result<(), String> {
+pub fn ask_set(app: AppHandle, base: String, model: String, key: Option<String>, consent: String) -> Result<(), String> {
+    let r = set(base, model, key, consent);
+    announce(&app); // also after a save that failed halfway: the setup number moved, so the page must hear of it
+    r
+}
+
+fn announce(app: &AppHandle) {
+    if GEN_BUMPED.swap(false, Ordering::SeqCst) {
+        changed(app);
+    }
+}
+
+/// The address, model or key changed: a question in flight ends, and the page forgets its turns (they belong to the old setup).
+fn changed(app: &AppHandle) {
+    run::cancel_all();
+    let _ = app.emit("ask-config", GEN.load(Ordering::SeqCst));
+}
+
+fn set(base: String, model: String, key: Option<String>, consent: String) -> Result<(), String> {
     let ep = parse_base(&base)?;
     net::refuse_private(&ep)?;
     let model = model.trim().to_string();
@@ -175,6 +198,7 @@ pub fn ask_set(base: String, model: String, key: Option<String>, consent: String
         return Err("The key looks wrong: visible letters, digits and symbols only (no spaces), up to 400 characters.".into());
     }
     let _g = GATE.lock().unwrap_or_else(|e| e.into_inner());
+    bump_gen(); // before any part is written
     let old = load();
     if parse_base(&old.base).map(|o| o.origin).ok().as_deref() != Some(ep.origin.as_str()) {
         cred::clear()?; // never go on with the old key if it could not be removed
@@ -204,23 +228,31 @@ fn save(c: &Config) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub fn ask_key_clear() -> Result<(), String> {
-    let _g = GATE.lock().unwrap_or_else(|e| e.into_inner());
-    cred::clear()?;
-    nudge();
-    Ok(())
+pub fn ask_key_clear(app: AppHandle) -> Result<(), String> {
+    let r = {
+        let _g = GATE.lock().unwrap_or_else(|e| e.into_inner());
+        bump_gen();
+        cred::clear().map(|()| nudge())
+    }; // the lock ended
+    announce(&app);
+    r
 }
 
 /// Back to the default address; the key and the saved agreement go too.
 #[tauri::command]
-pub fn ask_reset() -> Result<(), String> {
-    let _g = GATE.lock().unwrap_or_else(|e| e.into_inner());
-    cred::clear()?;
-    if let Some(p) = PATH.get() {
-        let _ = std::fs::remove_file(p);
-    }
-    nudge();
-    Ok(())
+pub fn ask_reset(app: AppHandle) -> Result<(), String> {
+    let r: Result<(), String> = (|| {
+        let _g = GATE.lock().unwrap_or_else(|e| e.into_inner());
+        bump_gen();
+        cred::clear()?;
+        if let Some(p) = PATH.get() {
+            let _ = std::fs::remove_file(p);
+        }
+        nudge();
+        Ok(())
+    })(); // the lock ended with the closure
+    announce(&app);
+    r
 }
 
 /// Clamp a question: control characters become spaces, 1..=600 characters.
@@ -230,17 +262,43 @@ fn prompt_of(s: &str) -> Option<String> {
     (!t.is_empty() && t.chars().count() <= PROMPT_MAX).then(|| t.to_string())
 }
 
+/// Starts a question. The answer comes as "ask-chunk" and "ask-end" events with this id (run.rs). history: the earlier turns (checked again here).
+/// An error here means nothing was started.
 #[tauri::command(async)]
-pub fn ask(prompt: String) -> Result<String, String> {
+pub fn ask_start(app: AppHandle, id: String, prompt: String, history: Vec<run::Turn>, setup: u64) -> Result<(), String> {
     let q = prompt_of(&prompt).ok_or("Ask a short question (up to 600 letters).")?;
-    let _slot = Slot::take().ok_or("Wait for the last answer first.")?;
-    let (cfg, key) = snapshot();
-    endpoint_of(&cfg).and_then(|ep| net::chat(&ep, &cfg.model, key.as_deref(), &q))
+    let mut msgs = run::history_of(history)?;
+    msgs.push(live::Msg { role: "user", text: q });
+    let slot = run::SLOTS.take().ok_or("Wait for the last answer first.")?;
+    let cancel = Arc::new(live::Cancel::default());
+    let reg = run::Reg::new(&id, cancel.clone()).ok_or("Ask Mimi could not start this question.")?;
+    let (cfg, key, now_gen) = snapshot(); // the address, its key and the setup number, read together; no lock is held after this line
+    gen_check(setup, now_gen)?; // the page's turns belong to another setup: nothing is sent
+    let ep = endpoint_of(&cfg)?;
+    run::spawn(app, id, ep, cfg.model, key, msgs, cancel, slot, reg);
+    Ok(())
+}
+
+/// Stop: ends the question with this id at once (also a silent server). Unknown ids do nothing.
+#[tauri::command]
+pub fn ask_cancel(id: String) {
+    run::cancel(&id);
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn turns_of_an_older_setup_are_refused() {
+        assert!(gen_check(5, 5).is_ok());
+        assert!(gen_check(4, 5).is_err());
+        assert!(gen_check(0, 5).is_err());
+        let before = ask_gen();
+        GEN.fetch_add(1, Ordering::SeqCst); // what set(), ask_key_clear() and ask_reset() do under GATE
+        assert!(gen_check(before, ask_gen()).is_err(), "a page that did not hear of the change is refused");
+        assert!(gen_check(ask_gen(), ask_gen()).is_ok());
+    }
 
     #[test]
     fn prompt_limits() {

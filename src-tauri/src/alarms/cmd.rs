@@ -51,7 +51,8 @@ pub fn alarm_add(label: String, at: i64, days: Vec<u8>) -> Result<Alarm, String>
     let mut rnd = [0u8; 6];
     let _ = getrandom::fill(&mut rnd);
     let id = format!("m{}", rnd.iter().map(|b| format!("{b:02x}")).collect::<String>());
-    let alarm = Alarm { id, label: if label.is_empty() { "Alarm".into() } else { label }, at, days, source: "manual".into(), ..Default::default() };
+    let stage = super::start_stage(at - now_ms()); // a short timer starts past its "soon" notice: no notice 1 s after it was set
+    let alarm = Alarm { id, label: if label.is_empty() { "Alarm".into() } else { label }, at, days, source: "manual".into(), stage, ..Default::default() };
     let mut s = store();
     s.alarms.push(alarm.clone());
     s.alarms.sort_by_key(|a| a.at);
@@ -162,6 +163,18 @@ mod tests {
 
     fn alarm(at: i64, days: Vec<u8>) -> Alarm {
         Alarm { id: "x".into(), label: "x".into(), at, days, source: "manual".into(), stage: 2, ..Default::default() }
+    }
+
+    #[test]
+    fn alarm_add_starts_a_short_timer_past_its_notice() {
+        // The Ask chat sets timers with alarm_add. At stage 0 the tick sent "soon" within 1 s, the notice covered the chat and ended it.
+        let now = now_ms();
+        let short = alarm_add("Timer".into(), now + 5 * 60_000, vec![]).unwrap();
+        let long = alarm_add("Far".into(), now + 3 * 3_600_000, vec![]).unwrap();
+        let (s1, s2) = { let s = store(); (s.alarms.iter().find(|a| a.id == short.id).map(|a| a.stage), s.alarms.iter().find(|a| a.id == long.id).map(|a| a.stage)) };
+        store().alarms.retain(|a| a.id != short.id && a.id != long.id);
+        assert_eq!(s1, Some(1), "5 min: past the 10-minute notice, the ring still comes");
+        assert_eq!(s2, Some(0), "3 hours: keeps both notices");
     }
 
     #[test]
