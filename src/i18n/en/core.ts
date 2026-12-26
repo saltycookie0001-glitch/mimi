@@ -13,7 +13,7 @@ export const enCore = {
   "set.cal_api.other": "Via Google account · {n} meetings soon",
   "set.cal_retry": "Connected · offline, retrying",
   "set.up_ready": "Version {v} is ready",
-  "set.up_auto": "Checks by itself every 6 hours",
+  "set.up_auto": "Checks by itself every 30 minutes",
   "set.install": "Install",
   "set.updating": "Updating… Mimi restarts by itself",
   "set.checking": "Checking…",

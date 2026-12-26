@@ -205,3 +205,25 @@ test("a cut never leaves half an emoji (Rust would refuse the follow-up)", () =>
   expect(c.last && c.last.kind === "qa" && c.last.a).toBe("a".repeat(799));
   expect(c.history().every((h) => !/[\ud800-\udbff](?![\udc00-\udfff])/.test(h.text))).toBe(true);
 });
+
+test("a Done card loses its Undo key when its alarm is gone, and keeps it while the alarm exists", () => {
+  const c = new Chat();
+  const alarm: Cmd = { kind: "alarm", h: 7, min: 0, tomorrow: true };
+  const a = c.addAct("wake me at 7", alarm, "done"); a.made = { id: "A", at: 1 };
+  const b = c.addAct("timer 5", { kind: "timer", minutes: 5 }, "done"); b.made = { id: "B", at: 2 };
+  const open = c.addAct("wake me at 8", alarm, "confirm"); // not saved yet: untouched
+  expect(c.dropGone(new Set(["A", "B"]))).toBe(false);
+  expect([a.made?.id, b.made?.id]).toEqual(["A", "B"]);
+  expect(c.dropGone(new Set(["A"]))).toBe(true); // the timer rang
+  expect([a.made?.id, b.made]).toEqual(["A", null]);
+  expect(c.dropGone(new Set())).toBe(true); // the owner removed the rest
+  expect([a.made, open.st]).toEqual([null, "confirm"]);
+  expect(c.dropGone(new Set())).toBe(false);
+});
+
+test("the page listens to the alarm list and redraws when a card lost its alarm", async () => {
+  const ask = await Bun.file(new URL("../src/ask.ts", import.meta.url)).text();
+  expect(ask).toMatch(/listen<\{ id: string \}\[\]>\("alarms"[\s\S]*?if \(saving \|\| !Array\.isArray\(payload\)\) return;[\s\S]*?chat\.dropGone\(new Set\(payload\.map\(\(x\) => x\.id\)\)\)\) redraw\(\)/);
+  const view = await Bun.file(new URL("../src/ask-view.ts", import.meta.url)).text();
+  expect(view).toMatch(/tr\.cmd\.kind !== "music" && tr\.made\) \{ const u = btn\("btn36", t\("ask\.undo"\)/); // no made = no Undo key
+});

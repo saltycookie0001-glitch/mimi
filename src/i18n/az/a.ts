@@ -105,8 +105,6 @@ export const azA: Record<keyof typeof enA, string> = {
   "sp.no_like": "Bəyənmək üçün mahnı yoxdur.",
   "sp.liked_add": "Bəyənilən mahnılara əlavə edildi",
   "sp.liked_del": "Bəyənilən mahnılardan silindi",
-  "sp.finish_login": "Brauzerdə girişi tamamlayın…",
-  "sp.connected": "Spotify qoşuldu!",
   "sp.playing": "{name} çalır",
   "sp.moved": "Köçürüldü: {name}",
   "sp.songs.one": "{n} mahnı",
@@ -125,4 +123,5 @@ export const azA: Record<keyof typeof enA, string> = {
   "ssu.agree": "Brauzerdə «Agree» düyməsini basın…",
   "ssu.copied": "Kopyalandı. Redirect URI kimi yapışdırın.",
   "ssu.select_copy": "Ünvanı seçin və kopyalayın.",
+  "ssu.press_play": "Spotify-da mahnını işə salın.",
 };

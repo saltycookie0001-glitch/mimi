@@ -1,12 +1,13 @@
 {
   "name": "mimi",
   "private": true,
-  "version": "1.0.3",
+  "version": "1.1.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
+    "check:release": "RELEASE=1 bun test tests/voice.test.ts",
     "tauri": "tauri"
   },
   "dependencies": {

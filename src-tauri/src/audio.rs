@@ -1,6 +1,7 @@
 //! Reads the speaker output level (so Mimi can dance to the real sound) and changes the
 //! Windows master volume. COM objects stay on this one thread; others talk to it by channel.
 
+use crate::boost::{self, Ctl, Disk, Vol};
 use std::sync::OnceLock;
 use std::sync::mpsc::{self, Receiver, Sender};
 use tauri::AppHandle;
@@ -14,8 +15,16 @@ pub enum AudioCmd {
     Set(f32, Sender<f32>),
     /// Make sure an alarm is heard: unmute and raise a low volume. Remembers the old state.
     Boost,
-    /// Put back the volume and mute state that `Boost` changed.
-    Restore,
+    /// Put back the volume and mute state that `Boost` changed. The sender (if any) is told when it is done (Exit waits for it).
+    Restore(Option<Sender<()>>),
+}
+
+/// Puts the volume back and waits (at most `wait`) until the audio thread has done it: a tray Quit during a ring must not leave the boosted volume.
+pub fn restore_blocking(wait: std::time::Duration) {
+    let (ack, rx) = mpsc::channel();
+    if let Some(tx) = TX.get() && tx.send(AudioCmd::Restore(Some(ack))).is_ok() {
+        let _ = rx.recv_timeout(wait);
+    }
 }
 
 static TX: OnceLock<Sender<AudioCmd>> = OnceLock::new();
@@ -35,6 +44,13 @@ pub async fn volume_step(delta: f32) -> Result<f32, String> {
         .await
         .map_err(|e| e.to_string())?
         .map_err(|e| e.to_string())
+}
+
+// Test hook (debug or testhooks builds only; a release build has no such hook and always answers false): the page gives the siren,
+// the small sounds and the greeting voice gain 0, and Rust does not boost the volume. Playback runs as usual, so a test can prove it in silence.
+#[tauri::command]
+pub fn test_mute() -> bool {
+    hook!("MIMI_TEST_MUTE").is_some()
 }
 
 /// A level the slider may send: NaN becomes 0, the rest is held in 0..1.
@@ -67,10 +83,40 @@ pub async fn volume_set(level: f32) -> Result<f32, String> {
 pub fn spawn(app: AppHandle) {
     use std::sync::mpsc::RecvTimeoutError;
     use std::time::{Duration, Instant};
-    use tauri::Emitter;
+    use tauri::{Emitter, Manager};
     use windows::Win32::Media::Audio::Endpoints::{IAudioEndpointVolume, IAudioMeterInformation};
     use windows::Win32::Media::Audio::{IMMDeviceEnumerator, MMDeviceEnumerator, eConsole, eRender};
     use windows::Win32::System::Com::{CLSCTX_ALL, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx};
+
+    // Reads the volume, lets the controller decide, then writes the disk record first and the device after.
+    fn with_vol(dev: &Option<(IAudioMeterInformation, IAudioEndpointVolume)>, dir: &Option<std::path::PathBuf>, f: impl FnOnce(&mut Vol) -> Vec<Disk>) {
+        let Some((_, v)) = dev.as_ref() else { return };
+        // SAFETY: plain COM calls on a live endpoint-volume object.
+        let read = unsafe { Vol { mute: v.GetMute().map(|m| m.as_bool()).unwrap_or(false), level: v.GetMasterVolumeLevelScalar().unwrap_or(1.0) } };
+        let mut now = read;
+        let acts = f(&mut now);
+        if let Some(d) = dir {
+            for act in &acts {
+                if let Disk::Save(b) = act {
+                    boost::save(d, b); // before the change: a crash must find the old state on disk
+                }
+            }
+        }
+        if now != read {
+            // SAFETY: as above.
+            unsafe {
+                let _ = v.SetMute(now.mute, std::ptr::null());
+                let _ = v.SetMasterVolumeLevelScalar(now.level, std::ptr::null());
+            }
+        }
+        if let Some(d) = dir {
+            for act in &acts {
+                if *act == Disk::Clear {
+                    boost::clear(d); // after the device write: a crash in between still finds the record
+                }
+            }
+        }
+    }
 
     let (tx, rx): (Sender<AudioCmd>, Receiver<AudioCmd>) = mpsc::channel();
     let _ = TX.set(tx);
@@ -92,8 +138,14 @@ pub fn spawn(app: AppHandle) {
         let mut opened = Instant::now();
         let mut last = 0.0f32;
         let quiet = hook!("MIMI_TEST_QUIET").is_some(); // test hook: the real sound must not change a CPU measurement
-        let mut saved: Option<(bool, f32)> = None; // (mute, level) before an alarm boost
+        let mute_test = hook!("MIMI_TEST_MUTE").is_some(); // test hook: no boost, the siren and the voice have gain 0 (page side), so a test can run playback silently
+        let dir = app.path().app_config_dir().ok();
+        // Mimi died mid-ring last time: boost.json holds the old state. The recovery runs before ANY command (boost.rs Ctl): a Boost that waited in the queue then sees the real volume.
+        let mut ctl = Ctl::new(dir.as_deref().and_then(boost::load));
         loop {
+            if !ctl.idle() {
+                with_vol(&dev, &dir, |v: &mut Vol| ctl.tick(v)); // before any command
+            }
             match rx.recv_timeout(Duration::from_millis(33)) {
                 // SAFETY (all three arms): plain COM calls on a live endpoint-volume object.
                 Ok(AudioCmd::Step(delta, reply)) => {
@@ -112,31 +164,31 @@ pub fn spawn(app: AppHandle) {
                     let _ = reply.send(lvl.unwrap_or(-1.0));
                 }
                 Ok(AudioCmd::Boost) => {
-                    if let (Some((_, v)), None) = (dev.as_ref(), saved) {
-                        unsafe {
-                            let (mute, lvl) = (v.GetMute().map(|b| b.as_bool()).unwrap_or(false), v.GetMasterVolumeLevelScalar().unwrap_or(1.0));
-                            if mute || lvl < 0.5 {
-                                saved = Some((mute, lvl));
-                                let _ = v.SetMute(false, std::ptr::null());
-                                let _ = v.SetMasterVolumeLevelScalar(lvl.max(0.6), std::ptr::null());
-                            }
-                        }
+                    if !mute_test {
+                        ctl.request_boost(); // works now, or when a device is back
+                        with_vol(&dev, &dir, |v: &mut Vol| ctl.tick(v));
                     }
                 }
-                Ok(AudioCmd::Restore) => {
-                    if let (Some((_, v)), Some((mute, lvl))) = (dev.as_ref(), saved.take()) {
-                        unsafe {
-                            let _ = v.SetMasterVolumeLevelScalar(lvl, std::ptr::null());
-                            let _ = v.SetMute(mute, std::ptr::null());
-                        }
+                Ok(AudioCmd::Restore(ack)) => {
+                    ctl.request_restore();
+                    with_vol(&dev, &dir, |v: &mut Vol| ctl.tick(v)); // with no device the request stays (and boost.json with it): the next device or the next start puts the volume back
+                    if let Some(ack) = ack {
+                        let _ = ack.send(());
                     }
                 }
                 Err(RecvTimeoutError::Disconnected) => return,
                 Err(RecvTimeoutError::Timeout) => {}
             }
             if opened.elapsed() > Duration::from_secs(5) {
+                let had = dev.is_some();
                 dev = open();
                 opened = Instant::now();
+                if !had && dev.is_some() {
+                    ctl.device_back();
+                }
+            }
+            if !ctl.idle() {
+                with_vol(&dev, &dir, |v: &mut Vol| ctl.tick(v)); // a recovery or a restore that waited for a device
             }
             // SAFETY: plain COM call on a live meter.
             let peak = dev.as_ref().and_then(|(m, _)| unsafe { m.GetPeakValue().ok() }).unwrap_or(0.0);

@@ -24,3 +24,4 @@
 .st-pin .chip { flex: none; }
 .st-pin .chip[hidden] { display: none; }
 .chip.gok { background: var(--jelly); box-shadow: var(--jk-s); color: var(--cocoa); font-weight: 800; }
+.st-row[hidden] { display: none; }

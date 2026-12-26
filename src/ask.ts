@@ -9,7 +9,7 @@ import { Chat, type ActTurn, type Turn } from "./ask-chat";
 import { alarmAt, bump, dayOf, stepAlarm, type AlarmStep, type Cmd } from "./ask-cmd";
 import { route } from "./ask-route";
 import * as act from "./ask-act";
-import { createView, durText, errText, hhmm } from "./ask-view";
+import { createView, durText, errText, hhmm, localText } from "./ask-view";
 import { S } from "./state";
 
 const $ = <T extends HTMLElement>(s: string) => document.querySelector(s) as T;
@@ -96,11 +96,11 @@ function submit(raw: string) {
   input.value = "";
   const rt = route(q, Date.now(), afterDone());
   if (rt && "cmd" in rt) return void command(q, rt.cmd);
-  if (rt) { chat.addLocal(q, rt.local); redraw(); say(t(`ask.l_${rt.local}` as "ask.l_unparsed")); return; } // looks like a command, cannot be set exactly: a local card with an "Ask the AI" key
+  if (rt) { chat.addLocal(q, rt.local); redraw(); say(localText(rt.local)); return; } // looks like a command, cannot be set exactly: a local card with an "Ask the AI" key
   sendQuestion(q);
 }
 /** The newest card is a Done alarm or timer: only then "undo", "cancel" and "make it 8" are about it. */
-function afterDone() { const l = chat.last; return l?.kind === "act" && l.st === "done" && l.cmd.kind !== "music" && !!l.made; }
+function afterDone(): boolean | "gone" { const l = chat.last; if (l?.kind !== "act" || l.st !== "done" || l.cmd.kind === "music") return false; return l.made ? true : l.gone ? "gone" : false; } // "gone": its alarm left the list, so "undo" is answered locally (not sent to the AI)
 /** The "Ask the AI" key of a local card: the same text, once, as a normal question (it is not read as a command again). */
 function askAi() {
   const tr = shown();
@@ -245,6 +245,11 @@ export function init(h: typeof hooks) {
     const tr = chat.last;
     say(tr?.kind === "qa" ? (tr.st === "error" ? errText(tr.err) : tr.a.slice(0, 160)) : t("ask.live_ready"));
     redraw(); backToInput();
+  });
+  // The alarm list changed (an alarm rang, or was removed in Alarms): a Done card of an alarm that is gone loses its Undo key. Not while a save or Undo runs (that card is not Done yet).
+  void listen<{ id: string }[]>("alarms", ({ payload }) => {
+    if (saving || !Array.isArray(payload)) return;
+    if (chat.dropGone(new Set(payload.map((x) => x.id)))) redraw();
   });
   void listen<number>("ask-config", ({ payload }) => { // the address, model or key changed: the turns belong to the old setup
     if (typeof payload === "number") setup = Math.max(setup ?? 0, payload);

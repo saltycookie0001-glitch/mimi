@@ -148,7 +148,7 @@ export function showLine() {
   if (i !== lineIdx) {
     lineIdx = i;
     lyricEl.textContent = text;
-    lyricEl.animate([{ opacity: 0, transform: "translateY(4px)" }, { opacity: 1, transform: "none" }], { duration: 250, easing: "ease-out" });
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) lyricEl.animate([{ opacity: 0, transform: "translateY(4px)" }, { opacity: 1, transform: "none" }], { duration: 250, easing: "ease-out" });
   }
   // The small island shows the lyric line while singing, and the title between lines.
   const lyric = !!(lines.length && text && text !== "♪"), mini = lyric ? text : (track?.title ?? "");

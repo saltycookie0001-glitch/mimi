@@ -32,6 +32,9 @@ import "./styles/beam.css";
 import "./styles/alarm-list.css";
 import "./styles/alarm-edit.css";
 import "./styles/alarm-ring.css";
+import "./styles/look.css";
+import "./styles/kiln.css";
+import "./styles/kiln-reward.css";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import * as spotify from "./spotify";
@@ -52,9 +55,13 @@ import { SIZE, type Mode } from "./consts";
 import { shouldWobble } from "./wobble-util";
 import * as spotmod from "./spotify-mode";
 import * as spsetup from "./spotify-setup";
+import { tileTarget } from "./spotify-choice";
 import * as gcal from "./gcal";
 import * as settings from "./settings";
 import * as sysmon from "./sysmon";
+import * as kiln from "./kiln";
+import * as warmup from "./warmup";
+import { createShow } from "./panel-show";
 import * as update from "./update";
 import * as homefit from "./home-fit";
 import * as i18n from "./i18n/boot";
@@ -95,9 +102,10 @@ const mMusic = $("#m-music"), mSpot = $("#m-spot"); // main menu tiles
 // Which element each mode shows, and its CSS display.
 const PANELS: [Mode, HTMLElement, string][] = [
   ["mini", mini, "flex"], ["card", card, "block"], ["home", $("#home"), "block"],
-  ["alarms", $("#alarms"), "block"], ["update", $("#upd"), "flex"], ["spotify", $("#spot"), "block"], ["spsetup", $("#sp-setup"), "block"], ["settings", $("#settings"), "block"], ["convert", $("#conv"), "block"], ["chew", $("#chew"), "flex"], ["notice", $("#notice"), "flex"], ["ring", $("#ring"), "flex"], ["shelf", $("#shelf"), "block"], ["tour", $("#tour"), "flex"], ["ask", $("#ask"), "block"], ["gcal", $("#gcal"), "block"], ["sysmon", $("#sysmon"), "block"],
+  ["alarms", $("#alarms"), "block"], ["update", $("#upd"), "flex"], ["spotify", $("#spot"), "block"], ["spsetup", $("#sp-setup"), "block"], ["settings", $("#settings"), "block"], ["convert", $("#conv"), "block"], ["chew", $("#chew"), "flex"], ["notice", $("#notice"), "flex"], ["ring", $("#ring"), "flex"], ["shelf", $("#shelf"), "block"], ["tour", $("#tour"), "flex"], ["ask", $("#ask"), "block"], ["gcal", $("#gcal"), "block"], ["sysmon", $("#sysmon"), "block"], ["kiln", $("#kiln"), "flex"],
 ];
 
+const panelShow = createShow({ raf: (f) => requestAnimationFrame(f), caf: (n) => cancelAnimationFrame(n), set: (f, ms) => window.setTimeout(f, ms), clr: (n) => clearTimeout(n) });
 // ---- state (shared object in state.ts) ----
 let idleTimer = 0, leaveTimer = 0;
 let menuRows = 2; // tile rows on the main menu: sets the island height (layout.ts, tiles-util.ts)
@@ -110,13 +118,17 @@ function setMood(m: string) {
 }
 
 function render() {
-  const next = wantedMode();
+  let next = wantedMode();
+  if (next === "home" && kiln.rewardDue(S.mode)) { kiln.open(); next = wantedMode(); } // a piece was earned while Mimi was closed: she opens on the Kiln
   menuRows = menu.refresh();
   homefit.fit();
   const s = SIZE[next], size = sizeOf(next, menuRows);
+  // a side that shrinks must not overshoot: the spring would cut the face (105 x 21 px at the bottom of the swing)
+  mimi.style.setProperty("--ew", size.w < parseFloat(mimi.style.width) ? "var(--settle)" : "var(--spring)");
+  mimi.style.setProperty("--eh", size.h < parseFloat(mimi.style.height) ? "var(--settle)" : "var(--spring)");
   mimi.style.width = size.w + "px";
   mimi.style.height = size.h + "px";
-  mimi.classList.toggle("card", next === "card" || next === "alarms" || next === "ring" || next === "spotify" || next === "convert" || next === "home" || next === "spsetup" || next === "settings" || next === "shelf" || next === "tour" || next === "ask" || next === "gcal" || next === "sysmon" || next === "update");
+  mimi.classList.toggle("card", next === "card" || next === "alarms" || next === "ring" || next === "spotify" || next === "convert" || next === "home" || next === "spsetup" || next === "settings" || next === "shelf" || next === "tour" || next === "ask" || next === "gcal" || next === "sysmon" || next === "update" || next === "kiln");
   mimi.dataset.mode = next; // CSS hooks for one panel (music.css, strip.css)
   mimi.classList.toggle("hov", S.hovered); // hover keys on the strip
   if (next === "mini") strip.paint(S.mode === "mini");
@@ -130,18 +142,20 @@ function render() {
   mimi.style.justifyContent = next === "idle" || next === "sleep" || next === "gulp" || next === "ticket" ? "center" : "flex-start";
   const go = next === "notice" && alarm.noticeStage() === "go";
   const pcm = pcmood.mood(next, !!S.media?.playing); // also sets the hover text
-  setMood(yawn.mood() || ((next === "update" || (next === "mini" && strip.kind() === "update")) ? updateFlow.mood() : "") || convert.mood(next) || (next === "ask" ? (ask.waitingNow() ? "m-focused" : "m-happy") : "") || (breaktime.active() && next === "notice" ? "m-slowblink" : next === "shelf" || next === "tour" ? "m-happy" : next === "ring" || (next === "notice" && !go) ? "m-surprised" : go ? "m-happy" : next === "alarms" ? "m-focused"
+  setMood(yawn.mood() || ((next === "update" || (next === "mini" && strip.kind() === "update")) ? updateFlow.mood() : "") || convert.mood(next) || (next === "kiln" ? kiln.mood() : "") || (next === "ask" ? (ask.waitingNow() ? "m-focused" : "m-happy") : "") || (breaktime.active() && next === "notice" ? "m-slowblink" : next === "shelf" || next === "tour" ? "m-happy" : next === "ring" || (next === "notice" && !go) ? "m-surprised" : go ? "m-happy" : next === "alarms" ? "m-focused"
     : pet.petting() ? "m-happy" : next === "sleep" ? (pcm || "m-sleepy") : next === "card" && !S.media ? "m-sleepy" : focus.running() ? "m-focused" : S.media?.playing ? "m-happy" : pcm));
   faceWrap.classList.toggle("bob", !!S.media?.playing);
   eyes.update(next); // the eye job (meters, gauge, timer, volume, ring) overrides the mood shapes while it is active
   fx.update(); // rain, snow and confetti start or stop with the island state
   if (next !== S.mode) {
     if ((next === "card" || next === "mini") && S.media?.playing) refreshPosition(); // the stored position can be old
+    panelShow.cancel(); // a fast A-B-A switch: the old fade-in must not show a panel that is hidden now
     for (const [m, el, display] of PANELS) {
       const on = m === next;
       el.classList.remove("show");
       el.style.display = on ? display : "none";
-      if (on) setTimeout(() => el.classList.add("show"), 180);
+      // a quick cross: the old panel is gone at once; the new one fades in after the first style pass; the ringing alarm shows at once (panel-show.ts)
+      if (on) panelShow.show(el, m === "ring");
     }
     if (shouldWobble(S.mode, next) && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
       // Only the eyes bounce, and only for small changes: no wobble when the island opens to a panel or closes from one.
@@ -154,15 +168,19 @@ function render() {
     // or the window can keep catching clicks under a cursor that is now outside Mimi.
     setTimeout(checkHover, 650); // after the .55 s size transition in styles.css
     const cardChanged = (S.mode === "card") !== (next === "card");
-    const leftSpot = S.mode === "spotify", leftSetup = S.mode === "spsetup" && next !== "spsetup", leftSettings = S.mode === "settings" && next !== "settings" && next !== "spsetup" && next !== "gcal", leftGcal = S.mode === "gcal" && next !== "gcal", leftShelf = S.mode === "shelf" && next !== "shelf", leftAsk = askCloses(S.mode, next, ask.active()), resumeAsk = next === "ask" && (S.mode === "ring" || S.mode === "notice"), leftSysmon = S.mode === "sysmon" && next !== "sysmon";
+    const leftSpot = S.mode === "spotify", leftSetup = S.mode === "spsetup" && next !== "spsetup", leftSettings = S.mode === "settings" && next !== "settings" && next !== "spsetup" && next !== "gcal", leftGcal = S.mode === "gcal" && next !== "gcal", leftShelf = S.mode === "shelf" && next !== "shelf", leftAsk = askCloses(S.mode, next, ask.active()), resumeAsk = next === "ask" && (S.mode === "ring" || S.mode === "notice"), leftSysmon = S.mode === "sysmon" && next !== "sysmon", leftKiln = kiln.active() && next !== "kiln" && next !== "notice" && next !== "ring"; // a notice or a ring only covers the Kiln
     S.mode = next;
     if (leftSpot) spotmod.setActive(false); // Mimi closed or showed something else
     if (leftSetup) spsetup.setActive(false);
+    if (S.open && next !== "spsetup") spsetup.cancelBg(); // the owner went to another section: the background wait is over
     if (leftSettings) settings.setActive(false);
     if (leftShelf) shelf.setActive(false);
     if (leftAsk) ask.setActive(false);
     if (resumeAsk) ask.resume();
     if (leftSysmon) sysmon.setActive(false);
+    if (leftKiln) kiln.setActive(false);
+    if (kiln.active() && (next === "notice" || next === "ring")) kiln.covered();
+    if (next === "kiln") kiln.shown(); // after a notice too: the reward scene plays from its start
     if (leftGcal) gcal.setActive(false);
     // After `mode = next`: cardShown can call render() again through the layout callback.
     if (cardChanged) { spotify.cardShown(next === "card"); music.cardShown(next === "card"); }
@@ -211,7 +229,7 @@ listen<{ x: number; y: number }>("cursor", ({ payload: { x, y } }) => {
   if (!glance.active() && !eyes.glancingAtKey()) look(x, y); // the eyes first look at a window that just opened
   S.lastCur = { x, y };
   checkHover();
-  if (S.hovered && !S.tucked && S.mode !== "card" && S.mode !== "alarms" && S.mode !== "ring" && S.mode !== "spotify" && S.mode !== "spsetup" && S.mode !== "settings" && S.mode !== "convert" && S.mode !== "shelf" && S.mode !== "tour" && S.mode !== "ask" && S.mode !== "gcal" && S.mode !== "sysmon" && S.mode !== "update") pet.stroke(x);
+  if (S.hovered && !S.tucked && S.mode !== "card" && S.mode !== "alarms" && S.mode !== "ring" && S.mode !== "spotify" && S.mode !== "spsetup" && S.mode !== "settings" && S.mode !== "convert" && S.mode !== "shelf" && S.mode !== "tour" && S.mode !== "ask" && S.mode !== "gcal" && S.mode !== "sysmon" && S.mode !== "kiln" && S.mode !== "update") pet.stroke(x);
 });
 
 let posAsk = 0, posBusy = false, posAt = -1e9;
@@ -236,6 +254,7 @@ const onMedia = (payload: Media | null) => {
   S.media = payload; S.mediaAt = performance.now();
   if (payload?.playing) refreshPosition(true);
   spotify.setMedia(S.media);
+  spsetup.mediaChanged(S.media); // waiting for a playing session after "Open in browser"
   music.setMedia(S.media);
   music.showLine();
   renderMedia(); render();
@@ -273,6 +292,7 @@ $("#card").addEventListener("click", (e) => { if (!(e.target as Element).closest
 for (const { key, parent } of HOME_BACKS) {
   for (const b of document.querySelectorAll<HTMLElement>(key)) b.addEventListener("click", (e) => {
     if (parent && settings.active()) return; // opened from Settings: Back returns there
+    if (key === "#ss-back" && spsetup.inner()) return; // Spotify: Back from the waiting line or the key steps returns to the choice
     pressMenuKey(S); render();
     if (e.detail === 0) focusHome();
   }, true);
@@ -291,7 +311,12 @@ function focusHome() {
   setTimeout(step, 0); // after the key has closed its panel (not a microtask: that runs between two listeners of the same key press)
 }
 // Spotify: the player when connected, else the setup panel (each user makes their own free Spotify app).
-mSpot.addEventListener("click", () => { S.open = true; if (spotify.connected()) spotmod.setActive(true); else spsetup.setActive(true); render(); });
+mSpot.addEventListener("click", () => {
+  S.open = true;
+  const go = tileTarget(spotify.connected(), S.media); // connected with a key: the player, as always; else the choice (or the music card when Spotify itself plays)
+  if (go === "player") spotmod.setActive(true); else if (go === "card") pressMusicTile(S); else spsetup.openChoice();
+  render();
+});
 i18n.init(); // the static words first; everything below reads t()
 window.addEventListener("mimi-lang", () => { homefit.remeasure(); render(); });
 update.init();
@@ -316,7 +341,7 @@ shelf.init({ layout: render, open: () => {
 }, checkHover, hovered: () => S.hovered, close: gesture.closeMimi, mode: () => S.mode });
 $("#m-shelf").addEventListener("click", () => shelf.setActive(true));
 voice.init(mimi);
-spsetup.init({ layout: render, open: () => { S.open = true; }, done: () => { if (!settings.active()) spotmod.setActive(true); render(); } }); // from Settings: Back goes home
+spsetup.init({ layout: render, open: () => { S.open = true; }, player: () => { S.open = true; pressMusicTile(S); render(); }, done: () => { if (!settings.active()) spotmod.setActive(true); render(); } }); // from Settings: Back goes home
 for (const b of document.querySelectorAll(".spot-open")) b.addEventListener("click", () => { const was = spotmod.active(); spotmod.setActive(!was); S.open = true; if (was && S.media) pressMusicTile(S); render(); }); // from the Spotify panel: back to the music card
 music.init(render, currentPos);
 window.addEventListener("mimi-home-size", () => render()); // the menu card appeared or went
@@ -344,6 +369,8 @@ eyecolor.init();
 fx.init();
 glance.init({ look, cursor: () => S.lastCur, calm: () => !S.tucked && !S.hovered && (S.mode === "idle" || S.mode === "sleep" || S.mode === "mini") });
 focus.init(render);
+kiln.init({ layout: render, open: () => { S.open = true; } });
+warmup.init(kiln.warmHtml);
 focusSettings.init();
 seasons.init();
 seasonsSettings.init();

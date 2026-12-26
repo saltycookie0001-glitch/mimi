@@ -110,8 +110,6 @@ export const ruA: Record<keyof typeof enA, string> & Record<string, string> = {
   "sp.no_like": "Нет песни для лайка.",
   "sp.liked_add": "Добавлено в «Любимые»",
   "sp.liked_del": "Убрано из «Любимых»",
-  "sp.finish_login": "Заверши вход в браузере…",
-  "sp.connected": "Spotify подключён!",
   "sp.playing": "Играет {name}",
   "sp.moved": "Перенесено на {name}",
   "sp.songs.one": "{n} песня",
@@ -132,4 +130,5 @@ export const ruA: Record<keyof typeof enA, string> & Record<string, string> = {
   "ssu.agree": "Нажми «Agree» в браузере…",
   "ssu.copied": "Скопировано. Вставь как Redirect URI.",
   "ssu.select_copy": "Выдели адрес и скопируй его.",
+  "ssu.press_play": "Включи музыку в Spotify.",
 };

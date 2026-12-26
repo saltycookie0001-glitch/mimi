@@ -68,6 +68,7 @@
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px;
   --r-key: 12px; --r-pill: 99px; --r-card: 20px; --r-row: 16px;
   --spring: cubic-bezier(.34, 1.5, .6, 1);
+  --settle: cubic-bezier(.22, .8, .3, 1); /* the island shrinks: ease out, no overshoot */
 }
 
 /* Russian: Figtree and Fraunces have no Cyrillic. The whole locale uses Nunito (bundled, full Cyrillic) for text and titles; LED digits stay Doto (digits only). */

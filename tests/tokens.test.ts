@@ -35,7 +35,7 @@ test("every mode accent is AA on the ink body", () => {
 test("amber is the one accent: red for a ringing alarm, brand green only for the Spotify setup", () => {
   const amber = tok("am").toLowerCase();
   for (const [mode, s] of Object.entries(SIZE)) {
-    const want = mode === "ring" ? tok("red") : mode === "spsetup" ? "#1ED760" : amber;
+    const want = mode === "ring" ? tok("red") : amber;
     expect([mode, s.accent.toLowerCase()]).toEqual([mode, want.toLowerCase()]);
   }
 });
@@ -50,7 +50,7 @@ test("the style queries that recolour snapAccent output name the real family col
 });
 
 test("the files of the face, strip and music card keep the hard rules: no blur, no backdrop filter, no corner-shape", () => {
-  for (const f of ["styles.css", "styles/eyejobs.css", "styles/strip.css", "styles/music.css", "styles/tokens.css", "styles/panels.css", "styles/home.css", "styles/settings.css", "styles/spot.css", "styles/alarm-list.css", "styles/alarm-edit.css", "styles/alarm-ring.css", "styles/volume.css", "styles/seasons.css"]) {
+  for (const f of ["styles.css", "styles/eyejobs.css", "styles/strip.css", "styles/music.css", "styles/tokens.css", "styles/panels.css", "styles/home.css", "styles/settings.css", "styles/spot.css", "styles/alarm-list.css", "styles/alarm-edit.css", "styles/alarm-ring.css", "styles/volume.css", "styles/seasons.css", "styles/look.css", "styles/kiln.css", "styles/kiln-reward.css"]) {
     const src = readFileSync(new URL("../src/" + f, import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
     expect([f, /blur\(|backdrop-filter|corner-shape/.test(src)]).toEqual([f, false]);
   }

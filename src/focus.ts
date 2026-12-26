@@ -15,6 +15,8 @@ let st: Focus | null = null, timer = 0, layout = () => {};
 export const running = () => !!st?.end_at && st.end_at > Date.now();
 export const length = () => lenOr(prefs.getStr("focuslen", "25"));
 export const info = () => st;
+export const start = () => invoke<Focus>("focus_start", { minutes: length() }).then(set, () => {}); // the chip and the Kiln start it
+export const halt = () => invoke<Focus>("focus_stop").then(set, () => {});
 
 function paint(notify = true) {
   const run = running();
@@ -41,9 +43,9 @@ export function init(render: () => void) {
   layout = render;
   chip.addEventListener("click", () => {
     if (running()) tell(t("focus.left_notice", { left: fmtLeft(st!.end_at! - Date.now()) }), "soon", 4000);
-    else invoke<Focus>("focus_start", { minutes: length() }).then(set, () => {});
+    else void start();
   });
-  stop.addEventListener("click", () => invoke<Focus>("focus_stop").then(set, () => {}));
+  stop.addEventListener("click", () => void halt());
   void listen<Focus>("focus-done", ({ payload }) => {
     set(payload);
     tell(t("focus.break_done", { stars: starsText(payload.stars_today) }), "go", 9000, undefined, true);

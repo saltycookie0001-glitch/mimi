@@ -14,17 +14,19 @@ Built with Tauri 2, TypeScript (Vite, Bun) and Rust.
 
 Get `Mimi_x.y.z_x64-setup.exe` from [Releases](https://github.com/saltycookie0001-glitch/mimi/releases/latest) and run it. Mimi starts with Windows by default; turn this off in the tray menu ("Start with Windows").
 
-**Old version? Install 1.0 by hand.** Mimi 0.3.1 and older cannot update to 1.0 by themselves. Download [Mimi_1.0.3_x64-setup.exe](https://github.com/saltycookie0001-glitch/mimi/releases/download/v1.0.3/Mimi_1.0.3_x64-setup.exe) (direct link) and run it over your old Mimi. Your alarms and settings stay. After that, updates work by themselves.
+**Old version? Install 1.1 by hand.** Mimi 0.3.1 and older cannot update to 1.0 by themselves. Download [Mimi_1.1.0_x64-setup.exe](https://github.com/saltycookie0001-glitch/mimi/releases/download/v1.1.0/Mimi_1.1.0_x64-setup.exe) (direct link) and run it over your old Mimi. Your alarms and settings stay. After that, updates work by themselves.
 
 The installer is not code-signed, so Windows SmartScreen may say "Windows protected your PC". Click **More info**, then **Run anyway**. Each release lists the file's SHA-256, so you can check the download with `Get-FileHash`.
 
-**Updates:** Mimi checks GitHub for a new version a minute after it starts and every 6 hours. When there is one, an "Update to x.y.z" button shows on the main menu (or use "Check for updates" in the tray). Each update is signed; Mimi refuses a file without a valid signature. Version 0.1.0 has no updater: install 0.2.0 or newer by hand once.
+**Updates:** Mimi checks GitHub for a new version a minute after it starts, then every 30 minutes, and soon after your PC wakes up. The check is one small request. When there is a new version, an "Update to x.y.z" button shows on the main menu (or use "Check for updates" in the tray). Mimi never installs by itself: you tap the button. Each update is signed; Mimi refuses a file without a valid signature. Version 0.1.0 has no updater: install 0.2.0 or newer by hand once.
 
-**Greeting voice:** Mimi says hello when Windows starts ("Good morning!", "Good afternoon!", "Good evening!"), and introduces herself the very first time. Turn it off in the tray menu ("Greeting voice"). The voice was made with [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) (Apache-2.0).
+**Greeting voice:** Mimi says hello when Windows starts ("Good morning!", "Good afternoon!", "Good evening!"), and introduces herself the very first time. Turn it off in the tray menu or in Settings ("Greeting voice"). The greeting is an AI voice (Google Gemini, voice "Sulafat"), not a recording of a person. It speaks English, Russian and Azerbaijani, in the language of the app. The Settings line says "AI voice".
+
+**Kiln:** every focus session can give Mimi a new piece to wear (a beret, a hat and more). Open the Kiln from the main menu to see your pieces and your streak.
 
 **File converter:** needs no Python. Most picture conversions (png, jpg, gif, bmp, tiff, ico, avif, pdf) run inside Mimi and need no extra tool. For other files, the first time you convert a type, Mimi offers to install the free tools it needs (Pandoc, LibreOffice, ImageMagick or FFmpeg) with winget. LibreOffice is large (about 350 MB) and Windows may ask for permission.
 
-**Spotify:** you can see and control what plays in the Spotify app with no setup (Music card). The full Spotify panel needs Spotify Premium and your own free Spotify developer app, because Spotify allows only 5 users per app. Click Spotify on the main menu: Mimi shows the 3 steps.
+**Spotify:** you can see and control what plays in the Spotify app with no setup (Music card). Click Spotify on the main menu for two ways to go on: open Spotify in your browser (no key needed), or use the full Spotify panel. The full panel needs Spotify Premium and your own free Spotify developer app, because Spotify allows only 5 users per app. Mimi shows the 3 steps.
 
 ## Run from source
 

@@ -17,7 +17,7 @@ const ICON = {
 
 const $ = <T extends HTMLElement>(s: string) => document.querySelector(s) as T;
 const row = $("#sp-row"), panel = $("#sp-panel"), list = $("#sp-list"), msg = $("#sp-msg");
-const like = $("#sp-like"), shuffle = $("#sp-shuffle"), repeat = $("#sp-repeat"), more = $("#sp-more"), connectBtn = $("#sp-connect");
+const like = $("#sp-like"), shuffle = $("#sp-shuffle"), repeat = $("#sp-repeat"), more = $("#sp-more");
 
 let status: Status = { configured: false, connected: false };
 let queueN = 0; // length of the last loaded Up next list (0 = not loaded or empty)
@@ -60,12 +60,11 @@ export function extraHeight() {
 
 function paint() {
   for (const b of document.querySelectorAll<HTMLElement>("#home .spot-open, #card .spot-open")) b.style.display = status.connected ? "" : "none";
-  row.style.display = isSpotify ? "flex" : "none";
-  row.dataset.on = isSpotify ? "1" : ""; // music.css: on the card the row is part of the key pad grid
-  cardEl?.classList.toggle("k6", !forced && isSpotify && status.connected); // two rows of keys
-  cardEl?.classList.toggle("kc", !forced && isSpotify && !status.connected); // the Connect key sits in the top bar in place of the source chip
+  const extras = isSpotify && status.connected; // no key: the player shows no like, shuffle, repeat, Up next or Connect key (the key way is in the Spotify choice and in Settings)
+  row.style.display = extras ? "flex" : "none";
+  row.dataset.on = extras ? "1" : ""; // music.css: on the card the row is part of the key pad grid
+  cardEl?.classList.toggle("k6", !forced && extras); // two rows of keys
   for (const el of [like, shuffle, repeat, more]) el.style.display = status.connected ? "" : "none";
-  connectBtn.style.display = status.connected ? "none" : "";
   like.classList.toggle("on", player.liked);
   shuffle.classList.toggle("on", player.shuffle);
   repeat.classList.toggle("on", player.repeat !== "off");
@@ -208,10 +207,6 @@ more.addEventListener("click", () => { open = !open; paint(); if (open) loadTab(
 for (const b of panel.querySelectorAll<HTMLButtonElement>("[data-tab]")) {
   b.addEventListener("click", () => { tab = b.dataset.tab as Tab; paint(); loadTab(); });
 }
-connectBtn.addEventListener("click", () => {
-  say(t("sp.finish_login"));
-  invoke("spotify_login").then(() => say(t("sp.connected")), fail);
-});
 
 listen<Status>("spotify-status", ({ payload }) => { status = payload; paint(); refreshSoon(0); });
 listen<string>("spotify-error", ({ payload }) => fail(payload));

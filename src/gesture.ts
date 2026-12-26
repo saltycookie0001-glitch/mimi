@@ -15,11 +15,14 @@ import * as pet from "./pet";
 import * as shelf from "./shelf";
 import * as ask from "./ask";
 import * as gcal from "./gcal";
+import * as kiln from "./kiln";
 import * as sounds from "./sounds";
 import { shouldTuckOnRelease } from "./tuck-rule";
 import * as press from "./press";
+import { holdClose } from "./close-rule";
 
 let render: () => void = () => {};
+const panelNow = () => { const m = document.getElementById("mimi")!; return { mode: S.mode as string, w: m.style.width, h: m.style.height }; };
 const CLOSE_MAX_MS = 700; // a click that closes Mimi is quick; a long press is not a click
 
 /** The owner closed Mimi: drop every open panel. */
@@ -32,6 +35,7 @@ export function closeMimi() {
   shelf.setActive(false);
   ask.setActive(false);
   gcal.setActive(false);
+  kiln.setActive(false);
   convert.leftPick();
   alarm.closePanel(false);
   render();
@@ -64,7 +68,11 @@ export function init(r: () => void, released: () => void) {
   }
   // The window only gets the mouse while the cursor is over Mimi, so any press here is on Mimi.
   document.addEventListener("pointerdown", (e) => {
-    if (e.button !== 0 || (e.target as Element).closest("button, input, label, [data-keep], #sp-list, #ticket, #notice, #gcal, .sh-thumb, #ak-out")) return;
+    if (e.button !== 0) return;
+    if ((e.target as Element).closest("button, input, label, [data-keep], #sp-list, #ticket, #notice, #gcal, .sh-thumb, #ak-out")) {
+      if ((e.target as Element).closest("button")) S.btn = { t: performance.now(), x: e.clientX, y: e.clientY, ...panelNow() };
+      return;
+    }
     // Read the target now: pointer capture sends pointerup to <html>, not to the eyes.
     S.drag = { x: e.clientX, y: e.clientY, face: !!(e.target as Element).closest(".face-wrap"), id: e.pointerId, t: performance.now() };
     document.documentElement.setPointerCapture(e.pointerId);
@@ -106,7 +114,7 @@ export function init(r: () => void, released: () => void) {
       sounds.play("open"); render();
     }
     else if (d.face) pet.pet();
-    else if ((S.open || alarm.panelOpen()) && now - d.t < CLOSE_MAX_MS) closeMimi(); // a quick click on an empty part of the open Mimi closes it
+    else if ((S.open || alarm.panelOpen()) && now - d.t < CLOSE_MAX_MS && !holdClose(S.btn, { t: d.t, x: d.x, y: d.y }, panelNow())) closeMimi(); // a quick click on an empty part of the open Mimi closes it
   });
   // Esc closes an open island (only when Mimi has the keyboard; the alarm panel and text fields handle their own Esc).
   // On Settings, the Spotify setup, the Spotify list, Convert and the Shelf it is the Back key (in a text field the first Esc only leaves the field).

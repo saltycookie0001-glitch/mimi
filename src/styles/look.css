@@ -1,0 +1,32 @@
+/* Her worn look (grow-look.ts): the tint (--pa, --pb on the plate), the glaze layer (.gl), the hat (.hat) and the worn moods. Only transform, translate, scale, rotate and opacity move; no blur, no backdrop filter.
+   Pieces are looks: each id of src/grow-pieces.json that is a tint, glaze or mood needs a rule here; a new hat needs its art in grow-art.ts. */
+.t-blush { --pa: #FCDDD4; --pb: #F1C0B5; } /* Blush: the plate tint only */
+/* glaze: a clipped layer between the plate and the beads. The cracks sit in two edge strips (x <= 13 and x >= 71 of the 84 wide plate): nothing crosses a bead. */
+.gl { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 0; overflow: hidden; }
+.g-celadon { background: radial-gradient(90% 70% at 24% 6%, #ffffff8c, #fff0 58%),
+  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 84 40'%3E%3Cg fill='none' stroke='%23467a64' stroke-width='.55' stroke-linecap='round' stroke-linejoin='round' opacity='.7'%3E%3Cpath d='M2 9l5 3-1 5 5 2M7 12l-3 7 5 4-2 5M11 19l2 7-4 4'/%3E%3Cpath d='M82 9l-5 3 1 5-5 2M77 12l3 7-5 4 2 5M73 19l-2 7 4 4'/%3E%3C/g%3E%3C/svg%3E") center / 100% 100% no-repeat,
+  linear-gradient(#8fb9a26b, #6fa38a55); }
+.g-honey { background: radial-gradient(90% 70% at 24% 6%, #ffffff80, #fff0 58%), linear-gradient(#f2a53a66, #d9821e59); }
+.g-honey::after { content: ''; position: absolute; right: 4%; top: -4%; width: 8%; height: 46%; border-radius: 0 0 99px 99px; background: linear-gradient(#ea9a28, #c9700f); box-shadow: inset 1px 0 0 #ffffff55; }
+/* hat: 31 % of the plate width, 17 % above its top, tilted 11 degrees. It stays fixed in every mood (the season hat moves 5 px when she is sleepy; this one clears her eyes anyway). */
+.hat { position: absolute; left: calc(var(--pw) * .05); top: calc(var(--ph) * -.17); width: calc(var(--pw) * .31); z-index: 3; pointer-events: none; rotate: -11deg; transform-origin: 50% 100%; }
+.hat.off { animation: hoff .22s ease-in both; }
+@keyframes hoff { to { translate: 0 -35%; opacity: 0; } }
+.hat svg { display: block; width: 100%; height: auto; overflow: visible; }
+/* hat wins: the season hat is not drawn while an earned hat is worn (the pill and the panels); the crown moves right as it does next to a season hat */
+/* the small faces (strip, tucked, ring, near, gulp) hide the season hat; the earned hat hides there too. The top-bar face of every panel (.card) keeps it: the approved design shows it there. */
+#mimi[data-mode="mini"] > .face-wrap > .hat, #mimi.tucked > .face-wrap > .hat, #mimi.ringing > .face-wrap > .hat, #mimi.near > .face-wrap > .hat, #mimi.gulp > .face-wrap > .hat { display: none; }
+/* the closed pill sits at the very top of the window: the hat sits 10 % of the plate lower there, so a sprout tip or a teapot knob is not cut */
+#mimi:not(.card) > .face-wrap > .hat { top: calc(var(--ph) * -.07); }
+/* the top-bar face of a panel (.card): the hat sits a little lower than on the pill, so a sprout tip keeps a clear gap to the top edge */
+#mimi.card > .face-wrap > .hat { top: calc(var(--ph) * -.12); }
+#mimi.has-hat .deco { display: none !important; }
+#mimi.has-crown.has-hat .crown { left: auto; right: -5px; margin-left: 0; }
+.m-sleepy .deco { translate: 0 0; }
+/* worn moods: a transient mood (happy, sleepy, focused, surprised, strained, tired, yawn, worried, slowblink) or an eye job wins while it lasts; the worn mood returns after */
+#mimi:not(:is(.m-happy, .m-sleepy, .m-focused, .m-surprised, .m-strained, .m-tired, .m-yawn, .m-worried, .m-slowblink, [data-eye])) .face-wrap.w-wink:not(:is(.m-happy, .m-sleepy, .m-focused, .m-surprised)) .eye:first-child {
+  background: transparent; border-width: var(--st) var(--st) 0; width: calc(var(--bw) * 1.2); height: calc(var(--bw) * .75); border-radius: 99px 99px 0 0; } /* Wink: the left bead is a closed arc */
+#mimi:not(:is(.m-happy, .m-sleepy, .m-focused, .m-surprised, .m-strained, .m-tired, .m-yawn, .m-worried, .m-slowblink, [data-eye])) .face-wrap.w-starry:not(:is(.m-happy, .m-sleepy, .m-focused, .m-surprised)) .eye::after {
+  content: ''; position: absolute; left: 50%; top: 50%; width: 70%; aspect-ratio: 1; translate: -50% -50%; background: #fff;
+  clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%); } /* Starry: a white glint in both beads */
+#mimi.card #kiln .face-wrap { margin: 0; } /* the faces inside the Kiln are not the top face (styles.css gives that one a 13 px top margin) */

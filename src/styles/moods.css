@@ -5,7 +5,7 @@
 .m-tired .face { animation: tired 5s ease-in-out infinite; }
 @keyframes tired { 0%, 86%, 100% { opacity: 1; } 92% { opacity: .55; } }
 @media (prefers-reduced-motion: no-preference) {
-  .m-strained .face-wrap { animation: shiver 1.2s ease-in-out infinite; }
+  .m-strained .face-wrap { animation: shiver 1.2s steps(2) infinite; } /* ponytail: steps(2) per segment = about 7 frames a second for a 1 px shiver (it drew every refresh). Upgrade: none needed. */
   @keyframes shiver { 0%, 100% { translate: 0 0; } 25% { translate: -1px 0; } 75% { translate: 1px 0; } }
 }
 @media (prefers-reduced-motion: reduce) { .m-tired .face { animation: none; } }

@@ -103,8 +103,6 @@ export const enA = {
   "sp.no_like": "No song to like.",
   "sp.liked_add": "Added to Liked Songs",
   "sp.liked_del": "Removed from Liked Songs",
-  "sp.finish_login": "Finish the login in your browser…",
-  "sp.connected": "Spotify connected!",
   "sp.playing": "Playing {name}",
   "sp.moved": "Moved to {name}",
   "sp.songs.one": "{n} song",
@@ -123,4 +121,5 @@ export const enA = {
   "ssu.agree": "Click \"Agree\" in your browser…",
   "ssu.copied": "Copied. Paste it as the Redirect URI.",
   "ssu.select_copy": "Select the address and copy it.",
+  "ssu.press_play": "Press play in Spotify.",
 } as const;

@@ -10,6 +10,7 @@ import * as spsetup from "./spotify-setup";
 import * as gcal from "./gcal";
 import * as settings from "./settings";
 import * as sysmon from "./sysmon";
+import * as kiln from "./kiln";
 import * as convert from "./convert";
 import * as shelf from "./shelf";
 import * as tour from "./tour";
@@ -36,6 +37,7 @@ export function wantedMode(): Mode {
   if (S.open && settings.active()) return "settings";
   if (S.open && ask.active()) return "ask";
   if (S.open && sysmon.active()) return "sysmon";
+  if (S.open && kiln.active()) return "kiln";
   if ((S.open && shelf.active()) || (shelf.popping() && !S.open)) return "shelf"; // a snip pops it open for a few seconds
   if (S.open && spotmod.active()) return "spotify";
   const c = cardOrHome(S, music.popping() && !!S.media); // no media: the card shows the 470 x 96 nap state (mediacard.ts, music.css)

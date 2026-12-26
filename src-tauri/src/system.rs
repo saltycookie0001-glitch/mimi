@@ -37,6 +37,12 @@ pub fn fullscreen_now() -> bool {
     false
 }
 
+/// For the page: is a full-screen app up (Mimi must not pop open then)?
+#[tauri::command]
+pub fn is_fullscreen() -> bool {
+    fullscreen_now()
+}
+
 /// The page asks for click-through here (not through the window plugin), so a hidden window is never touched.
 #[tauri::command]
 pub fn set_click_through(win: WebviewWindow, on: bool) {

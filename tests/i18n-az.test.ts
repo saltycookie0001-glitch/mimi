@@ -27,7 +27,7 @@ test("az uses the same {placeholders} as English, key by key", () => {
 test("az words: not empty, not left in English, no Russian, no glued suffix", () => {
   const same = Object.keys(A).filter((k) => A[k] === E[k] && /[A-Za-z]{4}/.test(A[k]));
   // brand names, format names and loan words that are spelled the same ("Media", "video") may stay
-  expect(same.filter((k) => !/^(home\.spotify|ssu\.redirect_uri|shelf\.chip_|sys\.|media\.media|conv\.w_video)/.test(k))).toEqual([]);
+  expect(same.filter((k) => !/^(home\.spotify|ssu\.redirect_uri|shelf\.chip_|sys\.|media\.media|conv\.w_video|grow\.p_beret)/.test(k))).toEqual([]);
   for (const [k, v] of Object.entries(A)) {
     expect([k, v.trim().length > 0]).toEqual([k, true]);
     expect([k, /[А-Яа-яЁё]/.test(v)]).toEqual([k, false]);

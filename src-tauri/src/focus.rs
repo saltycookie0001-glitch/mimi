@@ -1,13 +1,16 @@
 //! Focus timer with stars and streaks. The timer runs here (page timers throttle); focus.json keeps the end time and
-//! the finished sessions per day (60 days), so a restart does not lose a running session.
+//! the finished sessions per day (about 3 years, so a streak can pass 60), so a restart does not lose a running session.
 
 use chrono::{Duration as Days, Local, NaiveDate};
 use serde::{Deserialize, Serialize};
+use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Emitter, Manager};
+
+use crate::grow;
 
 #[derive(Clone, Serialize, Deserialize, Default)]
 struct Day {
@@ -53,10 +56,14 @@ fn lock() -> std::sync::MutexGuard<'static, Data> {
     DATA.lock().unwrap_or_else(|e| e.into_inner())
 }
 
+/// How many days are kept. A streak can never be longer than this (about 3 years). Older files hold 60 days and still load.
+const KEEP_DAYS: usize = 1100;
+
 /// Days in a row with at least one finished session, ending today (or yesterday while today is still empty).
 fn streak(days: &[Day], today: &str) -> u32 {
     let Ok(mut d) = NaiveDate::parse_from_str(today, "%Y-%m-%d") else { return 0 };
-    let has = |d: NaiveDate| days.iter().any(|x| x.done > 0 && x.date == d.format("%Y-%m-%d").to_string());
+    let done: HashSet<&str> = days.iter().filter(|x| x.done > 0).map(|x| x.date.as_str()).collect();
+    let has = |d: NaiveDate| done.contains(d.format("%Y-%m-%d").to_string().as_str());
     if !has(d) {
         d -= Days::days(1);
     }
@@ -68,14 +75,14 @@ fn streak(days: &[Day], today: &str) -> u32 {
     n
 }
 
-/// Counts one finished session on `today`; keeps the last 60 days.
+/// Counts one finished session on `today`; keeps the last KEEP_DAYS days.
 fn add_done(data: &mut Data, today: &str) {
     match data.days.iter_mut().find(|d| d.date == today) {
         Some(d) => d.done += 1,
         None => data.days.push(Day { date: today.to_string(), done: 1 }),
     }
     data.days.sort_by(|a, b| a.date.cmp(&b.date));
-    let extra = data.days.len().saturating_sub(60);
+    let extra = data.days.len().saturating_sub(KEEP_DAYS);
     data.days.drain(..extra);
     data.best = data.best.max(streak(&data.days, today));
 }
@@ -109,16 +116,22 @@ fn finish(app: &AppHandle, d: &mut Data) {
     d.end_at = None;
     add_done(d, &today());
     save(d);
+    grow::bump(app); // the focus lock is held: focus first, grow second
     let _ = app.emit("focus-done", status(d, false));
 }
 
 pub fn spawn(app: &AppHandle) {
     if let Ok(dir) = app.path().app_config_dir() {
         let path = dir.join("focus.json");
-        if let Some(loaded) = std::fs::read_to_string(&path).ok().and_then(|t| serde_json::from_str::<Data>(&t).ok()) {
-            *lock() = loaded;
-        }
+        // No file is an empty history; a file that cannot be read or parsed is NOT (the Kiln import must not count it as done).
+        let readable = match std::fs::read_to_string(&path) {
+            Ok(t) => serde_json::from_str::<Data>(&t).map(|loaded| *lock() = loaded).is_ok(),
+            Err(e) => e.kind() == std::io::ErrorKind::NotFound,
+        };
         let _ = PATH.set(path);
+        // The old history becomes the Kiln counter once. It runs BEFORE the late session below is counted, which calls grow::bump itself.
+        let history = readable.then(|| { let d = lock(); (d.days.iter().fold(0u32, |n, x| n.saturating_add(x.done)), d.best) });
+        grow::init(&dir, history);
     }
     {
         let mut d = lock();
@@ -126,6 +139,8 @@ pub fn spawn(app: &AppHandle) {
             d.end_at = None;
             if now_ms() - end <= GRACE_MS {
                 add_done(&mut d, &today());
+                save(&d); // the star is on disk before the Kiln counts it
+                grow::bump(app);
                 UNSEEN.store(true, Ordering::SeqCst);
             }
             save(&d);
@@ -231,18 +246,50 @@ mod tests {
         assert_eq!(streak(&[], "bad date"), 0);
     }
 
+    fn day(start: NaiveDate, i: i64) -> String {
+        (start + Days::days(i)).format("%Y-%m-%d").to_string()
+    }
+
     #[test]
-    fn add_done_counts_sorts_and_keeps_60_days() {
+    fn add_done_counts_sorts_and_keeps_the_last_days() {
         let mut d = Data::default();
         add_done(&mut d, "2026-12-16");
         add_done(&mut d, "2026-12-16");
         assert_eq!(d.days[0].done, 2);
         assert_eq!(d.best, 1);
-        for i in 0..70 {
-            let date = (NaiveDate::from_ymd_opt(2026, 1, 1).unwrap() + Days::days(i)).format("%Y-%m-%d").to_string();
-            add_done(&mut d, &date);
+        let start = NaiveDate::from_ymd_opt(2022, 1, 1).unwrap();
+        for i in 0..(KEEP_DAYS as i64 + 40) {
+            add_done(&mut d, &day(start, i));
         }
-        assert_eq!(d.days.len(), 60);
+        assert_eq!(d.days.len(), KEEP_DAYS);
         assert!(d.days.windows(2).all(|w| w[0].date < w[1].date));
+    }
+
+    #[test]
+    fn a_streak_can_pass_60_days() {
+        let mut d = Data::default();
+        let start = NaiveDate::from_ymd_opt(2026, 1, 1).unwrap();
+        for i in 0..100 {
+            add_done(&mut d, &day(start, i));
+        }
+        let last = day(start, 99);
+        assert_eq!(d.days.len(), 100, "nothing is trimmed at 100 days");
+        assert_eq!(streak(&d.days, &last), 100);
+        assert_eq!(d.best, 100, "the best streak follows the real streak (it was stuck at 60)");
+    }
+
+    #[test]
+    fn an_old_focus_file_with_60_days_still_loads() {
+        let old = r#"{"end_at":null,"len_min":25,"days":[{"date":"2026-12-15","done":2},{"date":"2026-12-16","done":1}],"best":3}"#;
+        let d: Data = serde_json::from_str(old).unwrap();
+        assert_eq!((d.days.len(), d.best), (2, 3));
+        assert_eq!(streak(&d.days, "2026-12-16"), 2);
+    }
+
+    #[test]
+    fn resetting_the_streak_does_not_touch_the_kiln_counter() {
+        grow::test_set_sessions(12);
+        let _ = focus_reset();
+        assert_eq!(grow::test_sessions(), 12);
     }
 }

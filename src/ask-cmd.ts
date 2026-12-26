@@ -11,7 +11,7 @@ export type Cmd =
   | { kind: "timer"; minutes: number; secs?: number } // a one-time alarm that rings after minutes + secs; "wake me in 20 minutes" is the same
   | { kind: "music"; action: MusicAction };
 /** Why a text that looks like a command was not set. The card says "Nothing was set" and shows what to try. */
-export type Local = "unparsed" | "repeat" | "text" | "past" | "change" | "stop";
+export type Local = "unparsed" | "repeat" | "text" | "past" | "change" | "stop" | "gone";
 
 export const TIMER_MAX = 24 * 60;
 export const timerSecs = (c: { minutes: number; secs?: number }) => c.minutes * 60 + (c.secs ?? 0);

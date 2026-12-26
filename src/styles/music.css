@@ -13,7 +13,6 @@
 #card #c-info { max-width: 124px; } /* it ellipsizes before the face (the back key takes the room) */
 #card #c-info:disabled { cursor: default; }
 #card #c-info:not(:disabled):hover { background: var(--hl), var(--raised); }
-#card.kc #c-info { display: none; } /* not connected: the Connect key takes the chip's place */
 /* one small chip: [headphone battery or speaker value | moon (sleep timer)]. The top bar has three items: this chip, Alarm, Convert. */
 #card .vs { display: flex; align-items: center; height: 28px; padding: 0 3px; border-radius: 14px; background: var(--hl), var(--clay); box-shadow: var(--puff-s); }
 #card .vs .vol-read:not([hidden])::after, #card .vs #c-hp:not(:empty)::after { content: ""; flex: none; width: 2px; height: 14px; margin-left: 6px; border-radius: 1px; background: var(--groove); box-shadow: var(--press); } /* the divider before the moon */
@@ -52,15 +51,13 @@
 #card #sp-row[data-on="1"] { display: contents !important; }
 #card #sp-row:not([data-on="1"]) { display: none !important; }
 #card #sp-like.on, #card #sp-shuffle.on, #card #sp-repeat.on, #card #sp-more.on { color: var(--am); background: var(--groove); box-shadow: var(--press); }
-#card #sp-msg, #card #sp-connect, #card #sp-more, #card #sp-like { position: absolute; }
+#card #sp-msg, #card #sp-more, #card #sp-like { position: absolute; }
 #card #sp-like { right: 0; top: 60px; width: 32px; height: 32px; padding: 0; border-radius: 50%; color: var(--txt); background: var(--hl), var(--raised); box-shadow: var(--puff-s); }
 #card #sp-like svg { width: 16px; height: 16px; }
 #card #sp-more { left: 50%; margin-left: -14px; top: 192px; width: 28px; height: 16px; min-width: 0; padding: 0; border-radius: 8px; color: var(--txt); background: var(--hl), var(--raised); box-shadow: var(--puff-s); }
 #card #sp-more span { display: none; }
 #card #sp-more svg { width: 12px; height: 12px; }
 #card #sp-more::before { content: ""; position: absolute; inset: -4px -2px; } /* hit area 32 x 24 around the small pill */
-/* Spotify not connected: one small amber Connect key in the top bar, where the source chip would be */
-#card #sp-connect { left: 40px; top: 12px; height: 32px; box-sizing: border-box; max-width: 132px; overflow: hidden; text-overflow: ellipsis; padding: 0 10px; border-radius: 16px; font: 700 12px/32px var(--sans); color: var(--cocoa); background: var(--jelly); box-shadow: var(--jk-s); white-space: nowrap; display: block; cursor: pointer; }
 /* messages and the Up next key sit under the seek groove, in the middle between the two times */
 #card #sp-msg { left: 80px; right: 80px; top: 192px; height: 16px; line-height: 16px; text-align: center; font-size: 12px; z-index: 2; }
 #card #sp-msg:empty { display: none; }

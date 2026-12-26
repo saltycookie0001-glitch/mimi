@@ -17,7 +17,7 @@ export function pet(hearts = true) {
   const again = petting();
   if (hearts) sounds.play("pet");
   petUntil = performance.now() + 1800;
-  mimi.animate(
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) mimi.animate(
     [{ transform: "scale(1,1)" }, { transform: "scale(1.08,.86)" }, { transform: "scale(.96,1.06)" }, { transform: "scale(1,1)" }],
     { duration: 520, easing: "ease-out" },
   );

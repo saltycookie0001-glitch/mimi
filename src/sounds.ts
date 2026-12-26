@@ -1,5 +1,6 @@
 // Small sounds (off by default; Settings "Small sounds"). Made with WebAudio: no files. The alarm has its own audio.
 import * as prefs from "./prefs";
+import { gain } from "./test-mute";
 import { MASTER, plan, type Name } from "./sound-defs";
 
 let ctx: AudioContext | null = null;
@@ -19,7 +20,7 @@ export function play(name: Name) {
     ctx ??= new AudioContext();
     if (ctx.state === "suspended") void ctx.resume();
     const out = ctx.createGain();
-    out.gain.value = MASTER;
+    out.gain.value = gain(MASTER);
     out.connect(ctx.destination);
     const t0 = ctx.currentTime + 0.01;
     let end = t0;

@@ -15,11 +15,13 @@ type Cal = { connected: boolean; ok: boolean; events: number; error: string; via
 
 const $ = <T extends HTMLElement>(s: string) => document.querySelector(s) as T;
 const voice = $<HTMLInputElement>("#st-voice"), auto = $<HTMLInputElement>("#st-auto"), ver = $("#st-ver");
-const spState = $("#st-sp-state"), spBtn = $<HTMLButtonElement>("#st-sp");
+const spState = $("#st-sp-state"), spBtn = $<HTMLButtonElement>("#st-sp"), spKeyRow = $("#st-spk-row"), spKey = $<HTMLButtonElement>("#st-spk");
 const calState = $("#st-cal-state"), calBtn = $<HTMLButtonElement>("#st-cal"), calList = $("#st-cal-list");
 const advBtn = $<HTMLButtonElement>("#st-adv"), advBox = $("#st-adv-box");
 const stList = $(".st-list"), langSub = $("#st-lang-sub"), upState = $("#st-up-state"), upBtn = $<HTMLButtonElement>("#st-up");
 
+/** The line under "Spotify" in Settings: a text KEY (so it follows the language) or a raw error (te() at paint). Cleared when Settings opens and when the status changes. */
+let spNote: { key: "ssu.press_play" | "set.finish_browser" } | { err: string } | null = null;
 let on = false, adv = false, spotOn = false, calMsg = "", cal: Cal = { connected: false, ok: false, events: 0, error: "", via: "", ical: false, list: [] };
 let version = "", upBusy = false, upMsg: "" | "ok" | "offline" = "";
 let hooks = { layout: () => {}, open: () => {}, reveal: () => {} }; // reveal: closes the panels that sit on top of Settings (tray menu)
@@ -28,7 +30,7 @@ export const active = () => on;
 export function setActive(v: boolean) {
   if (on === v) return hooks.layout(); // e.g. the tray asks again while an alarm covers the panel
   on = v;
-  if (v) { hooks.open(); volume.sync(); }
+  if (v) { spNote = null; hooks.open(); volume.sync(); } // the Spotify line starts clean each time
   else { adv = false; for (const p of parts) p.reset(); }
   paint();
   hooks.layout();
@@ -49,8 +51,10 @@ function apply(s: Settings) {
 
 function paint() {
   ver.textContent = version ? `Mimi ${version}` : "";
-  spState.textContent = spotOn ? t("set.connected") : t("set.not_connected");
-  spBtn.textContent = spotOn ? t("set.disconnect") : t("alarm.connect");
+  spState.textContent = spotOn ? t("set.connected") : spNote ? ("key" in spNote ? t(spNote.key) : te(spNote.err).slice(0, 70)) : t("set.not_connected");
+  spBtn.textContent = spotOn ? t("set.disconnect") : t("ssu.web"); // not connected: "Open in browser" (no setup); the key way is the Advanced row below
+  spBtn.classList.toggle("gok", !spotOn); // the main (amber) way
+  spKeyRow.hidden = spotOn;
   const n = cal.list.length, rows = calList.children.length;
   calState.textContent = calMsg || (n ? tp("set.cal_n", n) : cal.connected ? tp(cal.via === "api" ? "set.cal_api" : "set.cal_soon", cal.events) : t("set.not_connected"));
   calBtn.textContent = n ? t("set.add") : t("alarm.connect");
@@ -110,16 +114,20 @@ export function init(h: typeof hooks) {
       window.dispatchEvent(new CustomEvent("mimi-pref", { detail: { key, on: sw.checked } }));
     });
   }
-  // Connect asks Rust to log in; with no Spotify app yet, Rust opens the setup panel instead.
+  // Connected with a key: Disconnect, as before. Not connected: the web player in the browser (Rust opens a fixed address), then press play there.
   spBtn.addEventListener("click", () => {
-    if (spotOn) invoke("spotify_logout").catch(() => {});
-    else { spState.textContent = t("set.finish_browser"); invoke("spotify_login").catch(() => paint()); }
+    if (spotOn) { invoke("spotify_logout").catch(() => {}); return; }
+    invoke("spotify_web_open").then(() => { spNote = { key: "ssu.press_play" }; paint(); }, (e) => { spNote = { err: String(e) }; paint(); });
   });
+  // Advanced: the developer key. Connect asks Rust to log in; with no Spotify app yet, Rust opens the setup panel instead.
+  spKey.addEventListener("click", () => { spNote = { key: "set.finish_browser" }; paint(); invoke("spotify_login").catch((e) => { spNote = { err: String(e) }; paint(); }); }); // a login error shows in this visible row
   calBtn.addEventListener("click", () => window.dispatchEvent(new Event("mimi-open-calink"))); // gcal.ts shows the dialog
   advBtn.addEventListener("click", () => { adv = !adv; paint(); hooks.layout(); });
   upBtn.addEventListener("click", () => void update());
   void listen<Settings>("settings", ({ payload }) => apply(payload));
-  void listen<{ connected: boolean }>("spotify-status", ({ payload }) => { spotOn = payload.connected; paint(); });
+  void listen<{ connected: boolean }>("spotify-status", ({ payload }) => { spotOn = payload.connected; spNote = null; paint(); });
+  void listen("spotify-setup", () => { spNote = null; paint(); }); // the key setup panel took over
+  void listen<string>("spotify-error", ({ payload }) => { if (!spotOn) { spNote = { err: String(payload) }; paint(); } }); // the card's message row is hidden without a key
   void listen<Cal>("calendar", ({ payload }) => { cal = { ...payload, list: payload.list ?? [] }; paint(); });
   void listen("update-none", () => { upMsg = "ok"; paint(); }); // a later check found nothing: the card goes (update-flow.ts)
   window.addEventListener("mimi-update", paint); // the update flow runs in its own panel; this row mirrors it

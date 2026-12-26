@@ -58,6 +58,7 @@
             <button id="m-meet" class="mtile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M8 2v4M16 2v4M3 10h18M8 15h4"/></svg><b data-i18n="home.meeting">Meeting</b><small data-i18n="home.meeting_sub">new event</small></button>
             <button id="m-ask" class="mtile" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg><b data-i18n="home.ask">Ask</b><small data-i18n="home.anything">anything</small></button>
             <button id="m-shelf" class="mtile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="14" rx="3"/><circle cx="9" cy="8.5" r="1.5"/><path d="M4 15l5-4 4 3 3-2 4 3M3 21h18"/></svg><b data-i18n="home.shelf">Shelf</b><small id="m-shelf-n" data-i18n="home.empty">empty</small></button>
+            <button id="m-kiln" class="mtile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20v-8a9 9 0 0 1 18 0v8zM8.5 20v-5a3.5 3.5 0 0 1 7 0v5M16 3.5v3"/></svg><b data-i18n="grow.title">Kiln</b><small id="m-kiln-n" data-i18n="grow.pieces">Pieces</small></button>
             <button id="m-sys" class="mtile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg><b data-i18n="home.system">System</b><small data-i18n="home.system_sub">live</small></button>
           </div>
         </div>
@@ -72,6 +73,13 @@
           <div class="sm-grid">
             <div id="sm-ram" class="sm-fig" role="group" tabindex="0"><small data-i18n="sys.memory">memory</small><b>–</b></div><div id="sm-down" class="sm-fig" role="group" tabindex="0"><small data-i18n="sys.down">down</small><b>–</b></div><div id="sm-up" class="sm-fig" role="group" tabindex="0"><small data-i18n="sys.up">up</small><b>–</b></div><div id="sm-disk" class="sm-fig" role="group" tabindex="0"><small data-i18n="sys.disk">disk</small><b>–</b></div><div id="sm-gpu" class="sm-fig" role="group" tabindex="0"><small data-i18n="sys.gpu">gpu</small><b>–</b></div>
           </div>
+        </div>
+
+        <!-- The Kiln: finished focus sessions fire clay pieces she can wear (kiln.ts, kiln-view.ts). The views are built by kiln-view.ts. -->
+        <div id="kiln" class="panel" role="group" aria-label="Kiln" data-i18n-aria="grow.title">
+          <div class="tb"><button id="kl-back" class="rk" type="button" aria-label="Back to menu" data-i18n-aria="common.back_menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><span id="kl-title" class="sttl"></span><span id="kl-tr" class="tb-r"></span></div>
+          <div id="kl-live" class="kl-live" role="status" aria-live="polite"></div>
+          <div id="kl-body"></div>
         </div>
 
         <!-- 10 / 2 minute warning -->
@@ -181,7 +189,6 @@
                     <button id="sp-shuffle" class="chip" aria-label="Shuffle" data-i18n-aria="card.shuffle_aria"></button>
                     <button id="sp-repeat" class="chip" aria-label="Repeat" data-i18n-aria="card.repeat_aria"></button>
                     <span id="sp-msg" class="t2 grow"></span>
-                    <button id="sp-connect" class="chip wide" aria-label="Connect Spotify" data-i18n-aria="card.connect_spotify" data-i18n="card.connect_short">Connect</button>
                     <button id="sp-more" class="chip wide" aria-label="Up next, playlists and devices" data-i18n-aria="card.up_next_playlists_and_aria"></button>
                   </div>
                 </div>
@@ -232,7 +239,7 @@
           <div class="st-list">
             <div id="st-upcard" class="st-pin" role="group" aria-labelledby="st-upcard-t" hidden><i class="gmark in" aria-hidden="true"></i><span class="pt"><span id="st-upcard-t"></span><small id="st-upcard-r" hidden></small></span><button id="st-upcard-main" class="chip wide gok"></button><button id="st-upcard-dl" class="chip wide" hidden></button></div>
             <div class="st-row st-volrow"><span id="st-vol-pct" class="vol-pct lw">--</span><svg class="st-vic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h4l5 4v-13l-5 4z"/><path d="M16.5 9a4 4 0 0 1 0 6"/></svg><span class="grow"><span data-i18n="set.volume">Volume</span><small data-i18n="set.windows_sound">Windows sound</small></span><div id="st-vol" class="vol-track"><i id="st-vol-fill"></i><b id="st-vol-knob" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="100" aria-disabled="true" aria-label="Volume" data-i18n-aria="set.volume"></b></div></div>
-            <label class="st-row"><span class="grow"><span data-i18n="set.greeting_voice">Greeting voice</span><small data-i18n="set.mimi_says_hello_when">Mimi says hello when Windows starts</small></span><input id="st-voice" type="checkbox" class="sw" /></label>
+            <label class="st-row"><span class="grow"><span data-i18n="set.greeting_voice">Greeting voice</span><small data-i18n="set.mimi_says_hello_when">Mimi says hello when Windows starts (AI voice)</small></span><input id="st-voice" type="checkbox" class="sw" /></label>
             <label class="st-row"><span class="grow"><span data-i18n="set.start_with_windows">Start with Windows</span><small data-i18n="set.mimi_opens_when_you">Mimi opens when you sign in</small></span><input id="st-auto" type="checkbox" class="sw" /></label>
             <div class="st-row"><span class="grow"><span data-i18n="set.language">Language</span><small id="st-lang-sub">Auto follows Windows</small></span><div id="st-lang" class="seg"><button class="chip" data-lang="auto" data-i18n="set.lang_auto" data-i18n-aria="set.lang_auto">Auto</button><button class="chip" data-lang="en" lang="en" aria-label="English">EN</button><button class="chip" data-lang="ru" lang="ru" aria-label="Русский">RU</button><button class="chip" data-lang="az" lang="az" aria-label="Azərbaycan dili">AZ</button></div></div>
             <label class="st-row"><span class="grow"><span data-i18n="set.screenshot_shelf">Screenshot shelf</span><small data-i18n="set.keeps_snips_from_win">Keeps screenshots (Win+Shift+S, Win+PrtScn) for 14 days</small></span><input type="checkbox" class="sw" data-pref="shelf" data-def="1" /></label>
@@ -249,6 +256,7 @@
             <div class="st-row"><span class="grow"><span data-i18n="set.eye_colour">Eye colour</span><small data-i18n="set.mint_follows_mimi_s">Mint follows her mood</small></span><div id="st-eyes" class="swatches"></div></div>
             <label class="st-row"><span class="grow"><span data-i18n="set.break_reminder">Break reminder</span><small data-i18n="set.every_20_min_look">Every 20 min: look far away for 20 s</small></span><input type="checkbox" class="sw" data-pref="breaks" data-def="1" /></label>
             <div class="st-row"><span class="grow"><span data-i18n="home.spotify">Spotify</span><small id="st-sp-state"></small></span><button id="st-sp" class="chip wide"></button></div>
+            <div id="st-spk-row" class="st-row"><span class="grow"><span data-i18n="set.sp_key">Developer key</span><small data-i18n="set.sp_key_sub">Advanced: likes, playlists, queue. Needs Premium.</small></span><button id="st-spk" class="chip wide" data-i18n="set.sp_key_btn">Use a key</button></div>
             <div class="st-row"><span class="grow"><span data-i18n="set.calendars">Calendars</span><small id="st-cal-state"></small></span><button id="st-cal" class="chip wide" data-i18n="alarm.connect">Connect</button></div>
             <div id="st-cal-list"></div>
             <div class="st-row"><span class="grow"><span data-i18n="set.advanced">Advanced</span><small data-i18n="set.advanced_sub">Google login, to add meetings</small></span><button id="st-adv" class="chip wide" data-i18n="set.show">Show</button></div>
@@ -273,16 +281,28 @@
             <div class="st-row"><span class="grow"><span data-i18n="set.updates">Updates</span><small id="st-up-state"></small></span><button id="st-up" class="chip wide" data-i18n="set.check">Check</button></div>
           </div>
         </div>
-        <!-- Spotify setup: each user makes a free Spotify app and pastes its Client ID -->
+        <!-- Spotify without a key (spotify-setup.ts, spotify-choice.ts): a choice, a waiting state, or the 3-step key setup. Each user makes their own free Spotify app for the key way -->
         <div id="sp-setup" class="panel">
-          <div class="row"><button id="ss-back" class="rk" aria-label="Back" data-i18n-aria="common.back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><span class="t1 grow" data-i18n="card.connect_spotify">Connect Spotify</span><span class="t2" data-i18n="ssu.needs_premium">needs Premium</span></div>
-          <ol class="ss-steps">
+          <div class="row"><button id="ss-back" class="rk" aria-label="Back" data-i18n-aria="common.back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><span id="ss-title" class="t1 grow"></span><span id="ss-prem" class="t2" data-i18n="ssu.needs_premium">needs Premium</span></div>
+          <div id="ss-choice" class="ss-opts">
+            <button id="ss-web" class="ss-opt main"><b data-i18n="ssu.web">Open in browser</b><small data-i18n="ssu.web_sub">No setup</small></button>
+            <button id="ss-key" class="ss-opt"><b data-i18n="ssu.key">Use a developer key</b><small data-i18n="ssu.key_sub">Adds likes, playlists, queue and devices. Needs Premium.</small></button>
+            <button id="ss-play" class="ss-opt" hidden><b data-i18n="ssu.to_player">Go to the player</b><small data-i18n="ssu.to_player_sub">Music is playing now.</small></button>
+          </div>
+          <div id="ss-wait" class="ss-wait" hidden>
+            <span class="ss-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span class="ss-wt grow" data-i18n="ssu.wait">Press play in Spotify. I'll take it from here.</span>
+            <button id="ss-again" class="chip wide" data-i18n="ssu.again">Open again</button>
+          </div>
+          <div id="ss-keybox" hidden>
+            <ol class="ss-steps">
             <li><span class="grow" data-i18n="ssu.make_a_free_app">Make a free app in Spotify for Developers</span><button id="ss-dash" class="chip wide" data-i18n="ssu.open">Open</button></li>
             <li><span class="grow"><span data-i18n="ssu.redirect_uri">Redirect URI</span> <code id="ss-uri">http://127.0.0.1:43821/callback</code></span><button id="ss-copy" class="chip wide" data-i18n="ssu.copy">Copy</button></li>
             <li><span class="grow" data-i18n="ssu.tick_web_api_save">Tick Web API, save, and paste the Client ID</span></li>
           </ol>
-          <div class="row"><input id="ss-id" placeholder="Paste Client ID" maxlength="40" spellcheck="false" autocomplete="off" data-i18n-ph="ssu.paste_client_id_ph" /><button id="ss-go" class="chip wide" data-i18n="alarm.connect">Connect</button></div>
-          <div id="ss-msg" class="t2"></div>
+            <div class="row"><input id="ss-id" placeholder="Paste Client ID" maxlength="40" spellcheck="false" autocomplete="off" data-i18n-ph="ssu.paste_client_id_ph" /><button id="ss-go" class="chip wide" data-i18n="alarm.connect">Connect</button></div>
+          </div>
+          <div id="ss-msg" class="t2" role="status"></div>
         </div>
         <!-- Google account setup and the Meeting form (gcal.ts) -->
         <div id="gcal" class="panel">

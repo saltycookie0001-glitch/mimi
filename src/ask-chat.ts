@@ -6,7 +6,7 @@ export type Hist = { role: "user" | "assistant"; text: string };
 export type QaState = "wait" | "live" | "done" | "stopped" | "cut" | "error";
 export type ActState = "confirm" | "done" | "undone" | "canceled" | "failed";
 export type QaTurn = { kind: "qa"; q: string; a: string; st: QaState; err: string };
-export type ActTurn = { kind: "act"; q: string; cmd: Cmd; st: ActState; shownAt: number; msg: string; made: { id: string; at: number } | null; edit: boolean; warn: string };
+export type ActTurn = { kind: "act"; q: string; cmd: Cmd; st: ActState; shownAt: number; msg: string; made: { id: string; at: number } | null; edit: boolean; warn: string; gone: boolean }; // gone: the alarm left the list (it rang, or was removed elsewhere); the card is no longer active
 /** A text that looks like a command but could not be set: a local card says so (never the AI). */
 export type LocalTurn = { kind: "local"; q: string; why: Local; sent: boolean }; // sent: "Ask the AI" was tapped (once)
 export type Turn = QaTurn | ActTurn | LocalTurn;
@@ -52,7 +52,7 @@ export class Chat {
   }
   /** A command (never sent to the AI). */
   addAct(q: string, cmd: Cmd, st: ActState, shownAt = 0, msg = ""): ActTurn {
-    const t: ActTurn = { kind: "act", q, cmd, st, shownAt, msg, made: null, edit: false, warn: "" };
+    const t: ActTurn = { kind: "act", q, cmd, st, shownAt, msg, made: null, edit: false, warn: "", gone: false };
     this.push(t);
     return t;
   }
@@ -92,6 +92,12 @@ export class Chat {
     this.run = "";
     if (id && t?.kind === "qa" && (t.st === "wait" || t.st === "live")) t.st = "stopped";
     return id;
+  }
+  /** The alarm list changed: a Done card whose alarm is not in it any more (it rang, or it was removed elsewhere) loses its Undo key. Returns true when a card changed. */
+  dropGone(ids: ReadonlySet<string>): boolean {
+    let any = false;
+    for (const t of this.turns) if (t.kind === "act" && t.st === "done" && t.made && !ids.has(t.made.id)) { t.made = null; t.gone = true; any = true; }
+    return any;
   }
   /** The panel closed, or the address, model or key changed: nothing is kept. Returns the id to cancel. */
   close(): string {

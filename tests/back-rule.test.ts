@@ -73,6 +73,6 @@ test("the music card has a back key in the full card and in the empty card", () 
 });
 
 test("Esc presses the back key of Settings, Spotify setup, Spotify list, Convert, Shelf and the update panel; the card keeps closing Mimi", () => {
-  expect(ESC_BACK).toEqual({ spsetup: "#ss-back", spotify: "#sp-back", convert: "#cv-back", shelf: "#sh-back", settings: "#st-back", update: "#upd-back" });
+  expect(ESC_BACK).toEqual({ spsetup: "#ss-back", spotify: "#sp-back", convert: "#cv-back", shelf: "#sh-back", settings: "#st-back", update: "#upd-back", kiln: "#kl-back" });
   expect(SECTIONS.filter((s) => s.panel === "card").every((s) => s.esc === "closes-mimi")).toBe(true);
 });

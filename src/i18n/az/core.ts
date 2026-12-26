@@ -14,7 +14,7 @@ export const azCore: Record<keyof typeof enCore, string> = {
   "set.cal_api.other": "Google hesabı ilə · tezliklə {n} görüş",
   "set.cal_retry": "Qoşulub · əlaqə yoxdur, yenidən cəhd edilir",
   "set.up_ready": "Versiya {v} hazırdır",
-  "set.up_auto": "Hər 6 saatdan bir özü yoxlayır",
+  "set.up_auto": "Hər 30 dəqiqədən bir özü yoxlayır",
   "set.install": "Quraşdır",
   "set.updating": "Yenilənir… Mimi öz-özünə yenidən başlayacaq",
   "set.checking": "Yoxlanılır…",

@@ -108,6 +108,16 @@ pub fn spotify_dashboard(app: AppHandle) -> Result<(), String> {
     app.opener().open_url("https://developer.spotify.com/dashboard", None::<&str>).map_err(|e| e.to_string())
 }
 
+/// The Spotify web player. A fixed address: the page cannot pass its own (the command has no argument).
+pub const WEB_PLAYER_URL: &str = "https://open.spotify.com/";
+
+/// "Open in browser": opens the web player in the default browser. Mimi's normal player then controls it through the Windows media session.
+#[tauri::command]
+pub fn spotify_web_open(app: AppHandle) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    app.opener().open_url(WEB_PLAYER_URL, None::<&str>).map_err(|_| "Could not open the browser.".to_string())
+}
+
 #[tauri::command]
 pub async fn spotify_login(app: AppHandle) -> Result<(), String> {
     connect(app).await
@@ -249,7 +259,14 @@ pub async fn spotify_api(app: AppHandle, sp: State<'_, Spotify>, method: String,
 
 #[cfg(test)]
 mod tests {
-    use super::api_url;
+    use super::{api_url, WEB_PLAYER_URL};
+
+    #[test]
+    fn web_player_address_is_fixed() {
+        assert_eq!(WEB_PLAYER_URL, "https://open.spotify.com/");
+        let u = reqwest::Url::parse(WEB_PLAYER_URL).unwrap();
+        assert_eq!((u.scheme(), u.host_str(), u.path(), u.query(), u.fragment()), ("https", Some("open.spotify.com"), "/", None, None));
+    }
 
     #[test]
     fn api_url_stays_under_me() {

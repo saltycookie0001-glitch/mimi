@@ -55,6 +55,7 @@ export const ruC: Record<keyof typeof enC, string> = {
   "whatsnew.n_1_0_1": "Кнопка «Назад» везде",
   "whatsnew.n_1_0_2": "Новый экран обновления",
   "whatsnew.n_1_0_3": "Новый чат «Спроси Mimi»",
+  "whatsnew.n_1_1_0": "Печь, фигурки, новый голос",
   "seasons.birthday": "С днём рождения! 🎂",
   "seasons.newyear": "С Новым годом! 🎉",
   "pcmood.busy": "ПК занят: процессор {n}%",

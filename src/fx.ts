@@ -39,10 +39,13 @@ export function confetti(): boolean {
   return true;
 }
 
+// The island size comes from a ResizeObserver, not from clientWidth every frame (that read forces a layout). The canvas is resized only when the size really changed.
+let W = mimi.clientWidth, H = mimi.clientHeight, lastDpr = 0;
+if (typeof ResizeObserver !== "undefined") new ResizeObserver(() => { W = mimi.clientWidth; H = mimi.clientHeight; }).observe(mimi, { box: "border-box" }); // clientWidth (with the padding), not the content box: the canvas covers the padding box
 function fit(): [number, number] {
-  const w = mimi.clientWidth, h = mimi.clientHeight, dpr = devicePixelRatio || 1;
-  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
-  return [w, h];
+  const dpr = devicePixelRatio || 1;
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr) || dpr !== lastDpr) { lastDpr = dpr; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+  return [W, H];
 }
 
 function frame(t: number) {

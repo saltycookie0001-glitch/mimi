@@ -1,5 +1,5 @@
 //! Mimi's greeting voice. Rust decides whether to speak at this start; the page picks the line
-//! for the time of day and plays it (public/voice/*.mp3, voice "Mimi Cute", made with Kokoro).
+//! for the time of day and plays it (public/voice/*.mp3, AI voice: Google Gemini "Sulafat", see README).
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};

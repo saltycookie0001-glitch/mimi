@@ -19,6 +19,7 @@ export const S = {
   ignoring: true,
   // Tucked away: Mimi is only a thin line at the top edge until the owner pulls it down.
   tucked: false, // not remembered across starts: a killed or updated Mimi lost the last localStorage write, and a stale "tucked" made her start as a thin line (owner: "disappears")
+  btn: null as null | { t: number; x: number; y: number; mode: string; w: string; h: string }, // the last button press (gesture.ts, close-rule.ts)
   drag: null as { x: number; y: number; face: boolean; id: number; t: number } | null, // the press: where, on the eyes, which pointer, when (performance.now)
   // The last cursor position, to test the hover again after Mimi changes size.
   lastCur: null as { x: number; y: number } | null,

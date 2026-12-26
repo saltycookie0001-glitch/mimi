@@ -91,7 +91,7 @@ const BARE = [/^(?:undo(?: that| it)?|(?:cancel|dismiss)(?: it| that| this)?|sno
 const RESET: [RegExp, "en" | "ru" | "az"][] = [[/^(?:make|change|move|set) it(?: to)? (.+)$/, "en"], [/^(?:сделай|поставь|перенеси) (?:его|её|это) (.+)$/u, "ru"], [/^(?:onu|bunu) (.+?)(?: (?:et|dəyiş|qoy|elə))$/u, "az"]];
 
 /** What the page does with a text. now: for "today" times that are over. afterDone: the newest card is a Done alarm or timer (only then "undo", "cancel" and "make it 8" are about it). */
-export function route(text: string, now: number = Date.now(), afterDone = false): Route {
+export function route(text: string, now: number = Date.now(), afterDone: boolean | "gone" = false): Route {
   const t = clean(text);
   if (!t || t.length > 120) return null;
   const c = exactCommand(t);
@@ -102,8 +102,9 @@ export function route(text: string, now: number = Date.now(), afterDone = false)
   const [a, z] = f;
   if (STOP.some((re) => re.test(z) || candidates(a).some(({ x }) => re.test(x)))) return { local: "stop" }; // also "can you cancel my alarm"
   if (afterDone) {
-    if (BARE.some((re) => re.test(a) || re.test(z))) return { local: "change" };
-    for (const [re, l] of RESET) { const m = re.exec(l === "az" ? z : a); if (m && clock(m[1], l)) return { local: "change" }; } // only when the rest is a clock time
+    const hit: Route = { local: afterDone === "gone" ? "gone" : "change" }; // "gone": the card's alarm is already gone, so the answer says so
+    if (BARE.some((re) => re.test(a) || re.test(z))) return hit;
+    for (const [re, l] of RESET) { const m = re.exec(l === "az" ? z : a); if (m && clock(m[1], l)) return hit; } // only when the rest is a clock time
   }
   if (ASK_EN.test(a) || ASK_RU.test(a) || ASK_AZ.test(z)) return null;
   if (!shaped(a, z)) return null;

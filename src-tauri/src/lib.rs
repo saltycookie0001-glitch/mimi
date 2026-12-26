@@ -9,10 +9,12 @@ mod activity;
 mod alarms;
 mod ask;
 mod audio;
+mod boost;
 mod breaks;
 mod calendar;
 mod focus;
 mod gcal;
+mod grow;
 mod lang;
 mod lyrics;
 mod media;
@@ -151,7 +153,18 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     let upd = MenuItem::with_id(app, "update", tr("Check for updates", "Проверить обновления", "Yeniləmələri yoxla"), true, None::<&str>)?;
     let set = MenuItem::with_id(app, "settings", tr("Settings…", "Настройки…", "Parametrlər…"), true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", tr("Quit Mimi", "Выйти из Mimi", "Mimidən çıx"), true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&set, &auto, &voice, &sp_item, &upd, &quit])?;
+    // "Stop alarm": enabled only while an alarm rings (the page can be out of reach: hidden, covered); it stops every ringing alarm, like Stop.
+    let stop_label = || tr("Stop alarm", "Остановить будильник", "Zəngli saatı dayandır");
+    let stop = MenuItem::with_id(app, "stop_alarm", stop_label(), alarms::RINGING.load(std::sync::atomic::Ordering::SeqCst), None::<&str>)?;
+    let menu = Menu::with_items(app, &[&stop, &set, &auto, &voice, &sp_item, &upd, &quit])?;
+    let stop2 = stop.clone();
+    app.listen("alarms", move |_| {
+        // A task, not this thread: the sender holds the alarm lock, and the menu waits for the main thread, which may wait for that lock.
+        let item = stop2.clone();
+        tauri::async_runtime::spawn(async move {
+            let _ = item.set_enabled(alarms::RINGING.load(std::sync::atomic::Ordering::SeqCst));
+        });
+    });
     // A change in the Settings panel ticks the tray items too.
     let (v2, a2) = (voice.clone(), auto.clone());
     app.listen("settings", move |ev| {
@@ -168,7 +181,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
         let _ = item.set_text(sp_label(on));
     });
     // A new language relabels the menu.
-    let (m_set, m_auto, m_voice, m_sp, m_upd, m_quit) = (set.clone(), auto.clone(), voice.clone(), sp_item.clone(), upd.clone(), quit.clone());
+    let (m_set, m_auto, m_voice, m_sp, m_upd, m_quit, m_stop) = (set.clone(), auto.clone(), voice.clone(), sp_item.clone(), upd.clone(), quit.clone(), stop.clone());
     app.listen("lang-changed", move |_| {
         let _ = m_set.set_text(tr("Settings…", "Настройки…", "Parametrlər…"));
         let _ = m_auto.set_text(tr("Start with Windows", "Запуск с Windows", "Windows ilə başlat"));
@@ -176,6 +189,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
         let _ = m_sp.set_text(sp_label(sp_on.load(std::sync::atomic::Ordering::Relaxed)));
         let _ = m_upd.set_text(tr("Check for updates", "Проверить обновления", "Yeniləmələri yoxla"));
         let _ = m_quit.set_text(tr("Quit Mimi", "Выйти из Mimi", "Mimidən çıx"));
+        let _ = m_stop.set_text(stop_label());
     });
     let mut tray = TrayIconBuilder::with_id("mimi").tooltip("Mimi").menu(&menu);
     if let Some(icon) = app.default_window_icon() {
@@ -183,6 +197,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     }
     tray.on_menu_event(move |app, ev| match ev.id().as_ref() {
         "quit" => app.exit(0),
+        "stop_alarm" => alarms::stop_all(),
         "settings" => {
             let _ = app.emit("open-settings", ());
         }
@@ -263,6 +278,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             media_control,
             system::set_click_through,
+            system::is_fullscreen,
+            audio::test_mute,
             media::media_now,
             media::media_position,
             lang::lang_os,
@@ -305,6 +322,10 @@ pub fn run() {
             focus::focus_start,
             focus::focus_stop,
             focus::focus_reset,
+            grow::grow_status,
+            grow::grow_wear,
+            grow::grow_seen,
+            grow::grow_welcome_done,
             stats::stats_brief,
             stats::stats_recap,
             stats::stats_today,
@@ -340,6 +361,7 @@ pub fn run() {
             spotify::spotify_logout,
             spotify::spotify_set_client,
             spotify::spotify_dashboard,
+            spotify::spotify_web_open,
             updater::update_pending,
             updater::update_status,
             updater::update_install,
@@ -413,6 +435,7 @@ pub fn run() {
         .run(|_, event| {
             if let tauri::RunEvent::Exit = event {
                 shelf::beam::cmd::shutdown(); // closes a phone link that is still open
+                audio::restore_blocking(std::time::Duration::from_millis(300)); // a Quit during a ring gives the volume back
             }
         });
 }

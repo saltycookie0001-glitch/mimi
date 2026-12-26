@@ -1,0 +1,105 @@
+/* The Kiln panel (kiln.ts, kiln-view.ts): top bar 56 (the common .tb), scene 438 x 260, 14 px under it. Panel 470 x 330. Rules: only transform, translate, scale, rotate and opacity move; no blur, no backdrop filter,
+   no corner-shape; positions come from classes and the CSS variables --i, --n and --p (set by kiln.ts), never from style attributes. Keys are at least 32 x 32. */
+#mimi.card #kiln { align-self: stretch; flex-direction: column; }
+#kiln .tb { flex: none; }
+#kiln .sttl { white-space: nowrap; }
+#kl-body { flex: 1; min-height: 0; position: relative; padding-bottom: 14px; }
+#kiln .chip-s { max-width: 150px; }
+#kiln .chip-s svg { width: 15px; height: 15px; color: var(--am); }
+#kiln .t13 { font: 700 13px/18px var(--sans); color: var(--txt); }
+#kiln .t12 { font: 600 12px/16px var(--sans); color: var(--dim); }
+#kiln .hd { margin: 0; font: 800 20px/24px var(--serif); font-variation-settings: var(--soft); color: var(--txt); }
+#kiln .hd.s { font-size: 17px; line-height: 21px; }
+#kiln .k32 { height: 32px; min-width: 32px; padding: 0 12px; border: 0; border-radius: 16px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; cursor: pointer;
+  font: 700 13px/16px var(--sans); color: var(--txt); background: var(--hl), var(--raised); box-shadow: var(--puff-s); }
+#kiln .k32 svg { width: 15px; height: 15px; flex: none; }
+#kiln .k32.am { color: var(--cocoa); background: var(--jelly); box-shadow: var(--jk-s); }
+#kiln .k36 { height: 36px; min-width: 36px; padding: 0 16px; border-radius: 18px; font-size: 14px; }
+#kiln .k32:active { transform: scale(.96); }
+#kiln :is(.k32, .rs, .cell, .tl):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#kiln .ar { position: relative; height: 260px; }
+/* kiln drawing, her big face, the texts at the right */
+#kiln .kiln { position: absolute; left: 0; top: 0; width: 190px; height: 168px; }
+#kiln .kiln > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+#kiln .kd .dg { transform-box: fill-box; transform-origin: 0 50%; }
+#kiln .kiln.open .kd .dg { transform: scaleX(.12); }
+#kiln .kiln .kg { transform-origin: 50% 100%; opacity: .5; }
+#kiln .kiln.hot .kg { opacity: 1; }
+#kiln .kiln.warm .kg { opacity: .7; }
+#kiln .kp { position: absolute; left: 67px; top: 85px; width: 56px; height: 56px; }
+#kiln :is(.kx, .ky, .ks) { position: absolute; inset: 0; }
+#kiln .ks svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#kiln .ks :is(.pr, .pg) { position: absolute; inset: 0; }
+#kiln .ks .pg { opacity: 0; }
+/* the light from the open kiln: a pool, not a beam. One radial gradient from the door, fading to nothing before the box ends, so no straight edge shows in any direction. No blur. */
+#kiln .lspill { position: absolute; left: -46px; top: 17px; width: 306px; height: 190px; opacity: 0; pointer-events: none;
+  background: radial-gradient(ellipse 150px 95px at 150px 95px, rgba(255, 176, 32, .56) 0, rgba(255, 176, 32, .36) 26%, rgba(255, 176, 32, .17) 52%, rgba(255, 176, 32, .05) 78%, rgba(255, 176, 32, 0) 100%); }
+#kiln .kmm { position: absolute; left: 300px; top: 65px; width: 84px; height: 40px; scale: 1.8; transform-origin: 50% 50%; }
+#kiln .msh { position: absolute; left: 262px; top: 121px; width: 160px; height: 18px; border-radius: 50%; background: radial-gradient(closest-side, #00000070, #0000); }
+#kiln .ar:not(.go) .kmm .face { translate: -3px 0; }
+#kiln .rt1 { position: absolute; left: 246px; top: 2px; width: 192px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 3px; }
+#kiln .rt1 .ic { display: flex; align-items: center; justify-content: center; gap: 5px; }
+#kiln .rt1 .ic svg { width: 13px; height: 13px; color: var(--am); }
+#kiln .rt2 { position: absolute; z-index: 2; left: 246px; top: 134px; width: 192px; display: flex; align-items: center; justify-content: center; gap: 10px; }
+#kiln .rt2 .hd.s { font-size: 14px; line-height: 18px; letter-spacing: -.1px; }
+#kiln .rt2 .tx { text-align: center; display: flex; flex-direction: column; min-width: 0; flex: 1; }
+#kiln .rt2 .tx > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#kiln .rt2.q { top: 128px; }
+#kiln .rt2.rw { top: 128px; flex-direction: column; gap: 4px; }
+#kiln .rt2.rw .tx { flex: none; flex-direction: row; align-items: baseline; justify-content: center; gap: 6px; max-width: 192px; }
+#kiln .fin { position: absolute; left: 342px; top: 154px; translate: -50% 0; }
+#kiln .fin.q { top: 154px; }
+#kiln .rt1 .lwp { display: flex; align-items: center; justify-content: center; width: 192px; height: 38px; margin-top: 0; border-radius: 12px; background: #120A07; box-shadow: var(--well, inset 0 2px 4px rgba(0, 0, 0, .5)), inset 0 0 0 1.5px rgba(255, 176, 32, .22); }
+#kiln .rt1 .lw { --fs: 32px; background: none; box-shadow: none; }
+#kiln .bar2 { position: absolute; left: 246px; top: 136px; width: 192px; height: 9px; border-radius: 5px; background: var(--groove); box-shadow: var(--press); overflow: hidden; }
+#kiln .bar2 i { position: absolute; inset: 0; transform-origin: 0 50%; transform: scaleX(var(--p, 0)); background: linear-gradient(#FFC456, #FFAA14); }
+#kiln .nx { display: flex; align-items: center; gap: 10px; }
+#kiln .nx .na, #kiln .nx .na svg { width: 32px; height: 32px; display: block; }
+#kiln .pips { display: flex; gap: 6px; }
+#kiln .pips i { width: 11px; height: 11px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px rgba(255, 241, 226, .45); }
+#kiln .pips i.on { background: var(--am); box-shadow: none; }
+/* the shelf strip: one slot per piece, placed by --i (the slot) and --n (how many) */
+#kiln .rack { position: absolute; left: 0; top: 180px; width: 438px; height: 80px; }
+#kiln .pk { position: absolute; left: 0; right: 0; bottom: 0; height: 20px; border-radius: 8px; background: linear-gradient(#5E463B, #46332B); box-shadow: inset 0 1.5px 0 rgba(255, 222, 190, .2), 0 2px 0 #17100D; }
+#kiln .rs { position: absolute; top: 0; left: calc(var(--i, 0) * (100% - 54px) / (var(--n, 8) - 1)); width: 54px; height: 80px; border: 0; background: none; padding: 0; cursor: pointer; border-radius: 14px; color: var(--dim); }
+#kiln .rs svg { position: absolute; left: 2px; top: 17px; width: 50px; height: 50px; display: block; }
+#kiln .rs .no { position: absolute; left: 0; right: 0; bottom: 1px; text-align: center; font: 700 11px/16px var(--sans); color: var(--txt); }
+#kiln .rs.worn::after { content: ''; position: absolute; right: 7px; top: 22px; width: 9px; height: 9px; border-radius: 50%; background: var(--am); box-shadow: 0 0 0 2px var(--cocoa); }
+#kiln .rs :is(.g0, .g1) { position: absolute; inset: 0; }
+#kiln .rs .g0 { opacity: 0; }
+#kiln .rs .ring { position: absolute; left: 2px; top: 17px; width: 50px; height: 50px; border-radius: 50%; border: 2px solid var(--am); opacity: 0; }
+#kiln .earned .pk { background: linear-gradient(#7A5A38, #5A4128); box-shadow: inset 0 1.5px 0 #FFD98E88, 0 2px 0 #17100D; }
+/* Pieces: 4 cells a row, a plank under each row, the bar at the bottom */
+#kiln .row4 { position: relative; width: 438px; height: 104px; margin-bottom: 4px; display: flex; gap: 4.7px; }
+#kiln .row4 .pk { top: 56px; bottom: auto; height: 9px; z-index: 1; pointer-events: none; }
+#kiln .cell { position: relative; flex: none; width: 106px; height: 104px; border: 0; background: none; padding: 0; color: var(--txt); border-radius: 16px; cursor: pointer; }
+#kiln .cell svg { position: absolute; left: 23px; top: 3px; width: 60px; height: 60px; display: block; }
+#kiln .cell .nm { position: absolute; left: 0; right: 0; top: 68px; padding: 0 1px; font-size: 12px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#kiln .cell .sb { position: absolute; left: 0; right: 0; top: 85px; padding: 0 4px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#kiln .cell.on { background: var(--hl), var(--clay); box-shadow: var(--puff-s), inset 0 0 0 2px var(--am); } /* the same soft pick as the Mirror tiles */
+#kiln .cell.lock .nm { color: var(--dim); }
+#kiln .cell .nw { display: inline-block; font: 800 11px/16px var(--sans); color: var(--cocoa); background: var(--jelly); box-shadow: var(--jk-s); border-radius: 8px; padding: 0 7px; }
+#kiln .bar4 { position: absolute; left: 0; bottom: 0; width: 438px; height: 40px; display: flex; align-items: center; gap: 10px; padding: 0 4px 0 14px; border-radius: 20px; background: var(--groove); box-shadow: var(--press); }
+#kiln .bar4 .bt { flex: 1; min-width: 0; display: flex; gap: 8px; align-items: baseline; }
+#kiln .bar4 .bt .t12 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#kiln .bar4 .bt .t13 { white-space: nowrap; flex: none; }
+#kiln .bar4 .k32 { flex: none; }
+/* Mirror: the frame at the left, 2 x 4 tiles at the right, the hint under them */
+#kiln .mirror { position: absolute; left: 0; top: 0; width: 188px; height: 214px; border-radius: 94px 94px 20px 20px; overflow: hidden;
+  background: radial-gradient(110% 80% at 50% 28%, #5B4237, #2B1E19); box-shadow: inset 0 0 0 3px #6E4F41, inset 0 0 0 5px #2A1D19, var(--puff-s); }
+#kiln .mirror .gls { position: absolute; left: 34px; top: -20px; width: 20px; height: 260px; rotate: 18deg; background: linear-gradient(90deg, #fff0, #ffffff1f, #fff0); }
+#kiln .mirror .gls2 { left: 66px; width: 7px; }
+#kiln .mirror .kmm { left: 52px; top: 100px; scale: 1.76; }
+#kiln .mirror .msh { top: 150px; }
+#kiln .mirror .msh { left: 14px; top: 150px; width: 160px; }
+#kiln .tiles { position: absolute; left: 198px; top: 0; width: 240px; height: 214px; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 48px; gap: 6px; }
+#kiln .tl { display: flex; align-items: center; gap: 5px; padding: 0 3px 0 2px; border: 0; border-radius: 16px; background: var(--hl), var(--clay); box-shadow: var(--puff-s); color: var(--txt); text-align: left; cursor: pointer; min-width: 0; }
+#kiln .tl svg { flex: none; width: 32px; height: 32px; display: block; }
+#kiln .tl .t13 { flex: 1; min-width: 0; font-size: 11px; line-height: 14px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+#kiln .tl[aria-pressed="true"] { box-shadow: var(--puff-s), inset 0 0 0 2px var(--am); }
+#kiln .tl.lock { background: var(--groove); box-shadow: var(--press); }
+#kiln .tl.lock .t13 { color: var(--dim); }
+#kiln .tl.pk2 { outline: 2px solid var(--am); outline-offset: -2px; }
+#kiln .hint4 { position: absolute; left: 0; top: 226px; width: 438px; height: 32px; display: flex; align-items: center; gap: 8px; }
+#kiln .hint4 .t12 { overflow: hidden; text-overflow: ellipsis; }
+#kiln .kl-live, .kl-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

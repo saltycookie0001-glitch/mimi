@@ -12,7 +12,8 @@ html, body { margin: 0; background: transparent; overflow: hidden; user-select: 
   overflow: hidden; transform-origin: top center;
   /* clay body: a dark bottom lip, a hairline on both sides and a baked drop edge (static: no animated shadow) */
   box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .28), inset 1px 0 0 var(--rim), inset -1px 0 0 var(--rim), 0 3px 0 #17100D, 0 4px 6px rgba(0, 0, 0, .28);
-  transition: width .55s var(--spring), height .55s var(--spring), border-radius .55s var(--spring); }
+  transition: width .55s var(--ew, var(--spring)), height .55s var(--eh, var(--spring)), border-radius .55s var(--eh, var(--spring)); } /* main.ts sets --ew and --eh: a side that shrinks uses --settle (no overshoot, the face is not cut), a side that grows keeps the spring */
+@media (prefers-reduced-motion: reduce) { #mimi { transition: none; } .panel { transition: none; } }
 /* ponytail: plain round corners. corner-shape: squircle (WebView2 159) adds a second GPU render pass to every frame (+7 ms/s GPU while
    an animation runs, CDP trace 2026-12-22). Upgrade: bring the squircle back when Chromium clips it in one pass (check DrawRenderPass per frame). */
 /* mood light: a short amber lamp on the bottom edge (baked halo, no blur). It takes the album colour (snapAccent: mint, coral or amber) or the eye colour. */
@@ -34,7 +35,7 @@ html, body { margin: 0; background: transparent; overflow: hidden; user-select: 
 .face-wrap { flex-shrink: 0; position: relative; width: var(--pw); height: var(--ph); border-radius: calc(var(--ph) / 2);
   background: radial-gradient(closest-side, rgba(255, 112, 96, .8), rgba(255, 112, 96, .5) 50%, rgba(255, 112, 96, 0)) left var(--cx) bottom var(--cy) / var(--cw) var(--chh) no-repeat,
     radial-gradient(closest-side, rgba(255, 112, 96, .8), rgba(255, 112, 96, .5) 50%, rgba(255, 112, 96, 0)) right var(--cx) bottom var(--cy) / var(--cw) var(--chh) no-repeat,
-    radial-gradient(90% 80% at 30% 10%, #fff 0, rgba(255, 255, 255, 0) 70%), linear-gradient(#FBEBDB, #F1DAC4);
+    radial-gradient(90% 80% at 30% 10%, #fff 0, rgba(255, 255, 255, 0) 70%), linear-gradient(var(--pa, #FBEBDB), var(--pb, #F1DAC4)); /* --pa and --pb: the Blush tint of the Kiln (styles/look.css) */
   box-shadow: inset 0 2px 0 rgba(255, 255, 255, .8), inset 0 -3px 0 rgba(150, 96, 66, .28), 0 2px 0 #160E0B, 0 3px 4px rgba(0, 0, 0, .35); }
 .face { position: relative; z-index: 1; display: flex; gap: calc(var(--cd) - var(--bw)); align-items: center; justify-content: center; width: 100%; height: 100%; transition: transform .12s linear; }
 .eye { width: var(--bw); height: var(--bh); border-radius: 50%; position: relative; overflow: hidden; background: var(--beadbg); border: 0 solid var(--bead); }
@@ -43,7 +44,7 @@ html, body { margin: 0; background: transparent; overflow: hidden; user-select: 
 .m-happy .eye { border-width: var(--st) var(--st) 0; border-radius: 99px 99px 0 0; width: calc(var(--bw) * 1.2); height: calc(var(--bw) * .75); } /* ^ */
 .m-sleepy .eye { border-width: 0 var(--st) var(--st); border-radius: 0 0 99px 99px; width: calc(var(--bw) * 1.2); height: calc(var(--bw) * .6); } /* u */
 .m-surprised .eye { scale: 1.1 1.18; }
-.m-focused .eye::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 42%; background: linear-gradient(#FAE8D6, #F5E0CC); border-bottom: 1.5px solid rgba(90, 55, 40, .6); } /* a lid */
+.m-focused .eye::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 42%; background: linear-gradient(var(--pa, #FAE8D6), var(--pb, #F5E0CC)); border-bottom: 1.5px solid rgba(90, 55, 40, .6); } /* a lid */
 /* LED windows: one digit each, text from data-l and data-r (eyes.ts). The ghost lattice has the dot pitch --p. */
 .face-wrap::before, .face-wrap::after { content: attr(data-l); position: absolute; z-index: 0; box-sizing: border-box; top: calc(50% - var(--wh) / 2); left: calc(50% - var(--cd) / 2 - var(--ww) / 2);
   width: var(--ww); height: var(--wh); padding: calc(var(--p) / 2); display: grid; place-items: center; border-radius: calc(var(--p) * 2); opacity: 0; pointer-events: none;
@@ -62,8 +63,9 @@ html, body { margin: 0; background: transparent; overflow: hidden; user-select: 
 @keyframes zz { 0% { opacity: 0; transform: translate(0, 4px) } 40% { opacity: 1 } 100% { opacity: 0; transform: translate(6px, -8px) } }
 .bob { animation: bob .5s steps(3) infinite alternate; } /* ponytail: steps, not a smooth ease: a smooth bob drew 144 frames a second (72 ms/s GPU) while the song is silent. Upgrade: none needed. */
 @keyframes bob { from { transform: translateY(1px) } to { transform: translateY(-2px) } }
+@media (prefers-reduced-motion: reduce) { .bob, .m-sleepy .zz { animation: none; } }
 
-.panel { display: none; flex: 1; min-width: 0; opacity: 0; transition: opacity .2s; }
+.panel { display: none; flex: 1; min-width: 0; opacity: 0; transition: opacity .12s; }
 .panel.show { opacity: 1; }
 .row { display: flex; align-items: center; gap: 10px; }
 .grow { flex: 1; min-width: 0; }
@@ -144,10 +146,10 @@ button.li:hover { background: var(--fill); }
 
 /* warning shake */
 #mimi.near { animation: shake .5s ease-in-out 3; }
-#mimi.near::after { opacity: 1; animation: pulse .6s ease-in-out infinite alternate; }
+#mimi.near::after { opacity: 1; animation: pulse .6s steps(12) infinite alternate; } /* ponytail: 12 steps = 20 frames a second instead of every refresh (it can run 15 minutes); .05 opacity per step is not visible. Upgrade: none needed. */
 @keyframes pulse { from { opacity: .4 } to { opacity: 1 } }
 @keyframes shake { 0%, 100% { translate: 0 } 25% { translate: -3px 0 } 75% { translate: 3px 0 } }
-@media (prefers-reduced-motion: reduce) { #mimi.near { animation: none; } }
+@media (prefers-reduced-motion: reduce) { #mimi.near, #mimi.near::after { animation: none; } }
 
 
 /* ---- status chips (home), offline dot ---- */
@@ -186,7 +188,7 @@ button.li:hover { background: var(--fill); }
 /* charging (inferred from a rising level): a bolt and a light band that sweeps up the fill */
 .stat.hp .bat-bolt, .stat.hp .bat-shine { display: none; }
 .stat.hp.charging .bat-bolt { display: inline; }
-.stat.hp.charging .bat-shine { display: inline; opacity: .45; animation: bat-shine 1.4s ease-in infinite; }
+.stat.hp.charging .bat-shine { display: inline; opacity: .45; animation: bat-shine 1.4s steps(10) infinite; }
 @keyframes bat-shine { 0% { clip-path: inset(100% 0 0 0) fill-box; } 60% { clip-path: inset(0 0 0 0) fill-box; } 100% { clip-path: inset(0 0 100% 0) fill-box; } }
 @media (prefers-reduced-motion: reduce) { .stat.hp .bat-fill { transition: none; } .stat.hp .bat, .stat.hp .bat-shine { animation: none; } }
 /* Spotify mod: the button and the panel */
@@ -213,13 +215,14 @@ button.li:hover { background: var(--fill); }
 .tile small { font-size: 10px; font-weight: 700; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #chew { align-items: center; }
 #chew .t1 { font-size: 13px; }
-#chew-bar { display: none; position: absolute; left: 0; bottom: 0; height: 3px; width: 38%; background: var(--accent); border-radius: 2px; z-index: 2; }
+#chew-bar { display: none; position: absolute; left: 0; transform: translateX(-100%); bottom: 0; height: 3px; width: 38%; background: var(--accent); border-radius: 2px; z-index: 2; }
 #mimi.chewing #chew-bar { display: block; animation: chew 1.3s ease-in-out infinite; }
-@keyframes chew { from { left: -38% } to { left: 100% } }
+@keyframes chew { from { transform: translateX(-100%) } to { transform: translateX(263%) } } /* transform, not left: 100 / 38 = 263 % of the bar width */
 #ticket { display: none; position: absolute; left: 50%; top: calc(100% + 14px); width: 236px; margin-left: -118px; box-sizing: border-box; padding: 12px;
   border-radius: 16px; background: var(--txt); color: var(--ink); border-top: 2px dashed rgba(42, 29, 25, .25); box-shadow: 0 14px 30px #000A; }
 #ticket::before { content: ''; position: absolute; left: 50%; top: -16px; width: 4px; height: 14px; margin-left: -2px; background: var(--ink); }
 #ticket.on { display: block; animation: drop-in .45s var(--spring); }
+@media (prefers-reduced-motion: reduce) { #ticket.on { animation: none; } #mimi.chewing #chew-bar { animation: none; transform: translateX(131%); } }
 @keyframes drop-in { from { transform: translateY(-18px); opacity: 0 } to { transform: none; opacity: 1 } }
 #ticket .t2 { color: #7A6558; font-size: 11px; font-weight: 700; }
 #tk-ic { width: 30px; height: 36px; border-radius: 7px; background: var(--red); color: #fff; font-size: 8px; font-weight: 800; flex-shrink: 0;
@@ -237,10 +240,11 @@ button.li:hover { background: var(--fill); }
 .ss-steps { margin: 8px 0; padding: 0; list-style: none; counter-reset: ss; display: grid; gap: 6px; font: 700 12px var(--sans); color: var(--dim); }
 .ss-steps li { display: flex; align-items: center; gap: 8px; min-height: 24px; }
 .ss-steps li::before { counter-increment: ss; content: counter(ss); flex: none; width: 18px; height: 18px; border-radius: 9px; display: grid; place-items: center;
-  background: #1ED76026; color: #1ED760; font-size: 11px; font-weight: 800; }
+  background: rgba(255, 176, 32, .16); color: var(--am); font-size: 11px; font-weight: 800; }
 #sp-setup .row > .t2 { margin-right: 10px; }
 .ss-steps code { color: var(--txt); font-size: 11px; user-select: text; }
-#ss-msg { min-height: 16px; margin-top: 6px; }
+#ss-msg { margin-top: 6px; }
+#ss-msg:empty { display: none; } /* no empty strip under the content; the island grows when a message comes (spotify-setup.ts say) */
 /* Greeting voice (voice.ts): the eyes bounce while Mimi talks. */
 #mimi.talking .eye { animation: talk .16s ease-in-out infinite alternate; }
 @keyframes talk { to { transform: scaleY(.6) translateY(2px); } }

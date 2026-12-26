@@ -59,6 +59,8 @@ const ledEl = (text: string) => { const l = h("span", "lw"); led(l, text); retur
 const note = (tr: Turn & { kind: "qa" }) => (tr.st === "stopped" ? t("ask.stopped") : tr.st === "cut" ? t("ask.cut") : "");
 export const errText = (e: string) => (e === "empty" ? t("ask.err_empty") : te(e));
 
+/** The text of a local card. "gone": the alarm of the newest card is already gone (the answer to "undo"). */
+export const localText = (why: string) => (why === "gone" ? t("ask.gone") : t(`ask.l_${why}` as "ask.l_unparsed"));
 export function createView(r: { stack: HTMLElement; card: HTMLElement; dots: HTMLElement; copy: HTMLButtonElement; q: HTMLElement; out: HTMLElement; chips: HTMLElement;
   input: HTMLInputElement; send: HTMLButtonElement; stop: HTMLButtonElement; clear: HTMLButtonElement }, hd: Handlers) {
   let shownKey = "", atNode: HTMLElement | null = null;
@@ -100,8 +102,9 @@ export function createView(r: { stack: HTMLElement; card: HTMLElement; dots: HTM
   function actBody(tr: ActTurn, s: ViewState): HTMLElement {
     if (tr.st === "confirm" && tr.cmd.kind === "music") { const d = h("span", "dots"); d.append(h("i"), h("i"), h("i")); return d; } // the key was sent: waiting for the player
     if (tr.st === "confirm") return confirm(tr, s);
-    const dn = h("div", "dn"), msg = h("div", "cfd", tr.msg);
-    if (tr.st === "done") {
+    const dn = h("div", "dn"), msg = h("div", "cfd", tr.gone ? t("ask.gone") : tr.msg);
+    if (tr.st === "done" && tr.gone) { dn.classList.add("gone"); dn.append(msg); } // not active any more: no tick, no Undo, dimmed
+    else if (tr.st === "done") {
       const tick = h("span", "tick"); tick.append(icon("check"));
       dn.append(tick, msg);
       if (tr.cmd.kind !== "music" && tr.made) { const u = btn("btn36", t("ask.undo"), "undo", hd.undo); u.disabled = s.acting; dn.append(u); }
@@ -149,8 +152,8 @@ export function createView(r: { stack: HTMLElement; card: HTMLElement; dots: HTM
     } else if (tr.kind === "act") r.out.replaceChildren(actBody(tr, s));
     else if (tr.kind === "local") { // text that looks like a command: nothing was set. One tap sends the same text to the AI.
       const cf = h("div", "cf");
-      cf.append(h("div", "cfd", t(`ask.l_${tr.why}` as "ask.l_unparsed")));
-      if (!tr.sent) { const b = btn("btn36", t("ask.ask_ai"), "askai", hd.askAi); const nl = chat.last; b.disabled = chat.busy || s.acting || (nl?.kind === "act" && nl.st === "confirm"); const row = h("div", "cfb"); row.append(b); cf.append(row); }
+      cf.append(h("div", "cfd", localText(tr.why)));
+      if (!tr.sent && tr.why !== "gone") { const b = btn("btn36", t("ask.ask_ai"), "askai", hd.askAi); const nl = chat.last; b.disabled = chat.busy || s.acting || (nl?.kind === "act" && nl.st === "confirm"); const row = h("div", "cfb"); row.append(b); cf.append(row); }
       r.out.replaceChildren(cf);
     }
     const done = qa && (qa.st === "done" || qa.st === "stopped" || qa.st === "cut") && qa.a.trim();

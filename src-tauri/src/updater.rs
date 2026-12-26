@@ -17,6 +17,9 @@ const RELEASES_PAGE: &str = "https://github.com/saltycookie0001-glitch/mimi/rele
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
 const READ_TIMEOUT: Duration = Duration::from_secs(30);
 
+#[path = "update_sched.rs"]
+mod sched;
+
 /// Strict x.y.z: three groups of digits (no leading zero), nothing else. The version comes from the updater, but the URL is built only from a checked string.
 pub fn valid_version(v: &str) -> bool {
     let parts: Vec<&str> = v.split('.').collect();
@@ -100,6 +103,12 @@ fn pending_update() -> Option<Update> {
 fn set_pending(u: Option<Update>) {
     *lock(&PENDING) = u;
 }
+fn announced() -> Option<String> {
+    lock(&ANNOUNCED).clone()
+}
+fn set_announced(v: Option<String>) {
+    *lock(&ANNOUNCED) = v;
+}
 fn status_now() -> Status {
     lock(&STATUS).clone()
 }
@@ -139,6 +148,8 @@ impl Drop for Busy {
 }
 
 static PENDING: Mutex<Option<Update>> = Mutex::new(None);
+/// The version the page was last told about (a background check tells it once per version).
+static ANNOUNCED: Mutex<Option<String>> = Mutex::new(None);
 /// One install at a time (the main-menu chip and the Settings button can both start one).
 static INSTALLING: AtomicBool = AtomicBool::new(false);
 
@@ -148,35 +159,59 @@ fn updater(app: &AppHandle) -> Result<tauri_plugin_updater::Updater, Error> {
 
 /// Checks now. A found update is announced ("update-ready") and kept for update_install; when nothing is found the page is told
 /// ("update-none") so it drops the dot and the Install key.
-async fn check_inner(app: &AppHandle) -> Result<Option<String>, Error> {
+async fn check_inner(app: &AppHandle, background: bool) -> Result<Option<String>, Error> {
     let found = updater(app)?.check().await?;
     let version = found.as_ref().map(|u| u.version.clone());
     set_pending(found);
-    let _ = match &version {
-        Some(v) => app.emit("update-ready", v),
-        None => app.emit("update-none", ()),
+    let was = announced();
+    let _ = match (sched::announce(background, was.as_deref(), version.as_deref()), &version) {
+        (sched::Announce::Ready, Some(v)) => app.emit("update-ready", v),
+        (sched::Announce::None, _) => app.emit("update-none", ()),
+        _ => Ok(()),
     };
+    set_announced(version.clone());
     Ok(version)
 }
 
 /// Checks now. Returns the new version, or None when Mimi is up to date.
 pub async fn check(app: &AppHandle) -> Result<Option<String>, String> {
-    check_inner(app).await.map_err(|e| e.to_string())
+    check_inner(app, false).await.map_err(|e| e.to_string())
 }
 
-/// Checks a minute after start, then every 6 hours. Release builds only: a dev build has no
-/// installer to replace.
+/// Looks for an update a minute after start, then every 30 minutes, soon after the PC wakes up, and later after errors (update_sched.rs). It only looks and tells the page:
+/// nothing installs by itself. It never runs while a download or an install runs. The check is the updater plugin's one small request for latest.json
+/// (the plugin gives no ETag, so a conditional request is not possible; the file is about 1 KB). Release builds only: a dev build has no installer to replace.
 pub fn spawn(app: &AppHandle) {
     if cfg!(debug_assertions) {
         return;
     }
     let app = app.clone();
     std::thread::spawn(move || {
-        std::thread::sleep(Duration::from_secs(60));
+        let wall = || std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+        let mut s = sched::Sched::new(wall());
         loop {
-            // Offline or GitHub down: try again next round, quietly (nobody is waiting for this check).
-            let _ = tauri::async_runtime::block_on(check(&app));
-            std::thread::sleep(Duration::from_secs(6 * 3600));
+            std::thread::sleep(Duration::from_secs(sched::TICK));
+            let now = wall();
+            if !s.tick(now) {
+                continue;
+            }
+            if INSTALLING.load(Ordering::SeqCst) {
+                s.skip(now);
+                continue;
+            }
+            // Offline or GitHub down: quiet, and the next try comes later (nobody is waiting for this check).
+            // The check runs as its own task: a panic or a hang (120 s) ends only this check, never the loop. Only the check is cut: an install runs in update_install, not here.
+            let (tx, rx) = std::sync::mpsc::channel();
+            let a = app.clone();
+            let task = tauri::async_runtime::spawn(async move {
+                let ok = check_inner(&a, true).await.is_ok();
+                let _ = tx.send(ok);
+            });
+            let ok = sched::wait_check(&rx, sched::CHECK_TIMEOUT);
+            if !ok {
+                task.abort(); // after an error this does nothing; after a hang it ends the task
+            }
+            s.done(ok, wall());
         }
     });
 }
@@ -257,7 +292,7 @@ async fn run(app: &AppHandle) -> Result<(), UpdateErr> {
     let pending = pending_update();
     let up = match pending {
         Some(u) => u,
-        None => match check_inner(app).await {
+        None => match check_inner(app, false).await {
             Ok(Some(_)) => match pending_update() {
                 Some(u) => u,
                 None => {

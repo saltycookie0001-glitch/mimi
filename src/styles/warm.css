@@ -1,0 +1,6 @@
+/* The warm-up layer (warmup.ts): the same fills, shadows and panels as the open island, at near-zero opacity for under a second after the start. */
+#warm { position: fixed; left: 0; top: 0; width: 480px; height: 380px; opacity: .008; pointer-events: none; overflow: hidden; z-index: -1; color: var(--txt); }
+#warm .w-isl { position: absolute; left: 0; top: 0; width: 470px; height: 330px; border-radius: 0 0 32px 32px;
+  background: radial-gradient(70% 50% at 20% 0%, rgba(255, 230, 200, .10), rgba(255, 230, 200, 0) 70%), linear-gradient(var(--band) 0, var(--ink) 56px);
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .28), inset 1px 0 0 var(--rim), inset -1px 0 0 var(--rim), 0 3px 0 #17100D, 0 4px 6px rgba(0, 0, 0, .28); }
+#warm .panel { display: block !important; position: absolute; left: 0; top: 0; width: 450px; opacity: 1; }

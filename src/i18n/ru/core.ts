@@ -19,7 +19,7 @@ export const ruCore: Record<keyof typeof enCore, string> & Record<string, string
   "set.cal_api.many": "Через аккаунт Google · скоро {n} встреч",
   "set.cal_retry": "Подключено · нет связи, пробую снова",
   "set.up_ready": "Версия {v} готова",
-  "set.up_auto": "Проверяет сама каждые 6 часов",
+  "set.up_auto": "Проверяет сама каждые 30 минут",
   "set.install": "Установить",
   "set.updating": "Обновляю… Mimi перезапустится сама",
   "set.checking": "Проверяю…",

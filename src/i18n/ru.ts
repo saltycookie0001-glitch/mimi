@@ -8,5 +8,6 @@ import { ruC } from "./ru/c";
 import { ruG } from "./ru/g";
 import { ruS } from "./ru/s";
 import { ruBeam } from "./ru/beam";
+import { ruGrow } from "./ru/grow";
 
-export const ru: Record<keyof typeof en, string> = { ...ruHtml, ...ruCore, ...ruA, ...ruB, ...ruC, ...ruG, ...ruS, ...ruBeam };
+export const ru: Record<keyof typeof en, string> = { ...ruHtml, ...ruCore, ...ruA, ...ruB, ...ruC, ...ruG, ...ruS, ...ruBeam, ...ruGrow };

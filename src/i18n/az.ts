@@ -8,5 +8,6 @@ import { azC } from "./az/c";
 import { azG } from "./az/g";
 import { azS } from "./az/s";
 import { azBeam } from "./az/beam";
+import { azGrow } from "./az/grow";
 
-export const az: Record<keyof typeof en, string> = { ...azHtml, ...azCore, ...azA, ...azB, ...azC, ...azG, ...azS, ...azBeam };
+export const az: Record<keyof typeof en, string> = { ...azHtml, ...azCore, ...azA, ...azB, ...azC, ...azG, ...azS, ...azBeam, ...azGrow };

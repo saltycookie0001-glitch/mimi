@@ -22,6 +22,8 @@ const NEAR_MS: i64 = 2 * 60_000;
 const JOIN_MS: i64 = 60_000;
 /// After a long sleep of the PC, an alarm still rings if it is at most this late.
 const LATE_MS: i64 = 60 * 60_000;
+/// A ring that nobody stops ends after this long (counted from the start of the ring, not from the alarm time): it is reported as missed.
+const RING_CAP_MS: i64 = 10 * 60_000;
 
 /// True while an alarm rings: Mimi then stays visible, even over full-screen apps.
 pub static RINGING: AtomicBool = AtomicBool::new(false);
@@ -59,6 +61,9 @@ pub struct Alarm {
     /// Id of the Google event made for this alarm (see gsync.rs).
     #[serde(default)]
     pub gcal_id: Option<String>,
+    /// When the ring started (Unix ms, set when the stage becomes 3). Old files without it load as None.
+    #[serde(default)]
+    pub ring_at: Option<i64>,
 }
 
 #[derive(Default, Serialize, Deserialize)]
@@ -108,7 +113,7 @@ fn changed(s: &Store) {
     save(s);
     let ringing = s.alarms.iter().any(|a| a.stage == 3);
     if RINGING.swap(ringing, Ordering::SeqCst) && !ringing {
-        audio::send(AudioCmd::Restore);
+        audio::send(AudioCmd::Restore(None));
     }
     if let Some(app) = APP.get() {
         let _ = app.emit("alarms", &s.alarms);
@@ -142,6 +147,7 @@ fn finish(s: &mut Store, idx: usize) {
         a.at = next;
         a.stage = 0;
         a.planned = None;
+        a.ring_at = None;
         return;
     }
     let a = s.alarms.remove(idx);
@@ -159,6 +165,7 @@ pub fn spawn(app: &AppHandle) {
                     // An alarm that rang when Mimi closed: check it again (ring, or report it missed).
                     for a in st.alarms.iter_mut().filter(|a| a.stage == 3) {
                         a.stage = 2;
+                        a.ring_at = None;
                     }
                     *store() = st;
                 }
@@ -200,20 +207,59 @@ fn snooze_alarm(a: &mut Alarm, now: i64, minutes: u32) {
     a.planned.get_or_insert(a.at);
     a.at = now + minutes.clamp(1, 30) as i64 * 60_000;
     a.stage = 2;
+    a.ring_at = None;
     a.joined = false; // the second ring offers Join again
 }
 
-fn tick(app: &AppHandle) {
+/// True when a ring that began at `ring_at` has gone on for the whole cap.
+fn ring_expired(ring_at: Option<i64>, now: i64) -> bool {
+    ring_at.is_some_and(|t| now - t >= RING_CAP_MS)
+}
+
+/// Stops every ringing alarm (the tray item "Stop alarm"): the same as Stop on each. Returns how many.
+fn finish_ringing(s: &mut Store) -> usize {
+    let mut n = 0;
+    while let Some(i) = s.alarms.iter().position(|a| a.stage == 3) {
+        finish(s, i);
+        n += 1;
+    }
+    n
+}
+
+/// Tray "Stop alarm".
+pub fn stop_all() {
     let mut s = store();
-    let now = now_ms();
+    if finish_ringing(&mut s) > 0 {
+        changed(&s);
+    }
+}
+
+/// One second of the clock on the store: what the page is told, and whether the store changed.
+/// Only one alarm rings at a time: after a restart or at the same minute the others wait (stage 2) until the ringing one is stopped, snoozed or ended by the cap.
+fn advance(s: &mut Store, now: i64) -> (Vec<(&'static str, Alarm)>, bool) {
     let mut events = vec![];
     let mut dirty = false;
+    let mut busy = s.alarms.iter().any(|a| a.stage == 3);
     let mut i = 0;
     while i < s.alarms.len() {
         let a = &mut s.alarms[i];
         if a.off {
             i += 1;
             continue;
+        }
+        if a.stage == 3 {
+            if a.ring_at.is_none_or(|t| t > now) {
+                a.ring_at = Some(now); // none yet, or the clock moved back: count the 10 minutes from now
+                dirty = true;
+            }
+            if ring_expired(a.ring_at, now) {
+                // Nobody stopped it: end the ring so the siren stops and the volume comes back. The page shows the missed notice.
+                events.push(("missed", a.clone()));
+                finish(s, i);
+                dirty = true;
+                busy = s.alarms.iter().any(|x| x.stage == 3);
+                continue;
+            }
         }
         let left = a.at - now;
         if join_due(left, !a.link.is_empty() && a.source == "calendar", a.joined) {
@@ -226,16 +272,30 @@ fn tick(app: &AppHandle) {
             if stage == 3 && left < -LATE_MS {
                 // Far too late (the PC was off or asleep): do not ring, but tell the owner.
                 events.push(("missed", a.clone()));
-                finish(&mut s, i);
+                finish(s, i);
                 dirty = true;
                 continue;
             }
+            if stage == 3 && busy {
+                i += 1; // another alarm rings: this one waits at its stage and rings after it
+                continue;
+            }
             a.stage = stage;
+            if stage == 3 {
+                a.ring_at = Some(now);
+                busy = true;
+            }
             events.push((["", "soon", "near", "ring"][stage as usize], a.clone()));
             dirty = true;
         }
         i += 1;
     }
+    (events, dirty)
+}
+
+fn tick(app: &AppHandle) {
+    let mut s = store();
+    let (events, dirty) = advance(&mut s, now_ms());
     if events.iter().any(|(st, _)| *st == "ring") {
         audio::send(AudioCmd::Boost);
     }
@@ -300,5 +360,102 @@ mod tests {
         let old = r#"{"alarms":[{"id":"a","label":"x","at":5,"days":[],"source":"calendar","stage":0,"planned":null}],"dismissed":[]}"#;
         let s: Store = serde_json::from_str(old).unwrap();
         assert!(s.alarms[0].link.is_empty() && !s.alarms[0].joined);
+    }
+
+    fn ringing(id: &str, at: i64) -> Alarm {
+        Alarm { id: id.into(), label: id.into(), at, source: "manual".into(), stage: 2, ..Default::default() }
+    }
+
+    #[test]
+    fn a_ring_50_minutes_late_still_gets_the_full_10_minutes() {
+        let now = 10_000_000_000;
+        let mut s = Store { alarms: vec![ringing("a", now - 50 * 60_000)], dismissed: vec![] };
+        let (ev, dirty) = advance(&mut s, now);
+        assert!(dirty && ev.iter().any(|(st, _)| *st == "ring"), "50 min late is inside the 1 hour rule");
+        assert_eq!(s.alarms[0].ring_at, Some(now), "counted from the start of the ring, not from the alarm time");
+        let (ev, _) = advance(&mut s, now + RING_CAP_MS - 1_000);
+        assert!(ev.is_empty() && s.alarms[0].stage == 3, "9 min 59 s: still ringing");
+        let (ev, dirty) = advance(&mut s, now + RING_CAP_MS);
+        assert!(dirty && ev.len() == 1 && ev[0].0 == "missed");
+        assert!(s.alarms.is_empty(), "a one-time alarm is gone, so the page stops the siren");
+        assert!(ring_expired(Some(0), RING_CAP_MS) && !ring_expired(Some(0), RING_CAP_MS - 1) && !ring_expired(None, i64::MAX));
+    }
+
+    #[test]
+    fn a_clock_moved_back_keeps_the_cap_at_10_minutes() {
+        let now = 10_000_000_000;
+        let mut s = Store { alarms: vec![ringing("a", now - 1_000)], dismissed: vec![] };
+        advance(&mut s, now); // the ring starts at now
+        let back = now - 3_600_000; // the clock jumps back 1 hour
+        let (ev, dirty) = advance(&mut s, back);
+        assert!(dirty && ev.is_empty());
+        assert_eq!(s.alarms[0].ring_at, Some(back), "the start is corrected to the new now");
+        advance(&mut s, back + RING_CAP_MS - 1_000);
+        assert_eq!(s.alarms[0].stage, 3, "still ringing at 9 min 59 s");
+        let (ev, _) = advance(&mut s, back + RING_CAP_MS);
+        assert!(ev.len() == 1 && ev[0].0 == "missed", "ends 10 minutes after the corrected start, not 70");
+    }
+
+    #[test]
+    fn a_repeating_alarm_after_the_cap_goes_to_its_next_day_with_no_ring_start() {
+        let now = Local::now().timestamp_millis();
+        let mut a = ringing("r", now - 1_000);
+        a.days = vec![0, 1, 2, 3, 4, 5, 6];
+        let mut s = Store { alarms: vec![a], dismissed: vec![] };
+        advance(&mut s, now);
+        advance(&mut s, now + RING_CAP_MS);
+        assert_eq!((s.alarms[0].stage, s.alarms[0].ring_at), (0, None));
+        assert!(s.alarms[0].at > now);
+    }
+
+    #[test]
+    fn an_old_file_without_ring_at_loads() {
+        let old = r#"{"alarms":[{"id":"a","label":"x","at":5,"stage":3}],"dismissed":[]}"#;
+        let s: Store = serde_json::from_str(old).unwrap();
+        assert_eq!(s.alarms[0].ring_at, None);
+        let mut s = s;
+        advance(&mut s, 5 + 1_000); // a ringing alarm with no start time starts counting now
+        assert_eq!(s.alarms[0].ring_at, Some(1_005));
+    }
+
+    #[test]
+    fn after_a_restart_alarms_ring_one_at_a_time() {
+        let now = 10_000_000_000;
+        let mut s = Store { alarms: vec![ringing("a", now - 5 * 60_000), ringing("b", now - 4 * 60_000), ringing("c", now - 3 * 60_000)], dismissed: vec![] };
+        let (ev, _) = advance(&mut s, now);
+        assert_eq!(ev.iter().filter(|(st, _)| *st == "ring").count(), 1, "one ring at a time");
+        assert_eq!(s.alarms.iter().filter(|a| a.stage == 3).count(), 1);
+        let first = s.alarms.iter().find(|a| a.stage == 3).unwrap().id.clone();
+        let (ev, _) = advance(&mut s, now + 1_000);
+        assert!(ev.is_empty(), "the others keep waiting");
+        let i = s.alarms.iter().position(|a| a.id == first).unwrap();
+        finish(&mut s, i); // Stop
+        let (ev, _) = advance(&mut s, now + 2_000);
+        assert_eq!(ev.iter().filter(|(st, _)| *st == "ring").count(), 1, "the next one rings after Stop");
+        assert_eq!(s.alarms.len(), 2);
+    }
+
+    #[test]
+    fn a_waiting_alarm_that_becomes_too_late_is_reported_missed_not_rung() {
+        let now = 10_000_000_000;
+        let mut s = Store { alarms: vec![ringing("a", now - 5 * 60_000), ringing("b", now - 59 * 60_000)], dismissed: vec![] };
+        advance(&mut s, now);
+        let (ev, _) = advance(&mut s, now + 2 * 60_000); // b is now 61 min late
+        assert!(ev.iter().any(|(st, a)| *st == "missed" && a.id == "b"));
+    }
+
+    #[test]
+    fn stop_alarm_in_the_tray_ends_every_ringing_alarm_and_keeps_the_rest() {
+        let now = 10_000_000_000;
+        let mut a = ringing("a", now - 1_000);
+        a.stage = 3;
+        let mut b = ringing("b", now - 2_000);
+        b.stage = 3;
+        let mut c = ringing("c", now + 3_600_000);
+        c.stage = 0;
+        let mut s = Store { alarms: vec![a, b, c], dismissed: vec![] };
+        assert_eq!(finish_ringing(&mut s), 2);
+        assert_eq!(s.alarms.iter().map(|a| a.id.as_str()).collect::<Vec<_>>(), ["c"]);
+        assert_eq!(finish_ringing(&mut s), 0);
     }
 }

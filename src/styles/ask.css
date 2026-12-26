@@ -67,3 +67,4 @@
 .dots i:nth-child(2) { animation-delay: .3s; } .dots i:nth-child(3) { animation-delay: .6s; }
 @keyframes dot { 0%, 100% { opacity: .2; transform: scale(.8); } 50% { opacity: 1; transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { #ak-card.pop { animation: none; } .dots i { animation: none; opacity: .7; } }
+#ask .dn.gone { opacity: .6; }

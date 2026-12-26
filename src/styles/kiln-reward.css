@@ -1,0 +1,64 @@
+/* The Kiln: motion. The resting styles are the final frame; the reward scene (3 s, class .go on .ar) runs on top. Only transform, translate, scale, rotate and opacity move. No blur, no backdrop filter, no stroke drawing.
+   Reduced motion: no animation at all (kiln.ts also draws the final frame with no .go). */
+#kiln .go .kd .dg { animation: kdo 3s cubic-bezier(.4, 0, .2, 1) 1 both; }
+@keyframes kdo { 0%, 8% { transform: scaleX(1); } 20%, 100% { transform: scaleX(.12); } }
+#kiln .go .kg { animation: kgl 3s ease-in-out 1 both; }
+@keyframes kgl { 0% { opacity: .5; } 14% { opacity: 1; } 62% { opacity: 1; } 86%, 100% { opacity: .5; } }
+#kiln .go .lspill { animation: lsp 3s linear 1 both; }
+@keyframes lsp { 0%, 10% { opacity: 0; scale: .5 1; } 22% { opacity: 1; scale: 1 1; } 52% { opacity: .8; } 70%, 100% { opacity: 0; scale: 1.1 1; } }
+#kiln .go .kx { animation: kxx 3s linear 1 both; }
+@keyframes kxx { 0%, 46% { translate: 0 0; } 62% { translate: 133px 0; animation-timing-function: ease-out; } 74% { translate: 133px 0; animation-timing-function: cubic-bezier(.3, .5, .4, 1); } 90%, 100% { translate: 151px 0; } }
+#kiln .go .ky { animation: kyy 3s linear 1 both; }
+@keyframes kyy { 0%, 14% { translate: 0 0; animation-timing-function: cubic-bezier(.2, .8, .3, 1); } 30%, 46% { translate: 0 -30px; animation-timing-function: ease-in-out; } 62% { translate: 0 -44px; } 68% { translate: 0 -50px; animation-timing-function: ease-in-out; }
+  74% { translate: 0 -44px; animation-timing-function: cubic-bezier(.5, 0, .8, .5); } 90% { translate: 0 106px; animation-timing-function: ease-out; } 93% { translate: 0 101px; } 96%, 100% { translate: 0 106px; } }
+#kiln .go .ks { animation: kss 3s linear 1 both; }
+@keyframes kss { 0%, 14% { scale: 1; animation-timing-function: cubic-bezier(.3, 1.6, .5, 1); } 30%, 74% { scale: 1.4; } 90% { scale: .9 .9; } 92% { scale: 1 .78; } 96%, 100% { scale: .9 .9; } }
+#kiln .go .kp .pg { animation: pgl 3s linear 1 both; }
+@keyframes pgl { 0%, 32% { opacity: 0; } 42%, 100% { opacity: 1; } }
+#kiln .gt { position: absolute; left: -10%; top: 10%; width: 34%; height: 90%; background: linear-gradient(100deg, #fff0, #ffffffcc, #fff0); rotate: 18deg; opacity: 0; }
+#kiln .go .gt { animation: gts 3s linear 1 both; }
+@keyframes gts { 0%, 32% { translate: 0 0; opacity: 0; } 35% { opacity: .9; } 44% { translate: 150% 0; opacity: 0; } 100% { translate: 150% 0; opacity: 0; } }
+#kiln .sp { position: absolute; width: 8px; height: 8px; opacity: 0; background: #FFE3A8; clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); }
+#kiln .sp1 { left: -4px; top: 2px; } #kiln .sp2 { right: -6px; top: 10px; } #kiln .sp3 { left: 6px; top: -8px; } #kiln .sp4 { right: 2px; bottom: 6px; }
+#kiln .go .sp { animation: spk 3s linear 1 both; }
+#kiln .go .sp2 { animation-delay: .08s; } #kiln .go .sp3 { animation-delay: .16s; } #kiln .go .sp4 { animation-delay: .04s; }
+@keyframes spk { 0%, 34% { opacity: 0; scale: .2; } 40% { opacity: 1; scale: 1.3; } 50%, 100% { opacity: 0; scale: .6; } }
+#kiln .go .kmm .face { animation: gaze 3s linear 1 both; }
+@keyframes gaze { 0%, 8% { translate: 0 0; } 14%, 32% { translate: -5px 0; } 46% { translate: -5px 0; } 62% { translate: -1px -1px; } 74% { translate: 0 0; } 90% { translate: 0 3px; } 96%, 100% { translate: 0 0; } }
+#kiln .go .kmm .eye { animation: wide 3s linear 1 both; }
+@keyframes wide { 0%, 12% { scale: 1; } 20%, 46% { scale: 1.14; } 60%, 100% { scale: 1; } }
+#kiln .go .kmm .face-wrap { animation: hop 3s linear 1 both; }
+@keyframes hop { 0%, 62% { scale: 1 1; translate: 0 0; } 66% { scale: 1.05 .92; translate: 0 0; } 71% { scale: .98 1.05; translate: 0 -7px; } 77% { scale: 1 1; translate: 0 0; } 100% { scale: 1 1; translate: 0 0; } }
+#kiln .go .rt1 { animation: rt1 3s linear 1 both; }
+@keyframes rt1 { 0%, 6% { opacity: 0; translate: 0 5px; } 16%, 100% { opacity: 1; translate: 0 0; } }
+#kiln .go .rt2 { animation: rt2 3s linear 1 both; }
+@keyframes rt2 { 0%, 84% { opacity: 0; translate: 0 8px; } 96%, 100% { opacity: 1; translate: 0 0; } }
+#kiln .go .rs.new .g0 { animation: g0o 3s linear 1 both; }
+#kiln .go .rs.new .g1 { animation: g1o 3s linear 1 both; }
+@keyframes g0o { 0%, 100% { opacity: 0; } }
+@keyframes g1o { 0%, 90% { opacity: 0; } 91%, 100% { opacity: 1; } }
+#kiln .go .rs.new .ring { animation: rng 3s linear 1 both; }
+@keyframes rng { 0%, 90% { opacity: 0; scale: .6; } 93% { opacity: .9; scale: .85; } 100% { opacity: 0; scale: 1.7; } }
+/* built early, paused at the first frame while the island opens (kiln.ts): the start then only plays what is already painted */
+#kiln .hold, #kiln .hold *, #kiln .hold *::before, #kiln .hold *::after { animation-play-state: paused !important; }
+/* Skip shows while the scene runs; when it ends (kiln.ts, 3.1 s, or Skip) the view is drawn again with .done: Again replaces it. Plain visibility, not animated: a hidden key takes no click and no Tab. */
+#kiln .skw { position: relative; width: 82px; height: 32px; flex: none; }
+#kiln .skw > * { position: absolute; right: 0; top: 0; }
+#kiln .skw .a2 { visibility: hidden; }
+#kiln .skw.done .a1 { visibility: hidden; }
+#kiln .skw.done .a2 { visibility: visible; }
+/* firing: a slow flicker of the fire window; a session with no new piece: a short glow and one pip that pops in */
+#kiln .fire .kg { animation: flk 3.6s steps(6) infinite; }
+@keyframes flk { 0%, 100% { opacity: .88; } 50% { opacity: 1; } }
+#kiln .kiln.glow .kg { animation: kglow 1.2s ease-in-out 1 both; }
+@keyframes kglow { 0% { opacity: .7; } 40% { opacity: 1; } 100% { opacity: .7; } }
+#kiln .pips.fill i.on:last-of-type { animation: pip .6s cubic-bezier(.3, 1.5, .5, 1) 1 both; }
+@keyframes pip { from { scale: .3; opacity: .3; } to { scale: 1; opacity: 1; } }
+/* Mirror: a squash when she puts a piece on, and a hat that drops onto her */
+.face-wrap.sq { animation: squash .5s ease-out 1; }
+@keyframes squash { 0% { scale: 1 1; } 30% { scale: 1.05 .93; } 60% { scale: .98 1.04; } 100% { scale: 1 1; } }
+.hat.drop { animation: hdrop .62s cubic-bezier(.3, .7, .4, 1) 1 both; }
+@keyframes hdrop { 0% { translate: 0 -170%; opacity: 0; } 45% { opacity: 1; } 68% { translate: 0 14%; } 100% { translate: 0 0; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  #kiln *, #kiln *::before, #kiln *::after, .hat.drop, .face-wrap.sq { animation: none !important; }
+}
