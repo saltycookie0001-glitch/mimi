@@ -12,12 +12,14 @@ mod sse;
 
 use net::{Endpoint, Probe, parse_base};
 use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Sender};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager};
+
+use crate::datafile::{self, Fail};
 
 const DEFAULT_BASE: &str = "http://localhost:20128/v1";
 // ponytail: a fast free model of the owner's 9Router routing table. Other users type their own model name in Settings.
@@ -63,10 +65,14 @@ fn bump_gen() {
 }
 
 /// The saved address, its key and the setup number, read together.
-fn snapshot() -> (Config, Option<String>, u64) {
+/// Err: the settings file is held, so the saved key might belong to another address than the default: nothing is sent.
+fn snapshot() -> Result<(Config, Option<String>, u64), String> {
     let _g = GATE.lock().unwrap_or_else(|e| e.into_inner());
-    let c = load();
-    (c, cred::get(), GEN.load(Ordering::SeqCst))
+    let c = match PATH.get() {
+        Some(p) => with_model(read_config(p)?),
+        None => Config::default(),
+    };
+    Ok((c, cred::get(), GEN.load(Ordering::SeqCst)))
 }
 
 fn gen_check(page: u64, now: u64) -> Result<(), String> {
@@ -79,8 +85,20 @@ pub fn ask_gen() -> u64 {
     GEN.load(Ordering::SeqCst)
 }
 
+/// Err: the file is there but cannot be read. No file or a damaged one gives the defaults.
+fn read_config(p: &Path) -> Result<Config, String> {
+    match datafile::read::<Config>(p) {
+        Ok(c) => Ok(c.unwrap_or_default()),
+        Err(Fail::Held(_)) => Err("The Ask Mimi settings file could not be read. Try again.".into()),
+        Err(Fail::Damaged(_)) => Ok(Config::default()),
+    }
+}
+
 fn load() -> Config {
-    let c: Config = PATH.get().and_then(|p| std::fs::read_to_string(p).ok()).and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+    with_model(PATH.get().and_then(|p| read_config(p).ok()).unwrap_or_default())
+}
+
+fn with_model(c: Config) -> Config {
     if model_ok(&c.model) { c } else { Config { model: DEFAULT_MODEL.into(), ..c } }
 }
 
@@ -154,10 +172,17 @@ pub struct Shown {
 
 /// For the Settings fields. The key itself is never sent: only whether one is saved.
 #[tauri::command]
-pub fn ask_config() -> Shown {
-    let c = { let _g = GATE.lock().unwrap_or_else(|e| e.into_inner()); load() };
+pub fn ask_config() -> Result<Shown, String> {
+    // A held file is an error, not the default: a Save of the default would drop the key and the address.
+    let c = {
+        let _g = GATE.lock().unwrap_or_else(|e| e.into_inner());
+        with_model(match PATH.get() {
+            Some(p) => read_config(p)?,
+            None => Config::default(),
+        })
+    };
     let consent = parse_base(&c.base).is_ok_and(|e| !e.loopback && c.consent_host == e.origin);
-    Shown { base: c.base, model: c.model, key_saved: cred::present(), consent, default_base: DEFAULT_BASE }
+    Ok(Shown { base: c.base, model: c.model, key_saved: cred::present(), consent, default_base: DEFAULT_BASE })
 }
 
 /// Saves address, model and (when given) the key. A new origin (scheme, host or port) drops the old key: it was meant for the old one.
@@ -198,8 +223,12 @@ fn set(base: String, model: String, key: Option<String>, consent: String) -> Res
         return Err("The key looks wrong: visible letters, digits and symbols only (no spaces), up to 400 characters.".into());
     }
     let _g = GATE.lock().unwrap_or_else(|e| e.into_inner());
+    // Read before anything changes: an unread file would look like another address, and its key would be removed.
+    let old = match PATH.get() {
+        Some(p) => read_config(p)?,
+        None => Config::default(),
+    };
     bump_gen(); // before any part is written
-    let old = load();
     if parse_base(&old.base).map(|o| o.origin).ok().as_deref() != Some(ep.origin.as_str()) {
         cred::clear()?; // never go on with the old key if it could not be removed
     }
@@ -218,13 +247,26 @@ fn set(base: String, model: String, key: Option<String>, consent: String) -> Res
 }
 
 fn save(c: &Config) -> Result<(), String> {
-    let path = PATH.get().ok_or("no config folder")?;
+    save_file(PATH.get().ok_or("no config folder")?, c)
+}
+
+fn save_file(path: &Path, c: &Config) -> Result<(), String> {
+    if matches!(datafile::read::<Config>(path), Err(Fail::Damaged(_))) && !datafile::keep(path) {
+        return Err("The damaged Ask Mimi settings file could not be set aside.".into());
+    }
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     }
     let tmp = path.with_extension("tmp");
-    std::fs::write(&tmp, serde_json::to_string(c).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+    crate::datafile::write_synced(&tmp, serde_json::to_string(c).map_err(|e| e.to_string())?.as_bytes()).map_err(|e| e.to_string())?;
     std::fs::rename(&tmp, path).map_err(|e| e.to_string())
+}
+
+fn remove_config(path: &Path) -> Result<(), String> {
+    match std::fs::remove_file(path) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err("The Ask Mimi settings file could not be read. Try again.".into()),
+        _ => Ok(()),
+    }
 }
 
 #[tauri::command]
@@ -244,9 +286,10 @@ pub fn ask_reset(app: AppHandle) -> Result<(), String> {
     let r: Result<(), String> = (|| {
         let _g = GATE.lock().unwrap_or_else(|e| e.into_inner());
         bump_gen();
-        cred::clear()?;
+        cred::clear()?; // first: if the file then stays, its old address has no key
+        nudge(); // the key is gone, also when the file then stays
         if let Some(p) = PATH.get() {
-            let _ = std::fs::remove_file(p);
+            remove_config(p)?;
         }
         nudge();
         Ok(())
@@ -272,7 +315,7 @@ pub fn ask_start(app: AppHandle, id: String, prompt: String, history: Vec<run::T
     let slot = run::SLOTS.take().ok_or("Wait for the last answer first.")?;
     let cancel = Arc::new(live::Cancel::default());
     let reg = run::Reg::new(&id, cancel.clone()).ok_or("Ask Mimi could not start this question.")?;
-    let (cfg, key, now_gen) = snapshot(); // the address, its key and the setup number, read together; no lock is held after this line
+    let (cfg, key, now_gen) = snapshot()?; // the address, its key and the setup number, read together; no lock is held after this line
     gen_check(setup, now_gen)?; // the page's turns belong to another setup: nothing is sent
     let ep = endpoint_of(&cfg)?;
     run::spawn(app, id, ep, cfg.model, key, msgs, cancel, slot, reg);
@@ -288,6 +331,44 @@ pub fn ask_cancel(id: String) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // set() and ask_reset() are not called here: they write to Credential Manager.
+    #[cfg(windows)]
+    #[test]
+    fn a_held_settings_file_is_not_the_default() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let p = std::env::temp_dir().join(format!("mimi-ask-held-{}.json", std::process::id()));
+        std::fs::write(&p, r#"{"base":"http://localhost:1/v1","model":"m"}"#).unwrap();
+        let lock = std::fs::OpenOptions::new().read(true).share_mode(6).open(&p).unwrap();
+        assert!(read_config(&p).is_err());
+        drop(lock);
+        assert_eq!(read_config(&p).unwrap().base, "http://localhost:1/v1");
+        let _ = std::fs::remove_file(p);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_reset_that_cannot_delete_the_file_says_so() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let p = std::env::temp_dir().join(format!("mimi-ask-remove-{}.json", std::process::id()));
+        std::fs::write(&p, "{}").unwrap();
+        let lock = std::fs::OpenOptions::new().read(true).share_mode(1).open(&p).unwrap(); // no delete while open
+        assert!(remove_config(&p).is_err());
+        drop(lock);
+        assert!(remove_config(&p).is_ok() && !p.exists());
+        assert!(remove_config(&p).is_ok(), "no file is not an error");
+    }
+
+    #[test]
+    fn a_damaged_settings_file_is_kept_as_bak() {
+        let d = std::env::temp_dir().join(format!("mimi-ask-damaged-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let p = d.join("ask.json");
+        std::fs::write(&p, "{broken").unwrap();
+        save_file(&p, &Config::default()).unwrap();
+        assert_eq!(std::fs::read_to_string(p.with_extension("json.bak")).unwrap(), "{broken");
+        let _ = std::fs::remove_dir_all(d);
+    }
 
     #[test]
     fn turns_of_an_older_setup_are_refused() {

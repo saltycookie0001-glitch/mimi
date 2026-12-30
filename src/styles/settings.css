@@ -7,6 +7,7 @@
 .st-row { position: relative; display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 2px 4px; font: 700 14px/16px var(--sans); color: var(--txt); cursor: default; }
 .st-row + .st-row::before { content: ''; position: absolute; left: 0; right: 0; top: -2px; height: 4px; border-radius: 2px; background: var(--groove); box-shadow: var(--press); }
 .st-row small { display: block; margin-top: 2px; font: 500 11px/14px var(--sans); color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#st-cal-state { white-space: normal; } /* the calendar status or error wraps: it must be readable in every language */
 .st-row > .grow { min-width: 0; }
 .st-volrow { height: 52px; margin-bottom: 4px; padding: 0 16px 0 8px; border-radius: 16px; background: var(--hl), var(--clay); box-shadow: var(--puff); }
 .st-volrow + .st-row::before { display: none; }

@@ -23,7 +23,7 @@ fn set_link(id: &str, wish: bool, gid: Option<String>) -> bool {
     if (a.gcal, &a.gcal_id) != (wish, &gid) {
         a.gcal = wish;
         a.gcal_id = gid;
-        changed(&s);
+        changed(&mut s);
     }
     true
 }

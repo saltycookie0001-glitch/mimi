@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { LENGTHS, MAX_DAY, TITLE_MAX, bump, buttonKey, defaultWhen, payload, startMs, stateKey } from "../src/gcal-util";
+import { LENGTHS, MAX_DAY, TITLE_MAX, bump, buttonKey, defaultWhen, newEventId, payload, startMs, stateKey } from "../src/gcal-util";
 
 const at = (h: number, m: number) => new Date(2027, 0, 15, h, m);
 
@@ -23,11 +23,21 @@ test("the start is local wall-clock time of that day", () => {
 });
 
 test("the payload matches what Rust takes", () => {
-  const p = payload("  Standup  ", { day: 0, mins: 600 }, 30, true, at(9, 0));
+  const p = payload("  Standup  ", { day: 0, mins: 600 }, 30, true, "mimif00", at(9, 0));
   expect(p).toMatchObject({ title: "Standup", minutes: 30, meet: true });
   expect(p.startMs).toBe(new Date(2027, 0, 15, 10, 0).getTime());
-  expect(payload("x".repeat(500), { day: 0, mins: 0 }, 15, false).title.length).toBe(TITLE_MAX);
-  expect(Object.keys(p).sort()).toEqual(["meet", "minutes", "startMs", "title", "tz"]);
+  expect(payload("x".repeat(500), { day: 0, mins: 0 }, 15, false, "mimif00").title.length).toBe(TITLE_MAX);
+  expect(Object.keys(p).sort()).toEqual(["id", "meet", "minutes", "startMs", "title", "tz"]);
+});
+
+test("a second Save sends the same event id; a confirmed save and a fresh form get a new one", () => {
+  const a = newEventId();
+  expect(a).toMatch(/^mimif[0-9a-f]{32}$/);
+  expect(newEventId()).not.toBe(a);
+  const s = readFileSync(new URL("../src/gcal.ts", import.meta.url), "utf8");
+  expect(s).toMatch(/payload\(name, when, len, meetSw\.checked, eventId\) \}\);\s*eventId = newEventId\(\);/); // only after the answer
+  expect(s).toMatch(/function reset\(\) \{[^}]*eventId = newEventId\(\);/);
+  expect([...s.matchAll(/eventId = newEventId\(\)/g)].length).toBe(3); // start, reset, confirmed save: not in the catch
 });
 
 test("state words", () => {

@@ -114,6 +114,13 @@ export const RU_ERRORS: Record<string, string> = {
   "The follow-up is not valid. Start a new question.": "Уточнение не подходит. Задай новый вопрос.",
   "The address does not resolve.": "Адрес не найден.",
   "Use https:// (plain http is only for this PC).": "Используй https:// (простой http только для этого ПК).",
+  "The calendar list file could not be read.": "Не удалось прочитать файл списка календарей.",
+  "The calendar could not be read.": "Не удалось прочитать календарь.",
+  "Some meetings have a time zone or repeat rule that Mimi cannot read.": "У некоторых встреч часовой пояс или правило повтора, которые Mimi не читает.",
+  "The Spotify settings file could not be read. Try again.": "Не удалось прочитать файл настроек Spotify. Попробуй ещё раз.",
+  "The damaged Spotify settings file could not be set aside.": "Не удалось отложить повреждённый файл настроек Spotify.",
+  "The Ask Mimi settings file could not be read. Try again.": "Не удалось прочитать файл настроек «Спросить Mimi». Попробуй ещё раз.",
+  "The damaged Ask Mimi settings file could not be set aside.": "Не удалось отложить повреждённый файл настроек «Спросить Mimi».",
 };
 
 export const RU_ERROR_PATTERNS: [RegExp, (m: RegExpExecArray) => string][] = [

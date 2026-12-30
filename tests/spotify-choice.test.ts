@@ -75,6 +75,8 @@ test("Settings: the same two ways when not connected; the key part is marked Adv
   expect(s).toMatch(/spBtn\.textContent = spotOn \? t\("set\.disconnect"\) : t\("ssu\.web"\)/);
   expect(s).toMatch(/spKeyRow\.hidden = spotOn/);
   expect(s).toMatch(/if \(spotOn\) \{ invoke\("spotify_logout"\)/);
+  expect(s).toMatch(/invoke\("spotify_logout"\)\.catch\(\(e\) => \{ spNote = \{ err: String\(e\) \}; paint\(\); \}\)/); // a failed sign-out shows
+  expect(s).toMatch(/spState\.textContent = spNote \?/); // also while still connected
   expect(html).toContain('data-i18n="set.sp_key_btn"');
   for (const d of [en, ru, az] as Record<string, string>[]) {
     expect(d["set.sp_key_sub"]).toBeTruthy();

@@ -239,10 +239,16 @@ pub fn gcal_logout(app: AppHandle) {
 pub async fn gcal_create(app: AppHandle, event: NewEvent) -> Result<Created, String> {
     api::validate(&event, chrono::Utc::now().timestamp_millis())?;
     let g = app.state::<Gcal>();
-    let request_id = crate::spotify::login::random(16)?;
+    // One id for the event and for its Meet request: a repeated try then changes nothing twice.
+    let mut event = event;
+    let id = match event.id.take().filter(|i| api::form_id(i)) {
+        Some(id) => id,
+        None => api::new_event_id()?,
+    };
+    event.id = Some(id.clone());
     let mut tok = token(&app, &g).await?;
     for attempt in 0..2 {
-        match api::create(&g.http, &tok, &event, &request_id).await {
+        match api::create(&g.http, &tok, &event, &id).await {
             Ok(c) => {
                 crate::calendar::refresh(); // the new meeting shows up in the alarms at once
                 return Ok(c);

@@ -21,6 +21,30 @@ const clean = (s: string) => s.replace(/\s+/g, " ").replace(/^(at|for|to|saat|в
 
 /** Short weekday name (0 = Sunday) in the language in use. Azerbaijani uses the usual short forms: Intl gives "B.E." and "Ç.A.", which share first letters. */
 export const weekday = (i: number) => (lang() === "az" ? AZ_WD[i] : new Intl.DateTimeFormat(locale(), { weekday: "short" }).format(new Date(2024, 0, 7 + i)));
+const EN_FULL = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+// Russian day names for tasks: the real case forms only (a stem like "втор\p{L}*" also ate "вторая", "вторжение", "пятно", "среднее"). ambiguous: forms that are also ordinary nouns ("в среде" is an environment),
+// accepted only right after the preposition that makes them a day ("к среде", "до среды"). abbreviations: only with a preposition or "on" (short).
+const RU_FORMS: { f: string[]; ambiguous?: Record<string, RegExp>; abbr: string[] }[] = [
+  { f: ["воскресенье", "воскресенья", "воскресенью", "воскресеньем"], abbr: ["вс", "вск"] },
+  { f: ["понедельник", "понедельника", "понедельнику", "понедельником", "понедельнике"], abbr: ["пн", "пнд"] },
+  { f: ["вторник", "вторника", "вторнику", "вторником", "вторнике"], abbr: ["вт", "втр"] },
+  { f: ["среда", "среду"], ambiguous: { среде: /^к$/u, среды: /^до$/u }, abbr: ["ср", "срд"] },
+  { f: ["четверг", "четверга", "четвергу", "четвергом", "четверге"], abbr: ["чт", "чтв"] },
+  { f: ["пятница", "пятницы", "пятнице", "пятницу", "пятницей"], abbr: ["пт", "птн"] },
+  { f: ["суббота", "субботы", "субботе", "субботу", "субботой"], abbr: ["сб", "сбт"] },
+];
+const ruWeekday = (w: string, short: boolean, prev: string) => RU_FORMS.findIndex((d) => d.f.includes(w) || d.ambiguous?.[w]?.test(prev) === true || (short && d.abbr.includes(w)));
+/** The weekday (0 = Sunday) that a whole word or phrase names, in any of the three languages, else -1. Full names always ("friday", "пятницу", "cümə axşamı"); the short forms
+ * ("fri", "пт", "b.e.") only with short = true, because "sat", "mon" and "wed" are also ordinary words (the to-do parser asks for them after "on", or after a Russian preposition). prev: the word before. */
+export function weekdayOf(s: string, short = false, prev = ""): number {
+  const w = s.trim().replace(/\s+/g, " ").toLocaleLowerCase(lang() === "az" ? "az" : undefined);
+  const en = EN_FULL.findIndex((n) => w === n || (short && w.length >= 3 && n.startsWith(w)));
+  if (en >= 0) return en;
+  const ru = ruWeekday(w, short, prev.toLocaleLowerCase());
+  if (ru >= 0) return ru;
+  const pick = (list: string[]) => list.findIndex((d) => new RegExp(`^(?:${short ? d : d.split("|")[0]})$`, "iu").test(w));
+  return pick(AZ_DAY);
+}
 /** "Today", "Tomorrow", else "Tue 17". `ahead` = whole days from today. */
 export const dayLabel = (date: Date, ahead: number) =>
   ahead === 0 ? tr("alarm.today") : ahead === 1 ? tr("alarm.tomorrow") : `${weekday(date.getDay())} ${date.getDate()}`;

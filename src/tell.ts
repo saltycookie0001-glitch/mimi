@@ -32,7 +32,7 @@ function pump() {
   if (retry) { timer = window.setTimeout(pump, retry); return; }
   queue.shift();
   showNotice(e.text, e.stage, e.ms, e.extra);
-  sounds.play("notice");
+  if (!e.extra?.silent) sounds.play("notice"); // a task time notice of Today is silent (SPEC: no sound, no siren)
   e.shown?.();
   busyUntil = Date.now() + e.ms;
   busyPriority = e.priority;

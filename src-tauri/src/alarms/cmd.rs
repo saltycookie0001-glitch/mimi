@@ -56,7 +56,7 @@ pub fn alarm_add(label: String, at: i64, days: Vec<u8>) -> Result<Alarm, String>
     let mut s = store();
     s.alarms.push(alarm.clone());
     s.alarms.sort_by_key(|a| a.at);
-    changed(&s);
+    changed(&mut s);
     Ok(alarm)
 }
 
@@ -69,7 +69,7 @@ pub fn alarm_done(id: String) {
         let (gid, future) = (s.alarms[i].gcal_id.clone(), s.alarms[i].at > now_ms());
         finish(&mut s, i);
         let gone = !s.alarms.iter().any(|a| a.id == id);
-        changed(&s);
+        changed(&mut s);
         drop(s);
         if let Some(g) = gid.filter(|_| gone && future) {
             gsync::forget_event(id, g);
@@ -87,7 +87,7 @@ pub fn alarm_delete(id: String) {
         if a.source == "calendar" {
             s.dismissed.push(a.id);
         }
-        changed(&s);
+        changed(&mut s);
         drop(s);
         if let Some(g) = gid {
             gsync::forget_event(id, g);
@@ -100,7 +100,7 @@ pub fn alarm_snooze(id: String, minutes: u32) {
     let mut s = store();
     if let Some(a) = s.alarms.iter_mut().find(|a| a.id == id) {
         snooze_alarm(a, now_ms(), minutes);
-        changed(&s);
+        changed(&mut s);
     }
 }
 
@@ -129,7 +129,7 @@ pub fn alarm_update(id: String, label: String, at: i64, days: Vec<u8>) -> Result
     a.off = false; // saving an alarm means it should ring
     let out = a.clone();
     s.alarms.sort_by_key(|a| a.at);
-    changed(&s);
+    changed(&mut s);
     Ok(out)
 }
 
@@ -140,7 +140,7 @@ pub fn alarm_set_off(id: String, off: bool, tz: Option<String>) {
     let now = now_ms();
     if let Some(a) = s.alarms.iter_mut().find(|a| a.id == id) {
         if a.stage == 3 {
-            changed(&s); // not switched: tell the list, so the switch shows the true state
+            changed(&mut s); // not switched: tell the list, so the switch shows the true state
             return;
         }
         if a.off == off {
@@ -149,7 +149,7 @@ pub fn alarm_set_off(id: String, off: bool, tz: Option<String>) {
         switch(a, off, now);
         let linked = a.gcal && a.source != "calendar";
         s.alarms.sort_by_key(|a| a.at);
-        changed(&s);
+        changed(&mut s);
         drop(s);
         if linked {
             gsync::follow_switch(id, tz); // Google follows in the background

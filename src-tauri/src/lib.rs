@@ -12,6 +12,7 @@ mod audio;
 mod boost;
 mod breaks;
 mod calendar;
+mod datafile;
 mod focus;
 mod gcal;
 mod grow;
@@ -19,6 +20,7 @@ mod lang;
 mod lyrics;
 mod media;
 mod meeting;
+mod pageprefs;
 mod pcstate;
 mod sysmon;
 mod pick;
@@ -40,9 +42,11 @@ mod spotify;
 mod stats;
 mod status;
 mod system;
+mod todo;
 #[cfg(any(debug_assertions, feature = "testhooks"))]
 mod testemits;
 mod tour;
+mod trial;
 mod whatsnew;
 mod winwatch;
 
@@ -57,11 +61,12 @@ use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut,
 
 /// Ctrl+Alt+M tucks Mimi away or brings it back (the page owns the tuck state).
 /// Ctrl+Alt+N opens the quick note field (quicknote.rs).
+/// Ctrl+Alt+T opens Today (the to-do list).
 /// Ctrl+Alt+C starts the colour picker (pick.rs; Enter and Esc are taken only while it runs).
 /// If another program already owns the keys, Mimi runs without that hotkey.
 fn register_hotkey(app: &AppHandle) {
     let ctrl_alt = Some(Modifiers::CONTROL | Modifiers::ALT);
-    let (tuck, note, color) = (Shortcut::new(ctrl_alt, Code::KeyM), Shortcut::new(ctrl_alt, Code::KeyN), Shortcut::new(ctrl_alt, Code::KeyC));
+    let (tuck, note, color, today) = (Shortcut::new(ctrl_alt, Code::KeyM), Shortcut::new(ctrl_alt, Code::KeyN), Shortcut::new(ctrl_alt, Code::KeyC), Shortcut::new(ctrl_alt, Code::KeyT));
     let (enter, esc) = pick::keys();
     let plugin = tauri_plugin_global_shortcut::Builder::new()
         .with_handler(move |app, sc, ev| {
@@ -72,6 +77,8 @@ fn register_hotkey(app: &AppHandle) {
                 let _ = app.emit("hotkey-tuck", ());
             } else if *sc == note {
                 quicknote::hotkey(app);
+            } else if *sc == today {
+                quicknote::hotkey_for(app, "hotkey-today"); // Ctrl+Alt+T opens Today and focuses its input (today.ts); the keyboard is taken like for a note
             } else if *sc == color {
                 pick::hotkey(app);
             } else if *sc == enter || *sc == esc {
@@ -85,7 +92,7 @@ fn register_hotkey(app: &AppHandle) {
         eprintln!("mimi: hotkeys not available: {e}");
         return;
     }
-    for (keys, name) in [(tuck, "M"), (note, "N"), (color, "C")] {
+    for (keys, name) in [(tuck, "M"), (note, "N"), (color, "C"), (today, "T")] {
         if let Err(e) = app.global_shortcut().register(keys) {
             eprintln!("mimi: Ctrl+Alt+{name} hotkey not available: {e}");
         }
@@ -115,8 +122,8 @@ fn place_window(win: &WebviewWindow) -> tauri::Result<()> {
 /// Each start refreshes the entry, so it points at this Mimi.exe after an update or a move.
 /// Dev builds and copies outside the install folders never register themselves: Windows must not start target\debug\mimi.exe or a test exe.
 fn autostart_default(app: &AppHandle) {
-    if cfg!(debug_assertions) || !installdir::running_installed() {
-        return; // a test or portable copy must not move the Run key (installdir.rs)
+    if trial::ON || cfg!(debug_assertions) || !installdir::running_installed() {
+        return; // a test, trial or portable copy must not move the Run key (installdir.rs)
     }
     let al = app.autolaunch();
     let Ok(dir) = app.path().app_config_dir() else { return };
@@ -130,17 +137,25 @@ fn autostart_default(app: &AppHandle) {
         return;
     }
     // First start after 0.3.2: the intent file is new, so take the state of this moment.
-    let wanted = installdir::intent_get(&dir).unwrap_or_else(|| {
-        let on = al.is_enabled().unwrap_or(false);
-        installdir::intent_set(&dir, on);
-        on
-    });
+    // A held file: nothing is guessed, saved or repaired now; the next start tries again.
+    let Some(wanted) = installdir::wanted_at_start(&dir, || al.is_enabled().unwrap_or(false), |on| installdir::intent_set(&dir, on)) else { return };
     // Run-key self-repair (installdir::run_key_action): the NSIS uninstaller of a /S update deletes the value.
     let exe = std::env::current_exe().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
     let current = convert_setup::run_value("Software\\Microsoft\\Windows\\CurrentVersion\\Run", "Mimi");
     if installdir::run_key_action(wanted, &current, &exe) == installdir::RunAction::Write {
         let _ = al.enable();
     }
+}
+
+/// Before the process ends (Quit, or the update installer): one more try for what a held file kept in memory.
+/// Each store does nothing when it has nothing waiting. What is still held then is lost; the files stay as they are.
+pub(crate) fn flush_waiting(app: &AppHandle) {
+    alarms::flush();
+    focus::flush();
+    shelf::flush(app);
+    spotify::flush(app);
+    todo::flush();
+    installdir::flush_choice();
 }
 
 fn build_tray(app: &AppHandle) -> tauri::Result<()> {
@@ -175,6 +190,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     let item = sp_item.clone();
     let sp_on = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(spotify::is_connected(app)));
     let flag = sp_on.clone();
+    let sp_shown = sp_on.clone(); // what the tray item says, for its click
     app.listen("spotify-status", move |ev| {
         let on = ev.payload().contains("\"connected\":true");
         flag.store(on, std::sync::atomic::Ordering::Relaxed);
@@ -191,7 +207,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
         let _ = m_quit.set_text(tr("Quit Mimi", "Выйти из Mimi", "Mimidən çıx"));
         let _ = m_stop.set_text(stop_label());
     });
-    let mut tray = TrayIconBuilder::with_id("mimi").tooltip("Mimi").menu(&menu);
+    let mut tray = TrayIconBuilder::with_id("mimi").tooltip(if trial::ON { "Mimi TRIAL 1.2" } else { "Mimi" }).menu(&menu);
     if let Some(icon) = app.default_window_icon() {
         tray = tray.icon(icon.clone());
     }
@@ -230,7 +246,12 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
         }
         "spotify" => {
             if spotify::is_connected(app) {
-                let _ = spotify::logout(app, &app.state::<spotify::Spotify>());
+                // An old label (the file was held at start) says "Connect": that click must not sign the owner out.
+                if !sp_shown.load(std::sync::atomic::Ordering::Relaxed) {
+                    let _ = app.emit("spotify-status", spotify::spotify_status(app.clone()));
+                } else if let Err(e) = spotify::logout(app, &app.state::<spotify::Spotify>()) {
+                    let _ = app.emit("spotify-error", e);
+                }
             } else {
                 let app = app.clone();
                 tauri::async_runtime::spawn(async move {
@@ -240,7 +261,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
                 });
             }
         }
-        "autostart" => {
+        "autostart" if !trial::ON => {
             let al = app.autolaunch();
             let on = al.is_enabled().unwrap_or(false);
             // A dev build must never put target\debug\mimi.exe into Windows startup.
@@ -263,6 +284,11 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let context = tauri::generate_context!();
+    if trial::wrong_identifier(&context.config().identifier) {
+        eprintln!("mimi: a trial build needs the trial config; nothing was opened");
+        return; // before any file, credential or registry access
+    }
     let (tx, rx) = mpsc::channel::<String>();
     let sleep_tx = tx.clone();
     tauri::Builder::default()
@@ -281,6 +307,7 @@ pub fn run() {
             system::is_fullscreen,
             audio::test_mute,
             media::media_now,
+            pageprefs::page_prefs_save,
             media::media_position,
             lang::lang_os,
             lang::lang_set,
@@ -322,6 +349,8 @@ pub fn run() {
             focus::focus_start,
             focus::focus_stop,
             focus::focus_reset,
+            todo::today_load,
+            todo::today_save,
             grow::grow_status,
             grow::grow_wear,
             grow::grow_seen,
@@ -418,22 +447,25 @@ pub fn run() {
             pcstate::spawn(app.handle().clone());
             stats::spawn(app.handle());
             focus::spawn(app.handle());
+            todo::spawn(app.handle());
             activity::spawn_return(app.handle().clone());
             media::spawn(app.handle().clone(), rx);
             sleep::spawn(app.handle().clone(), sleep_tx);
             autostart_default(app.handle());
             lang::load(app.handle());
             build_tray(app.handle())?;
+            spotify::watch_held(app.handle()); // after the tray: its listener updates the label
             updater::spawn(app.handle()); // after autostart_default: the tick shows the real state
             register_hotkey(app.handle());
             quicknote::spawn_test(app.handle());
             pick::spawn_test(app.handle());
             Ok(())
         })
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("error while building Mimi")
-        .run(|_, event| {
+        .run(|app, event| {
             if let tauri::RunEvent::Exit = event {
+                flush_waiting(app);
                 shelf::beam::cmd::shutdown(); // closes a phone link that is still open
                 audio::restore_blocking(std::time::Duration::from_millis(300)); // a Quit during a ring gives the volume back
             }

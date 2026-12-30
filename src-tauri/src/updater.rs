@@ -160,6 +160,9 @@ fn updater(app: &AppHandle) -> Result<tauri_plugin_updater::Updater, Error> {
 /// Checks now. A found update is announced ("update-ready") and kept for update_install; when nothing is found the page is told
 /// ("update-none") so it drops the dot and the Install key.
 async fn check_inner(app: &AppHandle, background: bool) -> Result<Option<String>, Error> {
+    if crate::trial::ON {
+        return Ok(None); // an update would install over the owner's real Mimi; with nothing found, nothing installs
+    }
     let found = updater(app)?.check().await?;
     let version = found.as_ref().map(|u| u.version.clone());
     set_pending(found);
@@ -182,7 +185,7 @@ pub async fn check(app: &AppHandle) -> Result<Option<String>, String> {
 /// nothing installs by itself. It never runs while a download or an install runs. The check is the updater plugin's one small request for latest.json
 /// (the plugin gives no ETag, so a conditional request is not possible; the file is about 1 KB). Release builds only: a dev build has no installer to replace.
 pub fn spawn(app: &AppHandle) {
-    if cfg!(debug_assertions) {
+    if cfg!(debug_assertions) || crate::trial::ON {
         return;
     }
     let app = app.clone();
@@ -330,6 +333,7 @@ async fn run(app: &AppHandle) -> Result<(), UpdateErr> {
         }
     };
     let finished = || {
+        crate::flush_waiting(app); // the installer ends the process without the Exit event
         set_status("inst", 100);
         let _ = app.emit("update-installing", ());
     };

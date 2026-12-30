@@ -1,24 +1,15 @@
-// Eye jobs: the two beads of the cream face plate show what is going on (music level, alarm gauge, focus time, volume, progress) and react a little.
-// Only transform and opacity move: the bead size is the CSS `scale` property, the LED digit windows fade in (opacity), the meters run at 30 fps at most.
+// Eye jobs: the two beads of the cream face plate show what is going on (music level, volume, progress) and react a little. A timer or a coming alarm does not change them.
+// Only transform and opacity move: the bead size is the CSS `scale` property, the meters run at 30 fps at most.
 // Everything idles while Mimi is tucked or the page is hidden. Moods stay as they are; a job overrides them only while it is active.
 import { S } from "./state";
 import * as alarm from "./alarm";
-import * as focus from "./focus";
 import * as strip from "./strip";
-import { progress } from "./focus-util";
-import { gaugeFill, looksUp, meterPair, pickEyeJob, squints, volHeight, type EyeJob } from "./eyes-util";
+import { looksUp, meterPair, pickEyeJob, squints, volHeight, type EyeJob } from "./eyes-util";
 
 const mimi = document.querySelector("#mimi") as HTMLElement, face = document.querySelector(".face") as HTMLElement, plate = document.querySelector(".face-wrap") as HTMLElement;
 let job: EyeJob | null = null, prog: number | null = null, lastBeat = 0, lastRim = 0, prevL = 0, glancing = false, blinkT = 0;
 const rest = () => S.tucked || document.hidden;
-const set = (k: string, v: number, d = 3) => plate.style.setProperty(k, v.toFixed(d)); // on the plate: the LED windows (its pseudo-elements) read them too
-/** The two LED digits of the plate (data-l, data-r): a number from 0 to 99, or null to clear. */
-function digits(n: number | null, round: (x: number) => number = Math.ceil) {
-  if (n === null) { delete plate.dataset.l; delete plate.dataset.r; return; }
-  const s = String(Math.min(99, Math.max(0, round(n)))).padStart(2, "0");
-  if (plate.dataset.l !== s[0]) plate.dataset.l = s[0];
-  if (plate.dataset.r !== s[1]) plate.dataset.r = s[1];
-}
+const set = (k: string, v: number, d = 3) => plate.style.setProperty(k, v.toFixed(d)); // on the plate
 
 /** Real progress (0 to 1) of a download or set-up, or null when there is none. */
 export function setProgress(p: number | null) {
@@ -26,16 +17,11 @@ export function setProgress(p: number | null) {
   update();
 }
 
-const alarmLeft = () => { const a = job === "gauge" && S.mode === "alarms" ? alarm.next() : alarm.soon() ?? alarm.next(); return a ? a.at - Date.now() : Infinity; };
+const alarmLeft = () => { const a = alarm.soon() ?? alarm.next(); return a ? a.at - Date.now() : Infinity; };
 
 /** Numbers that change slowly: once a second and at every render. */
 function values() {
-  if (job === "gauge") { const left = alarmLeft(), f = gaugeFill(left); set("--e1", f); set("--e2", f); digits(Number.isFinite(left) ? left / 60_000 : null); } // digits: minutes left
-  else if (job === "timer") {
-    const f = focus.info(), p = f?.end_at ? progress(f.end_at, f.len_min, Date.now()) : 0;
-    set("--e1", p); set("--e2", p); digits(f?.end_at ? (f.end_at - Date.now()) / 60_000 : null, Math.floor); // digits: whole minutes left, like the LED clock
-  }
-  else if (job === "volume") {
+  if (job === "volume") {
     const v = Number(mimi.style.getPropertyValue("--vol")) || 0;
     set("--vh", volHeight(v));
     mimi.classList.toggle("squint", squints(v));
@@ -45,15 +31,14 @@ function values() {
 
 /** Called by render() with the mode that is being shown. */
 export function update(mode: string = S.mode) {
-  const next = pickEyeJob({ mode, strip: mode === "mini" ? strip.kind() : null, musicPlaying: !!S.media?.playing, focusRunning: focus.running(), progress: prog });
+  const next = pickEyeJob({ mode, strip: mode === "mini" ? strip.kind() : null, musicPlaying: !!S.media?.playing, progress: prog });
   if (next !== job) {
     job = next;
     if (mode !== "mini") glancing = false; // the keys are gone: no pointerleave will come
     if (next) mimi.dataset.eye = next; else delete mimi.dataset.eye;
     if (next !== "volume") mimi.classList.remove("squint");
-    if (next !== "gauge" && next !== "timer") digits(null);
     if (next !== "meter") mimi.style.removeProperty("--beat");
-    if (next === null || next === "volume" || next === "ring") { plate.style.removeProperty("--e1"); plate.style.removeProperty("--e2"); }
+    if (next !== "meter") { plate.style.removeProperty("--e1"); plate.style.removeProperty("--e2"); }
     if (next === "meter") { set("--e1", 0.12); set("--e2", 0.12); }
   }
   values();
@@ -90,5 +75,5 @@ export function init() {
     });
     k.addEventListener("pointerleave", () => { glancing = false; });
   }
-  window.setInterval(() => { if (!rest() && (job === "gauge" || job === "timer" || mimi.classList.contains("lookup") || alarm.soon())) values(); }, 1000);
+  window.setInterval(() => { if (!rest() && (mimi.classList.contains("lookup") || alarm.soon())) values(); }, 1000);
 }

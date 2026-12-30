@@ -1,39 +1,33 @@
 import { expect, test } from "bun:test";
-import { FAMILY, gaugeFill, looksUp, meterPair, pickEyeJob, snapAccent, squints, timerScale, volHeight, type JobIn } from "../src/eyes-util";
+import { readFileSync } from "node:fs";
+import { FAMILY, looksUp, meterPair, pickEyeJob, snapAccent, squints, volHeight, type JobIn } from "../src/eyes-util";
 
-const base: JobIn = { mode: "idle", strip: null, musicPlaying: false, focusRunning: false, progress: null };
+const base: JobIn = { mode: "idle", strip: null, musicPlaying: false, progress: null };
 const job = (o: Partial<JobIn>) => pickEyeJob({ ...base, ...o });
 
 test("jobs follow the strip kind", () => {
   expect(job({ mode: "mini", strip: "music" })).toBe("meter");
-  expect(job({ mode: "mini", strip: "alarm" })).toBe("gauge");
-  expect(job({ mode: "mini", strip: "timer" })).toBe("timer");
   expect(job({ mode: "mini", strip: "volume" })).toBe("volume");
 });
-test("panels: music card meters, alarm panel gauge, focus shrinks, progress ring", () => {
+test("panels: music card meters, progress ring", () => {
   expect(job({ mode: "card", musicPlaying: true })).toBe("meter");
   expect(job({ mode: "card", musicPlaying: false })).toBeNull();
-  expect(job({ mode: "alarms" })).toBe("gauge");
-  expect(job({ mode: "home", focusRunning: true })).toBe("timer");
   expect(job({ mode: "home", progress: 0.4 })).toBe("ring");
   expect(job({ mode: "home", progress: 0 })).toBe("ring");
 });
 test("ring and tucked never get a job; plain idle keeps its mood", () => {
-  expect(job({ mode: "ring", strip: "music", progress: 0.5, focusRunning: true })).toBeNull();
+  expect(job({ mode: "ring", strip: "music", progress: 0.5 })).toBeNull();
   expect(job({ mode: "tucked", musicPlaying: true })).toBeNull();
   expect(job({})).toBeNull();
 });
-test("gauge fills from the soon stage to the ring", () => {
-  expect(gaugeFill(10 * 60_000)).toBe(0);
-  expect(gaugeFill(5 * 60_000)).toBeCloseTo(0.5);
-  expect(gaugeFill(0)).toBe(1);
-  expect(gaugeFill(-5)).toBe(1);
-  expect(gaugeFill(3 * 3600_000)).toBe(0);
-});
-test("timer eyes shrink to 55 %", () => {
-  expect(timerScale(0)).toBe(1);
-  expect(timerScale(1)).toBeCloseTo(0.55);
-  expect(timerScale(2)).toBeCloseTo(0.55);
+test("a running timer and a near alarm give the eyes no job, variable or mood; they stay normal", () => {
+  for (const o of [{ mode: "mini", strip: "timer" }, { mode: "mini", strip: "alarm" }, { mode: "alarms" }, { mode: "home" }, { mode: "idle" }, { mode: "sleep" }]) expect([o, job(o)]).toEqual([o, null]);
+  const read = (f: string) => readFileSync(new URL("../src/" + f, import.meta.url), "utf8");
+  expect(read("eyes.ts") + read("styles.css") + read("styles/eyejobs.css")).not.toMatch(/dataset\.[lr]\b|data-[lr]\b|data-eye="(gauge|timer)"|digits\(/);
+  const main = read("main.ts"); // the lid of m-focused must not take the place of the removed effect
+  expect(main).toContain('next === "alarms" || (next === "mini" && strip.kind() === "alarm") ? ""');
+  expect(main).toContain('focus.running() ? ""');
+  expect(read("styles.css")).toMatch(/#mimi\.ringing \.face-wrap::before, #mimi\.ringing \.face-wrap::after \{ content: "!"; position: absolute;/); // the ringing "!" windows keep their place
 });
 test("volume height and squint", () => {
   expect(volHeight(0)).toBeCloseTo(0.2);

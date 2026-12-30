@@ -4,6 +4,7 @@
 
 use super::{feed, ical, store, CalEvent, CalInfo, CalStatus};
 use std::collections::HashMap;
+use std::path::Path;
 use tauri::AppHandle;
 
 /// Cache key of the Google login.
@@ -11,12 +12,54 @@ const API: &str = "api";
 
 pub struct Reader {
     cache: store::Cache,
+    /// The saved events were read. Until then no round runs: nothing is pruned or saved over the file.
+    loaded: bool,
+    /// The sign-out file was applied once in this run (one that cannot be removed must not clear a new login's events each round).
+    marker_read: bool,
+    /// A logout is applied, but the cache on disk still has the old events.
+    unfinished: bool,
     synced: HashMap<String, i64>,
 }
 
 impl Reader {
     pub fn new() -> Self {
-        Reader { cache: store::load_cache(), synced: HashMap::new() }
+        Reader { cache: store::Cache::new(), loaded: false, marker_read: false, unfinished: false, synced: HashMap::new() }
+    }
+
+    /// False while the cache file cannot be read.
+    fn load(&mut self, read: impl FnOnce() -> Option<store::Cache>) -> bool {
+        if !self.loaded
+            && let Some(cache) = read()
+        {
+            (self.cache, self.loaded) = (cache, true);
+        }
+        self.loaded
+    }
+
+    /// A logout (now, or one that an earlier run could not finish) drops the old account's events before anything
+    /// reads them, also when the owner signed in again meanwhile. Returns their ids.
+    fn drop_signed_out(&mut self, marker: Option<&Path>) -> Vec<String> {
+        let now = LOGGED_OUT.swap(false, std::sync::atomic::Ordering::SeqCst);
+        let left = !self.marker_read && marker.is_some_and(Path::exists);
+        self.marker_read = true;
+        if !(now || left) {
+            return vec![];
+        }
+        self.unfinished = true;
+        self.cache.remove(API).unwrap_or_default().into_iter().map(|e| e.id).collect()
+    }
+
+    /// The logout is done once the cache without those events is on disk.
+    fn finish_sign_out(&mut self, marker: Option<&Path>, saved: bool) {
+        if saved && self.unfinished {
+            self.unfinished = false;
+            // A logout made during this round keeps the file: the next round applies it.
+            if let Some(p) = marker
+                && !LOGGED_OUT.load(std::sync::atomic::Ordering::SeqCst)
+            {
+                let _ = std::fs::remove_file(p);
+            }
+        }
     }
 }
 
@@ -30,9 +73,28 @@ pub(super) fn merge(parts: Vec<Vec<CalEvent>>) -> Vec<CalEvent> {
 /// "expired" or an unreadable credential is a failing source, not a logout.
 static LOGGED_OUT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
+/// The same, kept over a quit: this file stays until the saved events have lost the Google ones.
+const SIGNED_OUT: &str = "google-signed-out";
+
 pub fn api_logged_out() {
-    LOGGED_OUT.store(true, std::sync::atomic::Ordering::SeqCst);
+    sign_out(store::file(SIGNED_OUT).as_deref());
 }
+
+fn sign_out(marker: Option<&Path>) {
+    LOGGED_OUT.store(true, std::sync::atomic::Ordering::SeqCst);
+    if let Some(p) = marker {
+        let _ = std::fs::write(p, "");
+    }
+}
+
+/// The Google login as a source that cannot be read now: expired, or gone with its saved events still here.
+/// Some(its saved events, if any): the round is not complete, so no alarm and no dismissed entry is pruned.
+fn google_down(state: &str, cache: &store::Cache) -> Option<Option<Vec<CalEvent>>> {
+    let saved = cache.get(API).cloned();
+    (state == "expired" || (state != "on" && saved.is_some())).then_some(saved)
+}
+
+const UNREADABLE: &str = "Some meetings have a time zone or repeat rule that Mimi cannot read.";
 
 /// Ids of an old event list that the new list no longer has (a moved or deleted meeting).
 fn missing(old: &[CalEvent], new: &[CalEvent]) -> Vec<String> {
@@ -51,20 +113,27 @@ pub fn read_all(app: &AppHandle, http: &reqwest::blocking::Client, rd: &mut Read
         Ok(c) => c,
         Err(e) => return CalStatus { connected: true, error: e, retry: true, ..Default::default() },
     };
+    // Before LOGGED_OUT is taken: a logout made meanwhile is applied once the events are read.
+    if !rd.load(store::load_cache) {
+        return CalStatus { connected: true, error: "The calendar could not be read.".into(), retry: true, ..Default::default() };
+    }
+    // Before the state is read: a logout made between the two is applied in the next round, not used up.
+    let marker = store::file(SIGNED_OUT);
+    let signed_out = rd.drop_signed_out(marker.as_deref());
     let gstate = crate::gcal::state();
     let api_on = gstate == "on";
-    let logged_out = LOGGED_OUT.swap(false, std::sync::atomic::Ordering::SeqCst);
     let legacy = store::legacy_pending();
-    let api_cached = !api_on && !logged_out && rd.cache.contains_key(API); // expired or unreadable: keep what we have
-    let mut st = CalStatus { connected: api_on || api_cached || legacy || !cfg.calendars.is_empty(), ical: legacy || !cfg.calendars.is_empty(), ..Default::default() };
+    let api_down = google_down(gstate, &rd.cache); // expired or unreadable: keep what we have
+    let mut st = CalStatus { connected: api_on || api_down.is_some() || legacy || !cfg.calendars.is_empty(), ical: legacy || !cfg.calendars.is_empty(), ..Default::default() };
     if !st.connected {
         crate::alarms::set_calendar(super::test_meeting(vec![]));
         rd.cache.clear();
-        store::save_cache(&rd.cache);
+        let saved = store::save_cache(&rd.cache);
+        rd.finish_sign_out(marker.as_deref(), saved);
         return st;
     }
     // An unusable old address may have made alarms: never run a full prune while it exists.
-    let (mut parts, mut complete, mut dirty, mut dropped) = (vec![], !legacy, false, Vec::<String>::new());
+    let (mut parts, mut complete, mut dirty, mut dropped) = (vec![], !legacy, false, signed_out);
     if api_on {
         match tauri::async_runtime::block_on(crate::gcal::list_events(app)) {
             Ok(ev) => {
@@ -82,14 +151,18 @@ pub fn read_all(app: &AppHandle, http: &reqwest::blocking::Client, rd: &mut Read
                 }
             }
         }
-    } else if api_cached {
-        parts.push(rd.cache[API].clone());
+    } else if let Some(saved) = api_down {
+        parts.extend(saved);
         complete = false; // a source we cannot read now: no full prune
     }
+    let mut unreadable = 0;
     for e in &cfg.calendars {
         let url = store::get_url(&e.id);
         let masked = url.as_deref().map(super::link::mask).unwrap_or_default();
-        let res = url.ok_or_else(|| "The saved link is missing. Remove the calendar and connect it again.".to_string()).and_then(|u| feed::fetch(http, &u)).map(|t| ical::upcoming(&t));
+        let res = url.ok_or_else(|| "The saved link is missing. Remove the calendar and connect it again.".to_string()).and_then(|u| feed::fetch(http, &u)).map(|t| {
+            unreadable += ical::unreadable(&t);
+            ical::upcoming(&t)
+        });
         let ok = res.is_ok();
         match res {
             Ok(ev) => {
@@ -118,10 +191,17 @@ pub fn read_all(app: &AppHandle, http: &reqwest::blocking::Client, rd: &mut Read
         st.list.push(CalInfo { id: "legacy".into(), name: "Calendar".into(), provider: "other".into(), masked: String::new(), last_sync: 0, ok: false });
     }
     // Sources that are gone (a removed calendar, a Google logout): their cached events leave.
-    let gone: Vec<String> = rd.cache.keys().filter(|k| if k.as_str() == API { logged_out && !api_on } else { !cfg.calendars.iter().any(|e| &e.id == *k) }).cloned().collect();
+    let gone: Vec<String> = rd.cache.keys().filter(|k| k.as_str() != API && !cfg.calendars.iter().any(|e| &e.id == *k)).cloned().collect();
     dropped.extend(gone.iter().filter_map(|k| rd.cache.remove(k)).flatten().map(|e| e.id));
-    if dirty || !gone.is_empty() {
-        store::save_cache(&rd.cache);
+    if dirty || !gone.is_empty() || rd.unfinished {
+        let saved = store::save_cache(&rd.cache);
+        rd.finish_sign_out(marker.as_deref(), saved);
+    }
+    if unreadable > 0 {
+        eprintln!("mimi: calendar: {unreadable} meetings with a time zone or repeat rule that cannot be read");
+        if st.error.is_empty() {
+            st.error = UNREADABLE.into();
+        }
     }
     let events = super::test_meeting(merge(parts));
     st.events = events.len();
@@ -152,6 +232,57 @@ mod tests {
         let (g, only) = (ev("Standup", 5), ev("Lunch", 9));
         let now = vec![ev("Standup", 5)]; // the iCal feed still has Standup
         assert_eq!(really_gone(vec![g.id.clone(), only.id.clone()], &now), vec![only.id]);
+    }
+
+    #[test]
+    fn an_unread_cache_stops_the_round_and_a_later_read_brings_it() {
+        let mut rd = Reader::new();
+        assert!(!rd.load(|| None));
+        let saved = store::Cache::from([(API.to_string(), vec![ev("Standup", 5)])]);
+        assert!(rd.load(|| Some(saved)));
+        assert_eq!(rd.cache[API].len(), 1);
+        assert!(rd.load(|| panic!("read once")));
+    }
+
+    #[test]
+    fn a_google_logout_is_kept_over_a_quit() {
+        let marker = std::env::temp_dir().join(format!("mimi-signed-out-{}", std::process::id()));
+        let _ = std::fs::remove_file(&marker);
+        let next_run = || {
+            let mut rd = Reader::new();
+            rd.load(|| Some(store::Cache::from([(API.to_string(), vec![ev("Old account", 5)]), ("abc".to_string(), vec![ev("Feed", 6)])])));
+            rd
+        };
+        sign_out(Some(&marker));
+        LOGGED_OUT.store(false, std::sync::atomic::Ordering::SeqCst); // the quit
+        let mut rd = next_run();
+        assert_eq!(rd.drop_signed_out(Some(&marker)), vec![ev("Old account", 5).id]);
+        assert!(!rd.cache.contains_key(API) && rd.cache.len() == 1);
+        rd.finish_sign_out(Some(&marker), false);
+        assert!(marker.exists(), "the cache is not saved yet");
+        // A marker that stays is applied once: it must not clear what a new login brings.
+        rd.cache.insert(API.to_string(), vec![ev("New account", 7)]);
+        assert!(rd.drop_signed_out(Some(&marker)).is_empty() && rd.cache.contains_key(API));
+        LOGGED_OUT.store(true, std::sync::atomic::Ordering::SeqCst); // signed out again during the round
+        rd.unfinished = true;
+        rd.finish_sign_out(Some(&marker), true);
+        assert!(marker.exists(), "the newer logout is not applied yet");
+        LOGGED_OUT.store(false, std::sync::atomic::Ordering::SeqCst);
+        rd.unfinished = true;
+        rd.finish_sign_out(Some(&marker), true);
+        assert!(!marker.exists());
+        assert!(next_run().drop_signed_out(Some(&marker)).is_empty());
+    }
+
+    /// An expired login with no saved events must not look like "no calendar": that would drop every alarm.
+    #[test]
+    fn an_expired_login_keeps_the_round_partial() {
+        let (none, saved) = (store::Cache::new(), store::Cache::from([(API.to_string(), vec![ev("Standup", 5)])]));
+        assert_eq!(google_down("expired", &none), Some(None));
+        assert_eq!(google_down("expired", &saved), Some(Some(vec![ev("Standup", 5)])));
+        assert_eq!(google_down("off", &saved), Some(Some(vec![ev("Standup", 5)])), "unreadable login: keep them");
+        assert_eq!(google_down("off", &none), None);
+        assert_eq!(google_down("on", &saved), None);
     }
 
     #[test]

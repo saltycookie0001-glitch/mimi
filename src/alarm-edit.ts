@@ -84,7 +84,20 @@ function hold(btn: HTMLElement, step: () => void) {
   btn.addEventListener("click", (e) => { if (e.detail === 0) step(); }); // the keyboard (Enter, Space)
 }
 
+type Parked = { cur: Alarm | null; mins: number; dayOff: number; days: number[]; touched: boolean; baseDay: number; name: string; at: number };
+let parked: Parked | null = null;
+/** Ctrl+Alt+T closes the list over an open form: the form waits in memory (10 minutes, never on disk) and comes back when the alarm list opens again. */
+export function park() { if (open) parked = { cur, mins, dayOff, days: [...days], touched, baseDay, name: name.value, at: Date.now() }; }
+export function unpark(): boolean {
+  const p = parked; parked = null;
+  if (!p || Date.now() - p.at > 600000) return false;
+  ({ cur, mins, dayOff, touched, baseDay } = p); days = p.days; open = true;
+  name.value = p.name; lv.hidden = true; view.hidden = false;
+  paint(); paintGc(true); onLayout();
+  return true;
+}
 export function openEdit(a: Alarm | null) {
+  parked = null;
   cur = a; open = true; touched = false;
   baseDay = new Date().setHours(0, 0, 0, 0);
   const base = new Date(a ? a.at : Math.ceil((Date.now() + 30 * 60000) / 300000) * 300000); // new: now + 30 min on a 5-minute mark
@@ -109,7 +122,7 @@ export function close() {
 /** A Google failure that arrives while another form is open waits for that form to close (no resize under the owner's hands). */
 let late = "";
 const say = (text: string) => { if (open) late = text; else done(text); };
-function finish(text?: string) { const p = late; late = ""; close(); done(text || p || undefined); }
+function finish(text?: string) { const p = late; late = ""; parked = null; close(); done(text || p || undefined); }
 
 function save() {
   if (readOnly()) return;

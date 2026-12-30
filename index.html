@@ -8,7 +8,7 @@
   </head>
   <body>
     <div id="anchor">
-      <div id="mimi">
+      <div id="mimi"><i id="td-dot" class="td-dot" hidden aria-hidden="true"></i>
         <canvas id="fx" aria-hidden="true"></canvas>
         <div class="face-wrap">
           <div class="face"><div class="eye"></div><div class="eye"></div></div>
@@ -57,6 +57,7 @@
             <button id="home-alarm" class="mtile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M5 3 2 6M19 3l3 3"/></svg><b data-i18n="home.alarm">Alarm</b><small id="home-next" data-i18n="home.add_alarm">Add alarm</small></button>
             <button id="m-meet" class="mtile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M8 2v4M16 2v4M3 10h18M8 15h4"/></svg><b data-i18n="home.meeting">Meeting</b><small data-i18n="home.meeting_sub">new event</small></button>
             <button id="m-ask" class="mtile" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg><b data-i18n="home.ask">Ask</b><small data-i18n="home.anything">anything</small></button>
+            <button id="m-today" class="mtile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg><b data-i18n="today.title">Today</b><small id="m-today-n" data-i18n="today.sub_none">nothing yet</small><i class="tdot" hidden></i></button>
             <button id="m-shelf" class="mtile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="14" rx="3"/><circle cx="9" cy="8.5" r="1.5"/><path d="M4 15l5-4 4 3 3-2 4 3M3 21h18"/></svg><b data-i18n="home.shelf">Shelf</b><small id="m-shelf-n" data-i18n="home.empty">empty</small></button>
             <button id="m-kiln" class="mtile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20v-8a9 9 0 0 1 18 0v8zM8.5 20v-5a3.5 3.5 0 0 1 7 0v5M16 3.5v3"/></svg><b data-i18n="grow.title">Kiln</b><small id="m-kiln-n" data-i18n="grow.pieces">Pieces</small></button>
             <button id="m-sys" class="mtile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg><b data-i18n="home.system">System</b><small data-i18n="home.system_sub">live</small></button>
@@ -82,8 +83,21 @@
           <div id="kl-body"></div>
         </div>
 
+        <!-- Today: the to-do list (today.ts, today-view.ts, today-input.ts). The list is built by today-view.ts; the input bar is fixed. -->
+        <div id="today" class="panel" data-keep role="group" aria-label="Today" data-i18n-aria="today.title">
+          <div class="tb"><button id="td-back" class="rk" type="button" aria-label="Back to menu" data-i18n-aria="common.back_menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><button id="td-sback" class="rk" type="button" aria-label="Back to Today" data-i18n-aria="today.back_all" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><span id="td-title" class="sttl"></span><span class="tb-r"><button id="td-see" class="chip-s ic" type="button" hidden></button></span></div>
+          <div class="ar">
+            <div id="td-body"></div>
+            <div id="td-fly" aria-hidden="true"></div>
+            <div id="td-pv" role="status" aria-live="polite"></div>
+            <div class="inp"><span class="ipl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span><div class="mir"><div id="td-mr" aria-hidden="true"></div><input id="td-in" type="text" maxlength="140" autocomplete="off" spellcheck="false" placeholder="Add a task" aria-label="Add a task" data-i18n-ph="today.ph" data-i18n-aria="today.ph"></div><button id="td-add" class="ent" type="button" disabled data-i18n="today.add">Add</button></div>
+            <div id="td-toast" hidden></div>
+          </div>
+          <div id="td-live" class="kl-live" role="status" aria-live="polite"></div>
+        </div>
+
         <!-- 10 / 2 minute warning -->
-        <div id="notice" class="panel"><i id="n-sw" hidden></i><span id="n-text" class="t1 grow"></span><button id="n-action" class="chip wide" hidden></button></div>
+        <div id="notice" class="panel"><i id="n-sw" hidden></i><span id="n-text" class="t1 grow"></span><button id="n-action" class="chip wide" hidden></button><button id="n-action2" class="chip wide" hidden></button></div>
 
         <!-- the alarm rings: red LED time, Stop and Snooze keys (alarm-ring.ts, alarm.ts) -->
         <div id="ring" class="panel">

@@ -90,7 +90,7 @@ fn real_calendar_link() {
     let mut cache = Cache::new();
     cache.insert(saved_id.clone(), ev.clone());
     save_cache(&cache);
-    let loaded = load_cache();
+    let loaded = load_cache().expect("cache");
     let fail = feed::fetch(&http, "https://calendar-offline-test.invalid/a.ics");
     let used = match fail {
         Ok(_) => None,

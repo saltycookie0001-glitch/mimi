@@ -80,10 +80,13 @@ export function resume() {
   else setTimeout(() => { if (on && S.mode === "ask" && !input.disabled && !chat.busy) input.focus(); }, 250);
 }
 
+let parked = { text: "", at: 0 };
+/** Ctrl+Alt+T closes Ask: the half-typed question waits in memory (10 minutes, never on disk) and comes back when Ask opens again. */
+export function park() { if (on && input.value) parked = { text: input.value, at: Date.now() }; }
 export function setActive(v: boolean) {
   if (on === v) return hooks.layout();
   on = v;
-  if (v) { hooks.open(); setTimeout(() => { if (on) input.focus(); }, 250); } // after the panel shows
+  if (v) { hooks.open(); if (parked.text && Date.now() - parked.at < 600000) input.value = parked.text; parked = { text: "", at: 0 }; setTimeout(() => { if (on) input.focus(); }, 250); } // after the panel shows
   else { cancelRun(chat.close()); invalidate(); copied = false; input.value = ""; input.blur(); say(""); } // nothing is kept
   redraw();
   hooks.layout();

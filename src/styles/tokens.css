@@ -44,7 +44,7 @@
   --red: #FF4B2E;
   --coral: #FF8A65;
   --bad: #FF7A5C;          /* error text, AA on clay */
-  --gh: #2A1D07; --hb: #7A5212; --win: #140B08; --rgh: #3D120B;   /* LED: ghost dot, half-lit dot, window well, red ghost dot */
+  --hb: #7A5212; --win: #140B08; --rgh: #3D120B;   /* LED: half-lit dot, window well, red ghost dot */
   /* baked surfaces: puff (raised clay), press (sunk), well (LED window lip), jelly (amber key) */
   --puff: inset 0 2px 0 rgba(255, 222, 190, .16), inset 0 -3px 0 rgba(0, 0, 0, .28), 0 3px 0 #17100D, 0 4px 6px rgba(0, 0, 0, .28);
   --puff-s: inset 0 1.5px 0 rgba(255, 222, 190, .16), inset 0 -2px 0 rgba(0, 0, 0, .28), 0 2px 0 #17100D, 0 3px 4px rgba(0, 0, 0, .25);

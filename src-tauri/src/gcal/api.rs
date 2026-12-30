@@ -21,6 +21,21 @@ pub struct NewEvent {
     /// IANA zone of the page ("Europe/Berlin"). Unknown or missing: the start carries a plain offset.
     #[serde(default)]
     pub tz: Option<String>,
+    /// The event's own id, one per filled form. The same id again changes that event and makes no second one.
+    #[serde(default)]
+    pub id: Option<String>,
+}
+
+/// A fresh Google event id (a-v and digits). Form ids start with "mimif"; "mimim" marks the events of alarms.
+pub fn new_event_id() -> Result<String, String> {
+    let mut b = [0u8; 16];
+    getrandom::fill(&mut b).map_err(|e| e.to_string())?;
+    Ok(b.iter().fold("mimif".to_string(), |s, x| s + &format!("{x:02x}")))
+}
+
+/// An id from the page is used only when it is a form id: any other could name an alarm's event or another meeting.
+pub fn form_id(id: &str) -> bool {
+    id.starts_with("mimif") && super::sync::id_ok(id)
 }
 
 #[derive(Serialize, Debug, PartialEq)]
@@ -71,6 +86,9 @@ pub fn event_body(ev: &NewEvent, request_id: &str) -> Value {
     let mut body = json!({ "summary": ev.title.trim(), "start": when(ev.start_ms, tz), "end": when(end_ms, tz) });
     if let Some(d) = ev.description.as_deref().map(str::trim).filter(|d| !d.is_empty()) {
         body["description"] = json!(d);
+    }
+    if let Some(id) = &ev.id {
+        body["id"] = json!(id);
     }
     if ev.meet {
         body["conferenceData"] = json!({ "createRequest": { "requestId": request_id, "conferenceSolutionKey": { "type": "hangoutsMeet" } } });
@@ -127,14 +145,37 @@ pub fn api_error(status: u16, body: &str) -> ApiErr {
 }
 
 pub async fn create(http: &reqwest::Client, token: &str, ev: &NewEvent, request_id: &str) -> Result<Created, ApiErr> {
-    let url = if ev.meet { format!("{EVENTS}?conferenceDataVersion=1") } else { EVENTS.to_string() };
-    let r = http.post(url).bearer_auth(token).json(&event_body(ev, request_id)).send().await.map_err(|_| ApiErr::Other("Could not reach Google.".into()))?;
-    let status = r.status().as_u16();
-    let body = r.text().await.unwrap_or_default();
-    if !(200..300).contains(&status) {
-        return Err(api_error(status, &body));
+    create_with(ev, request_id, |method, url, body| async move {
+        let r = http.request(method, url).bearer_auth(token).json(&body).send().await.map_err(|_| ApiErr::Other("Could not reach Google.".into()))?;
+        let status = r.status().as_u16();
+        Ok((status, r.text().await.unwrap_or_default()))
+    })
+    .await
+}
+
+/// POST the event; 409 means that its id exists already (an earlier answer got lost): change that event instead.
+async fn create_with<F, Fut>(ev: &NewEvent, request_id: &str, send: F) -> Result<Created, ApiErr>
+where
+    F: Fn(reqwest::Method, String, Value) -> Fut,
+    Fut: std::future::Future<Output = Result<(u16, String), ApiErr>>,
+{
+    let query = if ev.meet { "?conferenceDataVersion=1" } else { "" };
+    let mut body = event_body(ev, request_id);
+    let (mut status, mut answer) = send(reqwest::Method::POST, format!("{EVENTS}{query}"), body.clone()).await?;
+    if status == 409
+        && let Some(id) = &ev.id
+    {
+        body["status"] = json!("confirmed");
+        // The first try may have had a Meet link that is not wanted now.
+        if !ev.meet {
+            body["conferenceData"] = Value::Null;
+        }
+        (status, answer) = send(reqwest::Method::PATCH, format!("{EVENTS}/{id}?conferenceDataVersion=1"), body).await?;
     }
-    let v: Value = serde_json::from_str(&body).map_err(|_| ApiErr::Other("Google sent an unreadable answer.".into()))?;
+    if !(200..300).contains(&status) {
+        return Err(api_error(status, &answer));
+    }
+    let v: Value = serde_json::from_str(&answer).map_err(|_| ApiErr::Other("Google sent an unreadable answer.".into()))?;
     parse_created(&v).map_err(ApiErr::Other)
 }
 
@@ -145,7 +186,7 @@ mod tests {
     const NOW: i64 = 1_800_000_000_000;
 
     fn ev() -> NewEvent {
-        NewEvent { title: " Standup ".into(), start_ms: NOW + 3_600_000, minutes: 30, meet: false, description: None, tz: Some("Europe/Berlin".into()) }
+        NewEvent { title: " Standup ".into(), start_ms: NOW + 3_600_000, minutes: 30, meet: false, description: None, tz: Some("Europe/Berlin".into()), id: None }
     }
 
     #[test]
@@ -208,6 +249,30 @@ mod tests {
         assert_eq!(parse_created(&pending).unwrap().meet, None);
         assert!(parse_created(&json!({ "htmlLink": "https://evil.example/x" })).is_err());
         assert!(!link_ok("https://www.google.com/search?q=x") && !link_ok("http://www.google.com/x") && !link_ok("https://www.google.com.evil.io/x") && !link_ok("javascript:alert(1)"));
+    }
+
+    /// The answer of the first try was lost: the next Save, also after an edit, reaches the same event.
+    #[test]
+    fn a_second_save_with_the_same_id_changes_the_event() {
+        let mut e = ev();
+        e.id = Some(new_event_id().unwrap());
+        let id = e.id.clone().unwrap();
+        assert!(form_id(&id) && !form_id("mimim0a1b2c3d4e5f") && !form_id("mimif../x"));
+        e.title = "Edited".into();
+        let sent = std::sync::Mutex::new(Vec::new());
+        let made = tauri::async_runtime::block_on(create_with(&e, &id, |method, url, body| {
+            let status = if method == reqwest::Method::POST { 409 } else { 200 };
+            sent.lock().unwrap().push((method, url, body));
+            async move { Ok((status, r#"{"htmlLink":"https://www.google.com/calendar/event?eid=a"}"#.to_string())) }
+        }));
+        assert!(made.is_ok());
+        let sent = sent.into_inner().unwrap();
+        assert_eq!(sent.len(), 2);
+        assert_eq!(sent[0].2["id"], id.as_str());
+        assert!(sent[1].0 == reqwest::Method::PATCH && sent[1].1.starts_with(&format!("{EVENTS}/{id}?")));
+        assert_eq!(sent[1].2["summary"], "Edited");
+        assert_eq!(sent[1].2["status"], "confirmed");
+        assert!(sent[1].2["conferenceData"].is_null());
     }
 
     #[test]

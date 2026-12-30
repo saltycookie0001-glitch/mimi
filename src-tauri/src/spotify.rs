@@ -5,10 +5,13 @@ pub(crate) mod login;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::path::PathBuf;
-use std::sync::Mutex;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager, State};
+
+use crate::datafile::{self, Fail};
 
 // ponytail: the refresh token sits in a plain JSON file in %APPDATA%\com.mimi.island.
 // Upgrade path: move it to Windows Credential Manager when Mimi gets a settings screen.
@@ -46,20 +49,155 @@ fn config_path(app: &AppHandle) -> Option<PathBuf> {
     app.path().app_config_dir().ok().map(|d| d.join("spotify.json"))
 }
 
-fn load(app: &AppHandle) -> Config {
-    config_path(app)
-        .and_then(|p| std::fs::read_to_string(p).ok())
-        .and_then(|s| serde_json::from_str(&s).ok())
-        .unwrap_or_default()
+/// A renewed refresh token that spotify.json does not hold yet, because another program held the file. Never logged.
+#[derive(Clone)]
+struct Renewed {
+    /// The token the file still holds.
+    old: String,
+    new: String,
+}
+
+static RENEWED: Mutex<Option<Renewed>> = Mutex::new(None);
+/// One write of spotify.json at a time (a held file fails at once, so no one waits long).
+static FILE: Mutex<()> = Mutex::new(());
+
+fn locked<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Err: the file is there but cannot be read, so it must not be saved over. No file or a damaged one reads as empty.
+fn load(app: &AppHandle) -> Result<Config, String> {
+    config_path(app).map_or_else(|| Ok(Config::default()), |p| load_renewed(&p, &RENEWED))
+}
+
+/// load_file, with a waiting token in place of the old one. Nothing is written here.
+fn load_renewed(p: &Path, renewed: &Mutex<Option<Renewed>>) -> Result<Config, String> {
+    let waiting = locked(renewed).clone(); // before the read: flush_file writes first and forgets after
+    let mut cfg = load_file(p)?;
+    if let Some(r) = waiting.filter(|r| r.old == cfg.refresh_token) {
+        cfg.refresh_token = r.new;
+    }
+    Ok(cfg)
+}
+
+/// Writes the waiting token. It is forgotten once the file has it, or when the file holds something else
+/// (a logout, a new sign in). false: it still waits.
+fn flush_file(p: &Path, renewed: &Mutex<Option<Renewed>>) -> bool {
+    let _one = locked(&FILE);
+    let Some(r) = locked(renewed).clone() else { return true };
+    match datafile::read::<Config>(p) {
+        Ok(Some(mut cfg)) if cfg.refresh_token == r.old => {
+            cfg.refresh_token.clone_from(&r.new);
+            if save_file(p, &cfg).is_err() {
+                return false;
+            }
+        }
+        Err(Fail::Held(_)) => return false,
+        _ => {}
+    }
+    let mut slot = locked(renewed);
+    if slot.as_ref().is_some_and(|x| x.new == r.new) {
+        *slot = None;
+    }
+    slot.is_none()
+}
+
+/// Spotify gave a new token for `used`; the old one is dead. It is kept in memory first, then written.
+/// Ok(true): the file is held, so it still waits. Err: the owner logged out while the request ran.
+fn renew(p: &Path, renewed: &Mutex<Option<Renewed>>, used: &str, new: String) -> Result<bool, String> {
+    {
+        let mut slot = locked(renewed);
+        // Renewed twice while held: the file still holds the first old token.
+        let old = match slot.take() {
+            Some(r) if r.new == used => r.old,
+            _ => used.to_string(),
+        };
+        *slot = Some(Renewed { old, new });
+    }
+    let waiting = !flush_file(p, renewed);
+    // Do not undo a logout that happened while the request was running.
+    if load_renewed(p, renewed).is_ok_and(|c| c.refresh_token.is_empty()) {
+        return Err("Spotify is not connected.".into());
+    }
+    Ok(waiting)
+}
+
+/// One thread, started at the first wait: it tries every 2 s while a token waits.
+fn retry_later(p: PathBuf) {
+    static STARTED: std::sync::Once = std::sync::Once::new();
+    STARTED.call_once(|| {
+        std::thread::spawn(move || {
+            loop {
+                std::thread::sleep(Duration::from_secs(2));
+                // Probed without the write lock; a held file is left for the next round.
+                let waits = locked(&RENEWED).is_some();
+                if waits && !matches!(datafile::read::<Config>(&p), Err(Fail::Held(_))) {
+                    flush_file(&p, &RENEWED);
+                }
+            }
+        });
+    });
+}
+
+/// A file held at start reads as "not connected" in the tray and the page: this tells them when it is free.
+pub fn watch_held(app: &AppHandle) {
+    /// One watcher at a time.
+    static WATCHING: AtomicBool = AtomicBool::new(false);
+    let Some(p) = config_path(app) else { return };
+    let held = move || matches!(datafile::read::<Config>(&p), Err(Fail::Held(_)));
+    if !held() || WATCHING.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    let app = app.clone();
+    std::thread::spawn(move || {
+        while held() {
+            std::thread::sleep(Duration::from_secs(2));
+        }
+        WATCHING.store(false, Ordering::SeqCst);
+        let _ = app.emit("spotify-status", spotify_status(app.clone()));
+    });
+}
+
+/// At exit: two tries.
+pub fn flush(app: &AppHandle) {
+    let Some(p) = config_path(app) else { return };
+    if !flush_file(&p, &RENEWED) {
+        std::thread::sleep(Duration::from_millis(200));
+        flush_file(&p, &RENEWED);
+    }
+}
+
+fn load_file(p: &Path) -> Result<Config, String> {
+    // One try, no wait: status and tray calls run on the main thread.
+    match datafile::read::<Config>(p) {
+        Ok(c) => Ok(c.unwrap_or_default()),
+        Err(Fail::Held(_)) => Err("The Spotify settings file could not be read. Try again.".into()),
+        Err(Fail::Damaged(_)) => Ok(Config::default()),
+    }
 }
 
 fn save(app: &AppHandle, cfg: &Config) -> Result<(), String> {
-    let p = config_path(app).ok_or("no config folder")?;
+    let _one = locked(&FILE);
+    save_file(&config_path(app).ok_or("no config folder")?, cfg)
+}
+
+fn save_file(p: &Path, cfg: &Config) -> Result<(), String> {
     if let Some(dir) = p.parent() {
         std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     }
     let json = serde_json::to_string_pretty(cfg).map_err(|e| e.to_string())?;
-    std::fs::write(p, json).map_err(|e| e.to_string())
+    match datafile::read::<Config>(p) {
+        Err(Fail::Held(_)) => return Err("The Spotify settings file could not be read. Try again.".into()),
+        Err(Fail::Damaged(_)) if !datafile::keep(p) => return Err("The damaged Spotify settings file could not be set aside.".into()),
+        _ => {}
+    }
+    // Temp file, then rename: a read during the write never sees half a file.
+    let tmp = p.with_extension("tmp");
+    let done = datafile::write_synced(&tmp, json.as_bytes()).and_then(|_| std::fs::rename(&tmp, p));
+    done.map_err(|e| {
+        let _ = std::fs::remove_file(&tmp); // it holds the token
+        e.to_string()
+    })
 }
 
 fn status_of(cfg: &Config) -> Status {
@@ -67,7 +205,7 @@ fn status_of(cfg: &Config) -> Status {
 }
 
 pub fn is_connected(app: &AppHandle) -> bool {
-    !load(app).refresh_token.is_empty()
+    load(app).is_ok_and(|c| !c.refresh_token.is_empty())
 }
 
 pub fn enc(s: &str) -> String {
@@ -81,7 +219,11 @@ pub fn enc(s: &str) -> String {
 
 #[tauri::command]
 pub fn spotify_status(app: AppHandle) -> Status {
-    status_of(&load(&app))
+    let cfg = load(&app);
+    if cfg.is_err() {
+        watch_held(&app); // held only now, not at start: the page hears when it is free
+    }
+    status_of(&cfg.unwrap_or_default())
 }
 
 /// Saves the Client ID from the setup panel (spotify-setup.ts). Not a secret: PKCE needs no client secret.
@@ -91,7 +233,7 @@ pub fn spotify_set_client(app: AppHandle, id: String) -> Result<(), String> {
     if id.len() != 32 || !id.chars().all(|c| c.is_ascii_hexdigit()) {
         return Err("A Client ID has 32 letters and numbers. Copy it again from the Spotify app page.".into());
     }
-    let mut cfg = load(&app);
+    let mut cfg = load(&app)?;
     if cfg.client_id != id {
         cfg.client_id = id.to_string();
         cfg.refresh_token.clear(); // a new app needs a new login
@@ -135,7 +277,9 @@ pub async fn connect(app: AppHandle) -> Result<(), String> {
     }
     let res = login::login(&app, &sp).await;
     *sp.login_busy.lock().unwrap() = false;
-    let _ = app.emit("spotify-status", status_of(&load(&app)));
+    if let Ok(cfg) = load(&app) {
+        let _ = app.emit("spotify-status", status_of(&cfg));
+    }
     res
 }
 
@@ -162,7 +306,7 @@ async fn token(app: &AppHandle, sp: &Spotify) -> Result<String, String> {
     if let Some(t) = cached() {
         return Ok(t);
     }
-    let mut cfg = load(app);
+    let mut cfg = load(app)?;
     if cfg.refresh_token.is_empty() {
         return Err("Spotify is not connected.".into());
     }
@@ -179,13 +323,10 @@ async fn token(app: &AppHandle, sp: &Spotify) -> Result<String, String> {
         Err(e) => return Err(e),
     };
     if let Some(rt) = tok.refresh_token {
-        // Do not undo a logout that happened while the request was running.
-        let mut now = load(app);
-        if now.refresh_token.is_empty() {
-            return Err("Spotify is not connected.".into());
+        let p = config_path(app).ok_or("no config folder")?;
+        if renew(&p, &RENEWED, &cfg.refresh_token, rt)? {
+            retry_later(p);
         }
-        now.refresh_token = rt;
-        save(app, &now)?;
     }
     *sp.access.lock().unwrap() = Some((tok.access_token.clone(), Instant::now() + Duration::from_secs(tok.expires_in)));
     Ok(tok.access_token)
@@ -197,7 +338,7 @@ pub fn spotify_logout(app: AppHandle, sp: State<'_, Spotify>) -> Result<(), Stri
 }
 
 pub fn logout(app: &AppHandle, sp: &Spotify) -> Result<(), String> {
-    let mut cfg = load(app);
+    let mut cfg = load(app)?;
     cfg.refresh_token.clear();
     save(app, &cfg)?;
     *sp.access.lock().unwrap() = None;
@@ -259,7 +400,91 @@ pub async fn spotify_api(app: AppHandle, sp: State<'_, Spotify>, method: String,
 
 #[cfg(test)]
 mod tests {
-    use super::{api_url, WEB_PLAYER_URL};
+    use super::{Config, Renewed, WEB_PLAYER_URL, api_url, flush_file, load_file, load_renewed, renew, save_file};
+    use std::sync::Mutex;
+
+    fn temp(name: &str) -> std::path::PathBuf {
+        let d = std::env::temp_dir().join(format!("mimi-spotify-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        d.join("spotify.json")
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_locked_file_keeps_the_token() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let p = temp("locked");
+        let good = r#"{"client_id":"0123456789abcdef0123456789abcdef","refresh_token":"keep-this"}"#;
+        std::fs::write(&p, good).unwrap();
+        let lock = std::fs::OpenOptions::new().read(true).share_mode(2).open(&p).unwrap(); // others may write, but not read
+        // What logout does: read, clear the token, save.
+        let done = load_file(&p).and_then(|mut c| {
+            c.refresh_token.clear();
+            save_file(&p, &c)
+        });
+        assert!(done.is_err());
+        drop(lock);
+        assert_eq!(std::fs::read_to_string(&p).unwrap(), good);
+        let _ = std::fs::remove_dir_all(p.parent().unwrap());
+    }
+
+    const SIGNED_IN: &str = r#"{"client_id":"0123456789abcdef0123456789abcdef","refresh_token":"first"}"#;
+
+    #[cfg(windows)]
+    #[test]
+    fn a_renewed_token_waits_while_the_file_is_held() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let p = temp("renewed");
+        std::fs::write(&p, SIGNED_IN).unwrap();
+        let waiting = Mutex::new(None);
+        let lock = std::fs::OpenOptions::new().read(true).share_mode(2).open(&p).unwrap(); // others may write, but not read
+        assert_eq!(renew(&p, &waiting, "first", "second".into()), Ok(true));
+        assert_eq!(renew(&p, &waiting, "second", "third".into()), Ok(true));
+        assert!(!flush_file(&p, &waiting));
+        drop(lock);
+        assert_eq!(std::fs::read_to_string(&p).unwrap(), SIGNED_IN, "nothing was written over the held file");
+        assert_eq!(load_renewed(&p, &waiting).map(|c| c.refresh_token), Ok("third".into()));
+        assert!(flush_file(&p, &waiting));
+        assert_eq!(load_file(&p).map(|c| c.refresh_token), Ok("third".into()));
+        let _ = std::fs::remove_dir_all(p.parent().unwrap());
+    }
+
+    #[test]
+    fn a_waiting_token_never_undoes_a_logout() {
+        let p = temp("logout");
+        let out = r#"{"client_id":"0123456789abcdef0123456789abcdef","refresh_token":""}"#;
+        std::fs::write(&p, out).unwrap();
+        let waiting = Mutex::new(Some(Renewed { old: "first".into(), new: "second".into() }));
+        assert!(flush_file(&p, &waiting));
+        assert_eq!(std::fs::read_to_string(&p).unwrap(), out);
+        assert!(waiting.lock().unwrap().is_none());
+        assert!(renew(&p, &waiting, "first", "second".into()).is_err());
+        assert_eq!(std::fs::read_to_string(&p).unwrap(), out);
+        let _ = std::fs::remove_dir_all(p.parent().unwrap());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_file_that_cannot_be_read_is_not_saved_over() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let p = temp("unreadable");
+        std::fs::write(&p, SIGNED_IN).unwrap();
+        let lock = std::fs::OpenOptions::new().read(true).share_mode(2).open(&p).unwrap();
+        assert!(save_file(&p, &Config::default()).is_err());
+        drop(lock);
+        assert_eq!(std::fs::read_to_string(&p).unwrap(), SIGNED_IN);
+        let _ = std::fs::remove_dir_all(p.parent().unwrap());
+    }
+
+    #[test]
+    fn a_damaged_file_is_kept_as_bak() {
+        let p = temp("damaged");
+        std::fs::write(&p, "{broken").unwrap();
+        save_file(&p, &Config::default()).unwrap();
+        assert_eq!(std::fs::read_to_string(p.with_extension("json.bak")).unwrap(), "{broken");
+        let _ = std::fs::remove_dir_all(p.parent().unwrap());
+    }
 
     #[test]
     fn web_player_address_is_fixed() {

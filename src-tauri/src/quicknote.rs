@@ -37,8 +37,13 @@ fn take_keyboard(own: usize) {
     }
 }
 
-/// The hotkey: remember the current window, take the keyboard, tell the page.
+/// The note hotkey.
 pub fn hotkey(app: &AppHandle) {
+    hotkey_for(app, "hotkey-note");
+}
+
+/// A hotkey that needs the keyboard (note, Today): remember the current window, take the keyboard, tell the page with this event.
+pub fn hotkey_for(app: &AppHandle, event: &str) {
     // A full-screen app hides Mimi: leave the owner's game or video alone (a ringing alarm still shows).
     if crate::system::fullscreen_now() && !crate::alarms::RINGING.load(Ordering::SeqCst) {
         return;
@@ -56,7 +61,7 @@ pub fn hotkey(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.set_focus();
     }
-    let _ = app.emit("hotkey-note", ());
+    let _ = app.emit(event, ());
 }
 
 /// The note is done (or cancelled): the keyboard goes back, but only if the owner did not switch windows meanwhile.

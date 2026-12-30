@@ -161,12 +161,12 @@ pub(super) fn save_to(path: &Path, d: &Data) -> bool {
         && serde_json::from_slice::<Data>(&old).is_ok_and(|o| o.v <= 1)
     {
         let (bak, tmp) = (path.with_extension("json.bak"), path.with_extension("json.bak.tmp")); // temp + rename: a crash never leaves half a copy
-        if std::fs::write(&tmp, old).is_ok() && std::fs::rename(&tmp, &bak).is_err() {
+        if crate::datafile::write_synced(&tmp, &old).is_ok() && std::fs::rename(&tmp, &bak).is_err() {
             let _ = std::fs::remove_file(&tmp);
         }
     }
     let tmp = path.with_extension("tmp");
-    serde_json::to_string(d).ok().is_some_and(|t| std::fs::write(&tmp, t).is_ok()) && std::fs::rename(&tmp, path).is_ok()
+    serde_json::to_string(d).ok().is_some_and(|t| crate::datafile::write_synced(&tmp, t.as_bytes()).is_ok()) && std::fs::rename(&tmp, path).is_ok()
 }
 
 /// Before a write: an unreadable file is looked at again; when it can be read now, what it holds joins the memory and writing is safe. Returns the mode.

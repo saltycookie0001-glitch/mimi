@@ -23,4 +23,7 @@ test("the common counts: 6 tiles are two rows of 3, 8 are two rows of 4, 5 are 3
   expect(layoutTiles(7).spans).toEqual([15, 15, 15, 15, 20, 20, 20]);
   expect(layoutTiles(4).spans).toEqual([15, 15, 15, 15]);
   expect(layoutTiles(2).spans).toEqual([30, 30]);
+  expect(layoutTiles(9)).toEqual({ cols: 3, rows: 3, spans: [20, 20, 20, 20, 20, 20, 20, 20, 20] }); // Today and music: three columns, three rows (the owner's choice)
+  expect(layoutTiles(10)).toMatchObject({ cols: 4, rows: 3 }); // music playing, no Next-alarm card: four columns, three rows (five cut the words)
+  expect(layoutTiles(11).cols).toBe(5);
 });

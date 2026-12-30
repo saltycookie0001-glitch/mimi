@@ -39,7 +39,10 @@ export const tzName = (): string | undefined => {
   try { return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined; } catch { return undefined; }
 };
 
+/** A new Google event id for one filled form (api.rs form_id). Sent again until a confirmed save: no second event. */
+export const newEventId = () => "mimif" + Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
+
 /** What gcal_create takes (camelCase, like serde in api.rs). The title is trimmed here and checked again in Rust. */
-export function payload(title: string, w: When, minutes: number, meet: boolean, now = new Date()) {
-  return { title: title.trim().slice(0, TITLE_MAX), startMs: startMs(w, now), minutes, meet, tz: tzName() };
+export function payload(title: string, w: When, minutes: number, meet: boolean, id: string, now = new Date()) {
+  return { title: title.trim().slice(0, TITLE_MAX), startMs: startMs(w, now), minutes, meet, tz: tzName(), id };
 }

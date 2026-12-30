@@ -12,6 +12,10 @@ use tauri::{AppHandle, Emitter, Manager};
 
 use crate::grow;
 
+mod file;
+pub use file::flush;
+use file::{load_file, reset_days, retry, save};
+
 #[derive(Clone, Serialize, Deserialize, Default)]
 struct Day {
     date: String,
@@ -24,9 +28,21 @@ struct Data {
     len_min: u32,
     days: Vec<Day>,
     best: u32,
+    /// focus.json could not be loaded and is still in place: settle() runs before any write.
+    #[serde(skip)]
+    held: bool,
+    /// "Reset streak" while held: the file's days must not come back.
+    #[serde(skip)]
+    reset: bool,
+    /// The timer was started or stopped while held: the file's timer is stale then.
+    #[serde(skip)]
+    timed: bool,
+    /// The last write failed: the thread tries again.
+    #[serde(skip)]
+    unsaved: bool,
 }
 
-static DATA: Mutex<Data> = Mutex::new(Data { end_at: None, len_min: 25, days: Vec::new(), best: 0 });
+static DATA: Mutex<Data> = Mutex::new(Data { end_at: None, len_min: 25, days: Vec::new(), best: 0, held: false, reset: false, timed: false, unsaved: false });
 static PATH: OnceLock<PathBuf> = OnceLock::new();
 /// A session ended while Mimi was closed: the page says "Time for a break" once.
 static UNSEEN: AtomicBool = AtomicBool::new(false);
@@ -87,14 +103,6 @@ fn add_done(data: &mut Data, today: &str) {
     data.best = data.best.max(streak(&data.days, today));
 }
 
-fn save(d: &Data) {
-    let Some(path) = PATH.get() else { return };
-    let tmp = path.with_extension("tmp");
-    if serde_json::to_string(d).ok().is_some_and(|t| std::fs::write(&tmp, t).is_ok()) {
-        let _ = std::fs::rename(&tmp, path);
-    }
-}
-
 fn status(d: &Data, unseen: bool) -> Status {
     let t = today();
     // Test hook: MIMI_TEST_STREAK=7 shows a 7-day streak (the crown).
@@ -124,10 +132,7 @@ pub fn spawn(app: &AppHandle) {
     if let Ok(dir) = app.path().app_config_dir() {
         let path = dir.join("focus.json");
         // No file is an empty history; a file that cannot be read or parsed is NOT (the Kiln import must not count it as done).
-        let readable = match std::fs::read_to_string(&path) {
-            Ok(t) => serde_json::from_str::<Data>(&t).map(|loaded| *lock() = loaded).is_ok(),
-            Err(e) => e.kind() == std::io::ErrorKind::NotFound,
-        };
+        let readable = load_file(&path, &mut lock());
         let _ = PATH.set(path);
         // The old history becomes the Kiln counter once. It runs BEFORE the late session below is counted, which calls grow::bump itself.
         let history = readable.then(|| { let d = lock(); (d.days.iter().fold(0u32, |n, x| n.saturating_add(x.done)), d.best) });
@@ -139,16 +144,17 @@ pub fn spawn(app: &AppHandle) {
             d.end_at = None;
             if now_ms() - end <= GRACE_MS {
                 add_done(&mut d, &today());
-                save(&d); // the star is on disk before the Kiln counts it
+                save(&mut d); // the star is on disk before the Kiln counts it
                 grow::bump(app);
                 UNSEEN.store(true, Ordering::SeqCst);
             }
-            save(&d);
+            save(&mut d);
         }
     }
     let app = app.clone();
     std::thread::spawn(move || {
         loop {
+            let read = retry(); // a held or unsaved history: as soon as the file is free
             let wait = {
                 let mut d = lock();
                 match d.end_at {
@@ -157,7 +163,7 @@ pub fn spawn(app: &AppHandle) {
                             finish(&app, &mut d);
                         } else {
                             d.end_at = None; // the PC slept through it: no late star
-                            save(&d);
+                            save(&mut d);
                         }
                         1000
                     }
@@ -165,6 +171,10 @@ pub fn spawn(app: &AppHandle) {
                     None => 5000,
                 }
             };
+            if read {
+                let now = status(&lock(), false); // after a session that ended just now: the page must hear "done" first
+                let _ = app.emit("focus-state", now);
+            }
             std::thread::sleep(Duration::from_millis(wait));
         }
     });
@@ -185,7 +195,8 @@ pub fn focus_start(minutes: u32) -> Result<Status, String> {
     if d.end_at.is_none() {
         d.end_at = Some(now_ms() + i64::from(minutes) * 60_000);
         d.len_min = minutes;
-        save(&d);
+        d.timed = d.held;
+        save(&mut d);
     }
     Ok(status(&d, false))
 }
@@ -194,7 +205,8 @@ pub fn focus_start(minutes: u32) -> Result<Status, String> {
 pub fn focus_stop() -> Status {
     let mut d = lock();
     if d.end_at.take().is_some() {
-        save(&d);
+        d.timed = d.held;
+        save(&mut d);
     }
     status(&d, false)
 }
@@ -203,9 +215,8 @@ pub fn focus_stop() -> Status {
 #[tauri::command]
 pub fn focus_reset() -> Status {
     let mut d = lock();
-    d.days.clear();
-    d.best = 0;
-    save(&d);
+    reset_days(PATH.get().map(PathBuf::as_path), &mut d);
+    save(&mut d);
     status(&d, false)
 }
 

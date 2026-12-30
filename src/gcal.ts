@@ -8,7 +8,7 @@ import { t, te } from "./i18n";
 import * as meetings from "./meetings";
 import { escStep } from "./esc-rule";
 import * as link from "./callink";
-import { DONE_EXTRA, FORM_H, SETUP_H, TITLE_MAX, bump, buttonKey, defaultWhen, payload, stateKey, type Gs, type Unit, type When } from "./gcal-util";
+import { DONE_EXTRA, FORM_H, SETUP_H, TITLE_MAX, bump, buttonKey, defaultWhen, newEventId, payload, stateKey, type Gs, type Unit, type When } from "./gcal-util";
 
 type Created = { link: string; meet: string | null };
 type View = "setup" | "form" | "list" | "link";
@@ -23,6 +23,7 @@ const rowState = $("#st-gc-state"), rowBtn = $<HTMLButtonElement>("#st-gc");
 
 let hooks = { layout: () => {}, open: () => {}, alarms: () => {}, closeAlarms: () => {} }; // alarms: shows the Alarms panel again; closeAlarms: hides it
 let on = false, fromAlarms = false, view: View = "form", back: View | "" = "", state: Gs = "off", loginBusy = false, saveBusy = false, rowBusy = false;
+let eventId = newEventId(); // kept through edits and failed tries, new after a confirmed save or a fresh form
 let when: When = defaultWhen(), len = 30, result: Created | null = null, rowMsg = "", setupSaid: (() => string) | null = null, copyTimer = 0;
 
 export const active = () => on;
@@ -54,7 +55,7 @@ function leave() {
 }
 
 function reset() {
-  when = defaultWhen(); len = 30; result = null;
+  when = defaultWhen(); len = 30; result = null; eventId = newEventId();
   title.value = ""; formMsg.textContent = "";
 }
 
@@ -112,7 +113,8 @@ async function create() {
   saveBusy = true; save.disabled = true; form.inert = true; // no edits while the request runs
   formMsg.textContent = t("gc.saving");
   try {
-    result = await invoke<Created>("gcal_create", { event: payload(name, when, len, meetSw.checked) });
+    result = await invoke<Created>("gcal_create", { event: payload(name, when, len, meetSw.checked, eventId) });
+    eventId = newEventId(); // a change after this Save makes a new event, as before
     formMsg.textContent = "";
   } catch (e) {
     formMsg.textContent = te(e).slice(0, 80);

@@ -1,6 +1,9 @@
 //! Only an installed Mimi may write the Windows Run key. A dev, test or portable copy that did so moved the
 //! owner's "Start with Windows" entry to a test exe (seen at 0.2.13 and with the testhooks builds).
-use std::path::Path;
+use std::io::ErrorKind;
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+use std::time::Duration;
 
 /// True when `dir` is where an installer puts Mimi: `%LOCALAPPDATA%\Mimi` (the setup.exe) or under
 /// `Program Files` (the msi). Compared without case.
@@ -36,16 +39,63 @@ pub fn run_key_action(wanted: bool, current: &str, exe: &str) -> RunAction {
 /// same config folder.
 const INTENT_FILE: &str = "autostart-intent";
 
-pub fn intent_get(dir: &Path) -> Option<bool> {
-    std::fs::read_to_string(dir.join(INTENT_FILE)).ok().map(|s| s.trim() == "on")
+/// The choice to apply at start. No file: the state of this moment (`enabled`) is saved. None: the file is there but
+/// cannot be read now, so nothing is guessed or saved over it; the next start tries again.
+pub fn wanted_at_start(dir: &Path, enabled: impl FnOnce() -> bool, save: impl FnOnce(bool)) -> Option<bool> {
+    let path = dir.join(INTENT_FILE);
+    let absent = |e: &std::io::Error| matches!(e.kind(), ErrorKind::NotFound | ErrorKind::InvalidData);
+    let mut read = std::fs::read_to_string(&path);
+    if read.as_ref().is_err_and(|e| !absent(e)) {
+        std::thread::sleep(Duration::from_millis(200));
+        read = std::fs::read_to_string(&path);
+    }
+    match read {
+        Ok(s) => Some(s.trim() == "on"),
+        // Not UTF-8 is damaged content: it is set aside before the new save.
+        Err(e) if e.kind() == ErrorKind::InvalidData && !crate::datafile::keep(&path) => None,
+        Err(e) if absent(&e) => {
+            let on = enabled();
+            save(on);
+            Some(on)
+        }
+        Err(_) => None,
+    }
 }
+
+/// A choice that is not in the file yet (another program held it): the next start must not apply the old one.
+static PENDING: Mutex<Option<(PathBuf, bool)>> = Mutex::new(None);
 
 pub fn intent_set(dir: &Path, on: bool) {
     if cfg!(debug_assertions) || !running_installed() {
         return;
     }
     let _ = std::fs::create_dir_all(dir);
-    let _ = std::fs::write(dir.join(INTENT_FILE), if on { "on" } else { "off" });
+    write_choice(dir.join(INTENT_FILE), on);
+}
+
+/// Writes now, else each second for a minute. A newer choice takes the place of the waiting one.
+fn write_choice(path: PathBuf, on: bool) {
+    *PENDING.lock().unwrap_or_else(|e| e.into_inner()) = Some((path, on));
+    if flush_choice() {
+        return;
+    }
+    std::thread::spawn(|| {
+        for _ in 0..60 {
+            std::thread::sleep(Duration::from_secs(1));
+            if flush_choice() {
+                break;
+            }
+        }
+    });
+}
+
+/// One try for the waiting choice (also at exit). true: nothing waits.
+pub fn flush_choice() -> bool {
+    let mut waiting = PENDING.lock().unwrap_or_else(|e| e.into_inner());
+    if waiting.as_ref().is_some_and(|(path, on)| std::fs::write(path, if *on { "on" } else { "off" }).is_ok()) {
+        *waiting = None;
+    }
+    waiting.is_none()
 }
 
 /// True when the running exe sits in an install folder.
@@ -90,12 +140,53 @@ mod tests {
     fn intent_file_round_trip() {
         let dir = std::env::temp_dir().join("mimi-intent-test");
         let _ = std::fs::remove_dir_all(&dir);
-        assert_eq!(intent_get(&dir), None);
+        let mut saved = None;
+        assert_eq!(wanted_at_start(&dir, || true, |on| saved = Some(on)), Some(true));
+        assert_eq!(saved, Some(true), "no file: the state of this moment is saved");
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join(INTENT_FILE), "off\n").unwrap();
-        assert_eq!(intent_get(&dir), Some(false));
+        assert_eq!(wanted_at_start(&dir, || true, |_| panic!("not saved again")), Some(false));
         std::fs::write(dir.join(INTENT_FILE), "on").unwrap();
-        assert_eq!(intent_get(&dir), Some(true));
+        assert_eq!(wanted_at_start(&dir, || false, |_| panic!("not saved again")), Some(true));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(windows)]
+    fn held(name: &str, share: u32) -> (PathBuf, std::fs::File) {
+        use std::os::windows::fs::OpenOptionsExt;
+        let dir = std::env::temp_dir().join(format!("mimi-intent-{name}-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join(INTENT_FILE), "on").unwrap();
+        let lock = std::fs::OpenOptions::new().read(true).share_mode(share).open(dir.join(INTENT_FILE)).unwrap();
+        (dir, lock)
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_locked_intent_file_is_not_saved_over() {
+        let (dir, lock) = held("locked", 2); // others may write, but not read
+        let mut saved = false;
+        assert_eq!(wanted_at_start(&dir, || false, |_| saved = true), None);
+        assert!(!saved, "nothing is saved over a held file");
+        drop(lock);
+        assert_eq!(wanted_at_start(&dir, || false, |_| panic!("not saved again")), Some(true));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_choice_made_while_the_file_is_held_is_written_later() {
+        let (dir, lock) = held("choice", 1); // others may read, but not write
+        write_choice(dir.join(INTENT_FILE), false);
+        assert!(!flush_choice(), "still held");
+        drop(lock);
+        for _ in 0..100 {
+            if std::fs::read_to_string(dir.join(INTENT_FILE)).unwrap() == "off" {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        assert_eq!(std::fs::read_to_string(dir.join(INTENT_FILE)).unwrap(), "off");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

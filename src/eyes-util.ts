@@ -1,25 +1,18 @@
 // Eye jobs (pure, tested with bun): what the two eyes show, and the numbers for it.
-export type EyeJob = "meter" | "gauge" | "timer" | "volume" | "ring";
-export type JobIn = { mode: string; strip: string | null; musicPlaying: boolean; focusRunning: boolean; progress: number | null };
+export type EyeJob = "meter" | "volume" | "ring";
+export type JobIn = { mode: string; strip: string | null; musicPlaying: boolean; progress: number | null };
 
 const clamp = (n: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, n));
 
 /** Which job the eyes do now, or null (then the moods and the eye colour setting rule). A ringing alarm always wins: it keeps its own look. */
 export function pickEyeJob(i: JobIn): EyeJob | null {
   if (i.mode === "ring" || i.mode === "tucked") return null;
-  if (i.mode === "alarms") return "gauge";
-  if (i.mode === "mini") return i.strip === "alarm" ? "gauge" : i.strip === "timer" ? "timer" : i.strip === "volume" ? "volume" : i.strip === "music" ? "meter" : null;
+  if (i.mode === "mini") return i.strip === "volume" ? "volume" : i.strip === "music" ? "meter" : null;
   if (i.progress !== null) return "ring"; // a download or a tool set-up with a real progress value
   if (i.mode === "card") return i.musicPlaying ? "meter" : null;
-  if (i.focusRunning && (i.mode === "home" || i.mode === "idle" || i.mode === "sleep")) return "timer";
   return null;
 }
 
-export const GAUGE_MS = 10 * 60_000; // the "soon" stage starts 10 minutes before
-/** The alarm gauge: 0 at the start of the soon stage, 1 when it rings. */
-export const gaugeFill = (msLeft: number) => clamp(1 - msLeft / GAUGE_MS);
-/** Timer eyes: full size at the start, 55 % at the end. */
-export const timerScale = (progress: number) => 1 - 0.45 * clamp(progress);
 /** Volume eyes: eye height shows the level (never fully flat). */
 export const volHeight = (v: number) => 0.2 + 0.8 * clamp(v);
 export const squints = (v: number) => v >= 0.9;

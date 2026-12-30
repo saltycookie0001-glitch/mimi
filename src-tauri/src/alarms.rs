@@ -2,9 +2,10 @@
 //! while the webview is hidden or throttled). Stages: "soon" (10 min), "near" (2 min), "ring".
 
 use crate::audio::{self, AudioCmd};
+use crate::datafile::{self, Fail};
 use chrono::{Datelike, Local, TimeZone};
 use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{LazyLock, Mutex, MutexGuard, OnceLock};
 use std::time::Duration;
@@ -78,6 +79,28 @@ static STORE: LazyLock<Mutex<Store>> = LazyLock::new(Default::default);
 static PATH: OnceLock<PathBuf> = OnceLock::new();
 static APP: OnceLock<AppHandle> = OnceLock::new();
 
+/// alarms.json could not be loaded and is still in place: settle() runs before any write.
+#[derive(Default)]
+struct Held {
+    on: bool,
+    /// Calendar meetings that went away meanwhile: the file's copies must not come back.
+    removed: Vec<String>,
+    /// After a full refresh: the only meetings that still exist.
+    only: Option<Vec<String>>,
+}
+
+static HELD: Mutex<Held> = Mutex::new(Held { on: false, removed: Vec::new(), only: None });
+
+/// Lock order: store() first, then held().
+fn held() -> MutexGuard<'static, Held> {
+    HELD.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// True while the last change is not on disk: the clock tries again.
+static UNSAVED: AtomicBool = AtomicBool::new(false);
+/// A failed save is tried again after this many ticks (seconds).
+const RETRY_TICKS: u32 = 5;
+
 /// The store; a panic elsewhere must never stop all alarms, so a poisoned lock is still used.
 fn store() -> MutexGuard<'static, Store> {
     STORE.lock().unwrap_or_else(|e| e.into_inner())
@@ -93,23 +116,124 @@ pub fn now_ms() -> i64 {
     Local::now().timestamp_millis()
 }
 
-fn save(s: &Store) {
-    if let Some(p) = PATH.get() {
-        if let Some(dir) = p.parent() {
-            let _ = std::fs::create_dir_all(dir);
+fn write(p: &Path, s: &Store) -> std::io::Result<()> {
+    if let Some(dir) = p.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    // Write a temp file, then rename it: a crash mid-write cannot destroy the alarms.
+    let tmp = p.with_extension("json.tmp");
+    crate::datafile::write_synced(&tmp, serde_json::to_string_pretty(s)?.as_bytes())?;
+    std::fs::rename(&tmp, p)
+}
+
+/// An alarm that rang when Mimi closed: check it again (ring, or report it missed).
+fn rearm(st: &mut Store) {
+    for a in st.alarms.iter_mut().filter(|a| a.stage == 3) {
+        a.stage = 2;
+        a.ring_at = None;
+    }
+}
+
+/// Drops them from the file that was held (before rearm(), so one that rang at the close stays, as a snoozed one does).
+fn drop_gone(file: &mut Store, h: &Held) {
+    file.alarms.retain(|a| a.source != "calendar" || a.stage == 3 || a.planned.is_some() || (!h.removed.contains(&a.id) && h.only.as_ref().is_none_or(|o| o.contains(&a.id))));
+}
+
+/// The file that was held at start joins what was made since. The same id (a calendar meeting) keeps the file's alarm,
+/// unless the owner snoozed it or switched it off since, or it rings now. A dismissed one stays gone.
+fn merge(mem: &mut Store, mut file: Store) {
+    rearm(&mut file);
+    // While the file was held, the ids of Mimi's own Google events were unknown: their calendar copies go now.
+    let own: Vec<&str> = file.alarms.iter().filter_map(|a| a.gcal_id.as_deref()).collect();
+    mem.alarms.retain(|m| m.source != "calendar" || !cal::is_own(&m.id, &own));
+    for d in mem.dismissed.drain(..) {
+        if !file.dismissed.contains(&d) {
+            file.dismissed.push(d);
         }
-        // Write a temp file, then rename it: a crash mid-write cannot destroy the alarms.
-        if let Ok(json) = serde_json::to_string_pretty(s) {
-            let tmp = p.with_extension("json.tmp");
-            if std::fs::write(&tmp, json).is_ok() {
-                let _ = std::fs::rename(&tmp, p);
+    }
+    for m in mem.alarms.drain(..) {
+        match file.alarms.iter_mut().find(|a| a.id == m.id) {
+            Some(a) if m.planned.is_some() || m.off || m.stage == 3 => *a = m,
+            // A meeting in memory was read from the calendar after the file was written: a new time and name win.
+            Some(a) if m.source == "calendar" => {
+                if a.at != m.at && a.planned.is_none() {
+                    (a.at, a.stage, a.joined) = (m.at, m.stage, m.joined);
+                } else {
+                    a.joined |= m.joined;
+                }
+                (a.label, a.link) = (m.label, m.link);
             }
+            Some(a) => a.joined |= m.joined,
+            None => file.alarms.push(m),
+        }
+    }
+    file.alarms.retain(|a| !file.dismissed.contains(&a.id));
+    file.alarms.sort_by_key(|a| a.at);
+    *mem = file;
+}
+
+/// The read at start. A file that cannot be read is held; a damaged one is kept as .bak.
+fn load_file(p: &Path, s: &mut Store, h: &mut Held) {
+    match datafile::read_at_start::<Store>(p) {
+        Ok(Some(mut st)) => {
+            rearm(&mut st);
+            *s = st;
+        }
+        Ok(None) => {}
+        Err(Fail::Held(e)) => {
+            eprintln!("mimi: alarms.json cannot be read ({e}); nothing is written until it can");
+            h.on = true;
+        }
+        // Keep a damaged file for repair instead of writing an empty list over it.
+        Err(Fail::Damaged(e)) => {
+            eprintln!("mimi: alarms.json is damaged ({e}); kept as alarms.json.bak");
+            h.on = !datafile::keep(p);
         }
     }
 }
 
+/// Reads again a file that could not be loaded. false: it is still in place, so nothing may be written.
+fn settle(p: &Path, s: &mut Store, h: &mut Held) -> bool {
+    if !h.on {
+        return true;
+    }
+    match datafile::read::<Store>(p) {
+        Ok(Some(mut file)) => {
+            drop_gone(&mut file, h);
+            merge(s, file);
+        }
+        Ok(None) => {}
+        Err(Fail::Held(_)) => return false,
+        Err(Fail::Damaged(_)) => {
+            if !datafile::keep(p) {
+                return false;
+            }
+        }
+    }
+    *h = Held::default();
+    true
+}
+
+/// Writes the store (a held file is never written over). false: the alarms on disk are old.
+fn save_file(p: &Path, s: &mut Store, h: &mut Held) -> bool {
+    settle(p, s, h) && write(p, s).inspect_err(|e| eprintln!("mimi: alarms.json is not saved ({e})")).is_ok()
+}
+
+fn save(s: &mut Store) {
+    let Some(p) = PATH.get() else { return };
+    let ok = save_file(p, s, &mut held());
+    UNSAVED.store(!ok, Ordering::SeqCst);
+}
+
+/// At exit: one more try for a change that is not on disk.
+pub fn flush() {
+    if UNSAVED.load(Ordering::SeqCst) {
+        save(&mut store());
+    }
+}
+
 /// Saves, sends the new list to the UI, and updates RINGING and the volume boost.
-fn changed(s: &Store) {
+fn changed(s: &mut Store) {
     save(s);
     let ringing = s.alarms.iter().any(|a| a.stage == 3);
     if RINGING.swap(ringing, Ordering::SeqCst) && !ringing {
@@ -159,30 +283,25 @@ fn finish(s: &mut Store, idx: usize) {
 pub fn spawn(app: &AppHandle) {
     if let Ok(dir) = app.path().app_config_dir() {
         let p = dir.join("alarms.json");
-        if let Ok(text) = std::fs::read_to_string(&p) {
-            match serde_json::from_str::<Store>(&text) {
-                Ok(mut st) => {
-                    // An alarm that rang when Mimi closed: check it again (ring, or report it missed).
-                    for a in st.alarms.iter_mut().filter(|a| a.stage == 3) {
-                        a.stage = 2;
-                        a.ring_at = None;
-                    }
-                    *store() = st;
-                }
-                // Keep a damaged file for repair instead of writing an empty list over it.
-                Err(e) => {
-                    eprintln!("mimi: alarms.json is damaged ({e}); kept as alarms.json.bak");
-                    let _ = std::fs::rename(&p, p.with_extension("json.bak"));
-                }
-            }
-        }
+        load_file(&p, &mut store(), &mut held());
         let _ = PATH.set(p);
     }
     let _ = APP.set(app.clone());
     let app = app.clone();
-    std::thread::spawn(move || loop {
-        tick(&app);
-        std::thread::sleep(Duration::from_secs(1));
+    std::thread::spawn(move || {
+        let mut n = 0u32;
+        loop {
+            tick(&app);
+            n = n.wrapping_add(1);
+            if n.is_multiple_of(RETRY_TICKS) && UNSAVED.load(Ordering::SeqCst) && !still_held() {
+                let mut s = store();
+                save(&mut s);
+                if !UNSAVED.load(Ordering::SeqCst) {
+                    changed(&mut s); // once it is on disk, the page too: a released file may have brought alarms back
+                }
+            }
+            std::thread::sleep(Duration::from_secs(1));
+        }
     });
 }
 
@@ -230,7 +349,7 @@ fn finish_ringing(s: &mut Store) -> usize {
 pub fn stop_all() {
     let mut s = store();
     if finish_ringing(&mut s) > 0 {
-        changed(&s);
+        changed(&mut s);
     }
 }
 
@@ -293,14 +412,27 @@ fn advance(s: &mut Store, now: i64) -> (Vec<(&'static str, Alarm)>, bool) {
     (events, dirty)
 }
 
+/// Probes a held file without the alarm lock, so that a retry takes that lock only when it can go on.
+fn still_held() -> bool {
+    let on = held().on;
+    on && PATH.get().is_some_and(|p| matches!(datafile::read::<Store>(p), Err(Fail::Held(_))))
+}
+
 fn tick(app: &AppHandle) {
+    let free = !still_held();
     let mut s = store();
+    // The old alarms must ring as soon as the file can be read, not only at the next save.
+    let back = free
+        && PATH.get().is_some_and(|p| {
+            let mut h = held();
+            h.on && settle(p, &mut s, &mut h)
+        });
     let (events, dirty) = advance(&mut s, now_ms());
     if events.iter().any(|(st, _)| *st == "ring") {
         audio::send(AudioCmd::Boost);
     }
-    if dirty {
-        changed(&s);
+    if dirty || back {
+        changed(&mut s);
     }
     drop(s);
     for (stage, alarm) in events {
@@ -327,6 +459,89 @@ mod tests {
         // A normal alarm keeps its notices: far away it starts at 0, so "soon" (1) and "near" (2) still come.
         assert_eq!(start_stage(3_600_000), 0);
         assert!(stage_for(SOON_MS) > start_stage(3_600_000) && stage_for(NEAR_MS) > start_stage(3_600_000));
+    }
+
+    fn temp(name: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("mimi-alarms-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        d.join("alarms.json")
+    }
+
+    fn named(id: &str, at: i64) -> Alarm {
+        Alarm { id: id.into(), label: id.into(), at, source: "manual".into(), ..Default::default() }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_locked_file_is_not_overwritten() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let p = temp("locked");
+        std::fs::write(&p, r#"{"alarms":[{"id":"a","label":"Old","at":4102444800000}]}"#).unwrap();
+        let lock = std::fs::OpenOptions::new().read(true).share_mode(0).open(&p).unwrap();
+        let (mut s, mut h) = (Store::default(), Held::default());
+        load_file(&p, &mut s, &mut h);
+        s.alarms.push(named("New", 4_102_444_800_000));
+        assert!(!save_file(&p, &mut s, &mut h), "nothing is saved while the file is held");
+        drop(lock);
+        assert!(save_file(&p, &mut s, &mut h));
+        let saved = std::fs::read_to_string(&p).unwrap();
+        assert!(saved.contains("\"Old\"") && saved.contains("\"New\""), "{saved}");
+        assert!(!p.with_extension("json.bak").exists(), "a good file is not a damaged file");
+        let _ = std::fs::remove_dir_all(p.parent().unwrap());
+    }
+
+    #[test]
+    fn a_damaged_file_is_kept_as_bak_before_the_next_save() {
+        let p = temp("damaged");
+        let old: &[u8] = b"{\"alarms\":[\xff";
+        std::fs::write(&p, old).unwrap();
+        let (mut s, mut h) = (Store::default(), Held::default());
+        load_file(&p, &mut s, &mut h);
+        assert!(save_file(&p, &mut s, &mut h));
+        assert_eq!(std::fs::read(p.with_extension("json.bak")).unwrap(), old);
+        let _ = std::fs::remove_dir_all(p.parent().unwrap());
+    }
+
+    #[test]
+    fn a_failed_write_is_reported_for_a_retry() {
+        let p = temp("unwritable");
+        std::fs::create_dir(p.with_extension("json.tmp")).unwrap(); // the temp file cannot be made
+        assert!(!save_file(&p, &mut Store::default(), &mut Held::default()));
+        let _ = std::fs::remove_dir_all(p.parent().unwrap());
+    }
+
+    #[test]
+    fn a_held_file_joins_the_new_alarms() {
+        let alarm = |id: &str, label: &str, stage| Alarm { id: id.into(), label: label.into(), at: 1, stage, ..Default::default() };
+        let mut mem = Store { alarms: vec![alarm("same", "new", 0), alarm("snoozed", "new", 2), alarm("made", "new", 0)], dismissed: vec!["gone".into()] };
+        mem.alarms[0].joined = true;
+        mem.alarms[1].planned = Some(1);
+        let file = Store { alarms: vec![alarm("same", "file", 3), alarm("snoozed", "file", 0), alarm("gone", "file", 0)], dismissed: Vec::new() };
+        merge(&mut mem, file);
+        let got: Vec<_> = mem.alarms.iter().map(|a| (a.id.as_str(), a.label.as_str(), a.stage, a.joined)).collect();
+        assert_eq!(got, [("same", "file", 2, true), ("snoozed", "new", 2, false), ("made", "new", 0, false)]);
+        assert_eq!(mem.dismissed, ["gone"]);
+    }
+
+    #[test]
+    fn a_meeting_moved_while_the_file_was_held_keeps_its_new_time() {
+        let meeting = |at, label: &str| Alarm { id: "cal:1".into(), label: label.into(), at, source: "calendar".into(), ..Default::default() };
+        let mut mem = Store { alarms: vec![meeting(9, "new")], dismissed: Vec::new() };
+        merge(&mut mem, Store { alarms: vec![meeting(5, "old")], dismissed: Vec::new() });
+        assert_eq!((mem.alarms.len(), mem.alarms[0].at, mem.alarms[0].label.as_str()), (1, 9, "new"));
+    }
+
+    #[test]
+    fn meetings_that_went_away_or_are_mimis_own_do_not_come_back() {
+        let meeting = |id: &str| Alarm { id: id.into(), at: 9, source: "calendar".into(), ..Default::default() };
+        let mut file = Store { alarms: vec![meeting("removed"), meeting("kept"), meeting("unlisted")], dismissed: Vec::new() };
+        drop_gone(&mut file, &Held { on: true, removed: vec!["removed".into()], only: Some(vec!["removed".into(), "kept".into()]) });
+        assert_eq!(file.alarms.iter().map(|a| a.id.as_str()).collect::<Vec<_>>(), ["kept"]);
+        let made = Alarm { id: "m1".into(), at: 9, gcal_id: Some("series".into()), ..Default::default() };
+        let mut mem = Store { alarms: vec![meeting("cal:series:9")], dismissed: Vec::new() };
+        merge(&mut mem, Store { alarms: vec![made], dismissed: Vec::new() });
+        assert_eq!(mem.alarms.iter().map(|a| a.id.as_str()).collect::<Vec<_>>(), ["m1"]);
     }
 
     #[test]

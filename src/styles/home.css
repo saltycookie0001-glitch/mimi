@@ -56,6 +56,12 @@
 .mtile { position: relative; min-width: 0; height: 72px; margin: 0 4px; padding: 8px 8px 0 14px; border: 0; border-radius: 16px; background: var(--hl), var(--clay); box-shadow: var(--puff-s); color: var(--txt); font-family: inherit; cursor: pointer;
   display: flex; flex-direction: column; align-items: flex-start; gap: 0; text-align: left; }
 .mtile[hidden] { display: none; }
+#home[data-rows="3"] .mtile { height: 64px; padding-top: 6px; } /* three rows with the Next-alarm card must fit the 380 window (home-next.ts height) */
+#home[data-rows="3"] .mtile b { margin-top: 2px; line-height: 15px; }
+#home[data-rows="3"] .mtile small { line-height: 13px; }
+#home[data-rows="3"] .mtile svg { width: 20px; height: 20px; padding: 4px; } /* with the two text lines: the same room under the last line in every tile (it sat on the lower edge) */
+#home[data-rows="3"] .mtile { padding-top: 8px; }
+#home[data-rows="3"] #m-shelf { padding-top: 6.5px; }
 .mtile:hover { background: var(--hl), #44312A; }
 .mtile:active { transform: scale(.97); }
 .mtile svg { flex: none; width: 24px; height: 24px; padding: 5px; border-radius: 50%; background: var(--groove); box-shadow: var(--press); }

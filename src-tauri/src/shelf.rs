@@ -10,11 +10,12 @@ pub mod ocr;
 
 use crate::convert::{self, run};
 use crate::convert_setup::fresh_path;
+use crate::datafile::{self, Fail};
 use chrono::Local;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Mutex, MutexGuard};
 use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_opener::OpenerExt;
 
@@ -74,8 +75,33 @@ pub(super) fn dir(app: &AppHandle) -> Result<PathBuf, String> {
     Ok(d)
 }
 
+/// Why index.json may not be written, and nothing may be swept yet.
+#[derive(Default)]
+struct Wait {
+    /// index.json could not be loaded and is still in place.
+    unread: bool,
+    /// The old Roaming shelf folder, while its index has not moved.
+    old: Option<PathBuf>,
+    /// The last write failed: the list on disk is old.
+    unsaved: bool,
+}
+
+impl Wait {
+    fn on(&self) -> bool {
+        self.unread || self.old.is_some()
+    }
+}
+
+static WAIT: Mutex<Wait> = Mutex::new(Wait { unread: false, old: None, unsaved: false });
+
+/// Lock order: items() first, then wait().
+fn wait() -> MutexGuard<'static, Wait> {
+    WAIT.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 /// One-off move of an old Roaming shelf (up to 0.2.7 test builds) into the local folder. Files first, the index last,
-/// so a crash in the middle is finished on the next start. Does nothing when the new shelf already has an index.
+/// so a crash in the middle is finished later. Does nothing when the new shelf already has an index. false: not done; the index
+/// stays in the old folder while a file that it lists could not be moved (anything else may stay behind).
 fn migrate(old: &Path, new: &Path) -> bool {
     if !old.is_dir() || old == new || new.join("index.json").exists() || std::fs::create_dir_all(new).is_err() {
         return false;
@@ -83,17 +109,31 @@ fn migrate(old: &Path, new: &Path) -> bool {
     let Ok(rd) = std::fs::read_dir(old) else { return false };
     let mut names: Vec<_> = rd.flatten().map(|e| e.file_name()).collect();
     names.sort_by_key(|n| n.to_string_lossy().starts_with("index.json"));
+    // None (the old list cannot be read): every file counts.
+    let listed: Option<Vec<String>> = std::fs::read_to_string(old.join("index.json")).ok().and_then(|t| serde_json::from_str::<Index>(&t).ok()).map(|i| i.items.into_iter().map(|i| i.file).collect());
+    let mut failed = false;
     for n in names {
+        if failed && n.to_string_lossy().starts_with("index.json") {
+            return false;
+        }
         let (from, to) = (old.join(&n), new.join(&n));
-        if to.exists() {
+        if to.exists() || std::fs::rename(&from, &to).is_ok() {
             continue;
         }
-        if std::fs::rename(&from, &to).is_err() && std::fs::copy(&from, &to).is_ok() {
+        if std::fs::copy(&from, &to).is_ok() {
             let _ = std::fs::remove_file(&from);
+        } else {
+            let _ = std::fs::remove_file(&to); // a half copy would pass for the file next time
+            failed |= from.exists() && listed.as_ref().is_none_or(|l| l.iter().any(|f| n == f.as_str()));
         }
     }
     let _ = std::fs::remove_dir(old); // only removes an empty folder
-    true
+    !failed
+}
+
+/// The old index is still the only one.
+fn stuck(old: &Path, new: &Path) -> bool {
+    old != new && !new.join("index.json").exists() && old.join("index.json").exists()
 }
 
 /// A name the shelf made itself: no folder parts. The page never sends names, only ids.
@@ -106,26 +146,88 @@ fn safe_id(id: &str) -> bool {
     !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit() || b.is_ascii_lowercase() || b == b'-')
 }
 
-fn load_index(dir: &Path) -> Vec<Item> {
+fn usable(list: Vec<Item>) -> Vec<Item> {
+    list.into_iter().filter(|i| safe_id(&i.id) && (i.file.is_empty() || safe_name(&i.file))).collect()
+}
+
+/// Drop items whose file is gone.
+fn present(dir: &Path, list: &mut Vec<Item>) {
+    list.retain(|i| i.file.is_empty() || dir.join(&i.file).is_file());
+}
+
+/// The read at start. None: the list is unknown (held or damaged), not empty: nothing may be swept, and a held one is not written.
+fn load_index(dir: &Path, w: &mut Wait) -> Option<Vec<Item>> {
     let p = dir.join("index.json");
-    let Ok(text) = std::fs::read_to_string(&p) else { return Vec::new() };
-    match serde_json::from_str::<Index>(&text) {
-        Ok(i) => i.items.into_iter().filter(|i| safe_id(&i.id) && (i.file.is_empty() || safe_name(&i.file))).collect(),
-        Err(e) => {
-            // Keep a damaged file for repair; never write an empty list over it.
+    match datafile::read_at_start::<Index>(&p) {
+        Ok(found) => Some(usable(found.map(|i| i.items).unwrap_or_default())),
+        Err(Fail::Held(e)) => {
+            eprintln!("mimi: shelf index cannot be read ({e}); nothing is written or deleted until it can");
+            w.unread = true;
+            None
+        }
+        // Keep a damaged file for repair; never write an empty list over it.
+        Err(Fail::Damaged(e)) => {
             eprintln!("mimi: shelf index is damaged ({e}); kept as index.json.bak");
-            let _ = std::fs::rename(&p, dir.join("index.json.bak"));
-            Vec::new()
+            w.unread = !datafile::keep(&p);
+            None
         }
     }
 }
 
-fn save_index(dir: &Path, items: &[Item]) {
-    let Ok(json) = serde_json::to_string(&Index { v: 1, items: items.to_vec() }) else { return };
-    let tmp = dir.join("index.json.tmp");
-    if std::fs::write(&tmp, json).is_ok() {
-        let _ = std::fs::rename(&tmp, dir.join("index.json"));
+/// The start of the shelf in `dir`; an old Roaming shelf `old` moves there first. None: see load_index.
+fn open(old: Option<&Path>, dir: &Path, w: &mut Wait) -> Option<Vec<Item>> {
+    if let Some(old) = old {
+        migrate(old, dir);
+        if stuck(old, dir) {
+            w.old = Some(old.to_path_buf());
+            return None;
+        }
     }
+    let mut list = load_index(dir, w)?;
+    present(dir, &mut list);
+    sweep(dir, &list);
+    Some(list)
+}
+
+/// Reads again an index that could not be loaded; its items join the ones added since (newest first).
+/// false: it is still in place, so nothing may be written over it.
+fn settle(dir: &Path, list: &mut Vec<Item>, w: &mut Wait) -> bool {
+    if let Some(old) = &w.old {
+        migrate(old, dir);
+        if stuck(old, dir) {
+            return false;
+        }
+        w.old = None;
+        w.unread = true; // the moved index is read below
+    }
+    if !w.unread {
+        return true;
+    }
+    let p = dir.join("index.json");
+    match datafile::read::<Index>(&p) {
+        Ok(Some(i)) => {
+            let mut old = usable(i.items);
+            present(dir, &mut old);
+            old.retain(|o| !list.iter().any(|n| n.id == o.id));
+            list.extend(old);
+        }
+        Ok(None) => {}
+        Err(Fail::Held(_)) => return false,
+        Err(Fail::Damaged(_)) => {
+            if !datafile::keep(&p) {
+                return false;
+            }
+        }
+    }
+    w.unread = false;
+    true
+}
+
+/// false: the list is not on disk.
+fn save_index(dir: &Path, items: &[Item]) -> bool {
+    let Ok(json) = serde_json::to_string(&Index { v: 1, items: items.to_vec() }) else { return false };
+    let tmp = dir.join("index.json.tmp");
+    crate::datafile::write_synced(&tmp, json.as_bytes()).is_ok() && std::fs::rename(&tmp, dir.join("index.json")).is_ok()
 }
 
 /// Removes expired and surplus items (never pinned ones, never notes). Returns what to delete from disk.
@@ -170,11 +272,30 @@ fn new_id() -> String {
 /// Saves the list, deletes what trim removed, and tells the page.
 fn commit(app: &AppHandle, list: &mut Vec<Item>) {
     let Ok(d) = dir(app) else { return };
-    for g in trim(list, Local::now().timestamp_millis()) {
-        remove_files(&d, &g);
+    commit_to(&d, list, &mut wait());
+    let _ = app.emit("shelf", ()); // a change shows even while it cannot be written yet
+}
+
+fn commit_to(dir: &Path, list: &mut Vec<Item>, w: &mut Wait) {
+    if !settle(dir, list, w) {
+        return;
     }
-    save_index(&d, list);
-    let _ = app.emit("shelf", ());
+    for g in trim(list, Local::now().timestamp_millis()) {
+        remove_files(dir, &g);
+    }
+    w.unsaved = !save_index(dir, list);
+}
+
+/// The user's delete is final: the files go at once, also while the index is held.
+fn delete_in(dir: &Path, list: &mut Vec<Item>, w: &mut Wait, id: &str) -> Result<(), String> {
+    let pos = list.iter().position(|i| i.id == id).ok_or("That item is gone.")?;
+    let gone = list.remove(pos);
+    remove_files(dir, &gone);
+    if settle(dir, list, w) {
+        list.retain(|i| i.id != gone.id); // a late read brought the file's copy back
+        w.unsaved = !save_index(dir, list);
+    }
+    Ok(())
 }
 
 /// JPEG thumbnail, 176x112 at most.
@@ -220,9 +341,12 @@ pub(super) fn add_image(app: &AppHandle, bytes: &[u8], ext: &str) -> Result<(u32
 /// Removes what a crash can leave behind: empty files (a reserved convert target) and thumbnails of gone items.
 fn sweep(dir: &Path, list: &[Item]) {
     let Ok(rd) = std::fs::read_dir(dir) else { return };
+    // A damaged index was moved to .bak: the thumbnails that existed then belong to its items.
+    let kept = std::fs::metadata(dir.join("index.json.bak")).and_then(|m| m.modified()).ok();
     for e in rd.flatten() {
+        let older = kept.is_some_and(|k| e.metadata().and_then(|m| m.modified()).is_ok_and(|t| t <= k));
         let name = e.file_name().to_string_lossy().into_owned();
-        let orphan_thumb = name.strip_suffix(".t.jpg").is_some_and(|id| !list.iter().any(|i| i.id == id));
+        let orphan_thumb = !older && name.strip_suffix(".t.jpg").is_some_and(|id| !list.iter().any(|i| i.id == id || i.file == name));
         let empty = e.metadata().is_ok_and(|m| m.is_file() && m.len() == 0) && !name.starts_with("index.json");
         let part = name.starts_with(".beam-") && name.ends_with(".part"); // an unfinished phone upload
         if orphan_thumb || empty || part {
@@ -232,18 +356,61 @@ fn sweep(dir: &Path, list: &[Item]) {
 }
 
 pub fn spawn(app: AppHandle) {
-    if let (Ok(old), Ok(new)) = (app.path().app_config_dir().map(|p| p.join("shelf")), app.path().app_local_data_dir().map(|p| p.join("shelf"))) {
-        migrate(&old, &new);
-    }
+    let old = app.path().app_config_dir().ok().map(|p| p.join("shelf"));
     if let Ok(d) = dir(&app) {
-        let mut list = load_index(&d);
-        // Drop items whose file is gone, then expired ones.
-        list.retain(|i| i.file.is_empty() || d.join(&i.file).is_file());
-        sweep(&d, &list);
-        *items(&app) = list;
-        commit(&app, &mut items(&app));
+        let found = open(old.as_deref(), &d, &mut wait());
+        if let Some(found) = found {
+            let mut list = items(&app);
+            *list = found;
+            commit(&app, &mut list); // expired ones go here
+        }
+        retry(app.clone());
     }
     clip::spawn(app);
+}
+
+/// Once a second: reads a held index again, or writes a list that could not be saved. Idle otherwise.
+fn retry(app: AppHandle) {
+    std::thread::spawn(move || {
+        for second in 0u64..=u64::MAX {
+            std::thread::sleep(std::time::Duration::from_secs(1));
+            {
+                let w = wait();
+                // The old folder is tried less often: each try works on its files under the shelf lock.
+                if (!w.on() && !w.unsaved) || (w.old.is_some() && !second.is_multiple_of(10)) {
+                    continue;
+                }
+            }
+            let Ok(d) = dir(&app) else { continue };
+            // A held index is probed without the shelf lock.
+            let unread = wait().unread;
+            if unread && matches!(datafile::read::<Index>(&d.join("index.json")), Err(Fail::Held(_))) {
+                continue;
+            }
+            let done = {
+                let mut list = items(&app);
+                let mut w = wait();
+                commit_to(&d, &mut list, &mut w);
+                !w.on() && !w.unsaved
+            };
+            if done {
+                let _ = app.emit("shelf", ()); // after both locks
+            }
+        }
+    });
+}
+
+/// At exit: one more try for a list that is not on disk.
+pub fn flush(app: &AppHandle) {
+    {
+        let w = wait();
+        if !w.on() && !w.unsaved {
+            return;
+        }
+    }
+    let Ok(d) = dir(app) else { return };
+    let mut list = items(app);
+    commit_to(&d, &mut list, &mut wait());
 }
 
 fn find(app: &AppHandle, id: &str) -> Result<Item, String> {
@@ -264,7 +431,13 @@ pub fn shelf_list(app: AppHandle) -> Vec<ItemView> {
         // The app can run for weeks: expire old shots here too.
         let mut list = items(&app);
         let now = Local::now().timestamp_millis();
-        if list.iter().any(|i| !i.pinned && i.kind != "note" && now - i.at > MAX_AGE_MS) {
+        let waiting = wait().on();
+        if waiting {
+            let back = settle(&d, &mut list, &mut wait());
+            if back {
+                commit(&app, &mut list); // the index is free again: the old items come back
+            }
+        } else if list.iter().any(|i| !i.pinned && i.kind != "note" && now - i.at > MAX_AGE_MS) {
             commit(&app, &mut list);
         }
     }
@@ -277,10 +450,7 @@ pub fn shelf_list(app: AppHandle) -> Vec<ItemView> {
 pub fn shelf_delete(app: AppHandle, id: String) -> Result<(), String> {
     let d = dir(&app)?;
     let mut list = items(&app);
-    let pos = list.iter().position(|i| i.id == id).ok_or("That item is gone.")?;
-    let gone = list.remove(pos);
-    remove_files(&d, &gone);
-    save_index(&d, &list);
+    delete_in(&d, &mut list, &mut wait(), &id)?;
     let _ = app.emit("shelf", ());
     Ok(())
 }
@@ -289,8 +459,12 @@ pub fn shelf_delete(app: AppHandle, id: String) -> Result<(), String> {
 pub fn shelf_pin(app: AppHandle, id: String, on: bool) -> Result<(), String> {
     let d = dir(&app)?;
     let mut list = items(&app);
-    list.iter_mut().find(|i| i.id == id).ok_or("That item is gone.")?.pinned = on;
-    save_index(&d, &list);
+    let readable = settle(&d, &mut list, &mut wait());
+    let found = list.iter_mut().find(|i| i.id == id).map(|i| i.pinned = on);
+    if readable {
+        wait().unsaved = !save_index(&d, &list); // also without the item: what settle() just merged must be written
+    }
+    found.ok_or("That item is gone.")?;
     let _ = app.emit("shelf", ());
     Ok(())
 }
@@ -374,12 +548,180 @@ mod tests {
         std::fs::create_dir_all(&d).unwrap();
         let list = vec![it("a", 5, 10, true, "shot")];
         save_index(&d, &list);
-        assert_eq!(load_index(&d), list);
+        let mut w = Wait::default();
+        assert_eq!(load_index(&d, &mut w), Some(list));
         std::fs::write(d.join("index.json"), "{ not json").unwrap();
-        assert!(load_index(&d).is_empty());
+        assert!(load_index(&d, &mut w).is_none() && !w.on());
         assert!(d.join("index.json.bak").is_file());
         assert!(!d.join("index.json").exists());
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// A temp folder with "a" (picture and thumbnail) and an index that lists it.
+    fn shelf_with_a(name: &str) -> (PathBuf, PathBuf, String) {
+        let root = std::env::temp_dir().join(format!("mimi-shelf-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let d = root.join("shelf");
+        std::fs::create_dir_all(&d).unwrap();
+        for f in ["a.png", "a.t.jpg"] {
+            std::fs::write(d.join(f), "x").unwrap();
+        }
+        let index = serde_json::to_string(&Index { v: 1, items: vec![it("a", 4_102_444_800_000, 1, false, "shot")] }).unwrap();
+        std::fs::write(d.join("index.json"), &index).unwrap();
+        (root, d, index)
+    }
+
+    fn note(id: &str) -> Item {
+        let mut n = it(id, 4_102_444_800_000, 0, false, "note");
+        n.file = String::new();
+        n
+    }
+
+    fn ids(list: &[Item]) -> Vec<&str> {
+        list.iter().map(|i| i.id.as_str()).collect()
+    }
+
+    #[cfg(windows)]
+    fn hold(p: &Path) -> std::fs::File {
+        use std::os::windows::fs::OpenOptionsExt;
+        std::fs::OpenOptions::new().read(true).share_mode(0).open(p).unwrap()
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_locked_index_is_not_an_empty_shelf() {
+        use std::io::Read;
+        let (root, d, index) = shelf_with_a("locked");
+        let mut lock = hold(&d.join("index.json"));
+        let mut w = Wait::default();
+        let mut list = open(None, &d, &mut w).unwrap_or_default();
+        assert!(d.join("a.t.jpg").exists(), "the thumbnail of an unread item is not swept");
+        list.insert(0, note("n"));
+        commit_to(&d, &mut list, &mut w);
+        let mut held = String::new();
+        lock.read_to_string(&mut held).unwrap();
+        assert_eq!(held, index, "nothing was written over the locked index");
+        drop(lock);
+        commit_to(&d, &mut list, &mut w);
+        assert_eq!(ids(&list), ["n", "a"]);
+        assert_eq!(load_index(&d, &mut w).map(|l| l.len()), Some(2));
+        assert!(!d.join("index.json.bak").exists());
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn a_damaged_index_keeps_its_thumbnails() {
+        let (root, d, _) = shelf_with_a("damaged");
+        let old: &[u8] = b"{\"items\":[\xff";
+        std::fs::write(d.join("index.json"), old).unwrap();
+        let mut w = Wait::default();
+        let mut list = open(None, &d, &mut w).unwrap_or_default();
+        assert!(d.join("a.t.jpg").exists(), "not swept at this start");
+        list.push(note("n"));
+        commit_to(&d, &mut list, &mut w);
+        assert_eq!(std::fs::read(d.join("index.json.bak")).unwrap(), old);
+        open(None, &d, &mut Wait::default());
+        assert!(d.join("a.t.jpg").exists(), "not swept at the next start either");
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    /// The old Roaming folder is `old`, the new local one `new`.
+    #[cfg(windows)]
+    fn held_during_the_move(name: &str, held: &str) {
+        let (root, old, _) = shelf_with_a(name);
+        let new = root.join("local");
+        std::fs::create_dir_all(&new).unwrap();
+        let lock = hold(&old.join(held));
+        let mut w = Wait::default();
+        let mut list = open(Some(&old), &new, &mut w).unwrap_or_default();
+        list.insert(0, note("n"));
+        commit_to(&new, &mut list, &mut w);
+        assert!(!new.join("index.json").exists(), "no new index blocks the move while {held} is held");
+        drop(lock);
+        commit_to(&new, &mut list, &mut w);
+        assert_eq!(ids(&list), ["n", "a"]);
+        assert!(new.join("a.png").is_file() && new.join("a.t.jpg").is_file() && !old.join("index.json").exists());
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_file_the_list_does_not_name_does_not_block_the_move() {
+        let (root, old, _) = shelf_with_a("move-unlisted");
+        let new = root.join("local");
+        std::fs::write(old.join("left.tmp"), "x").unwrap();
+        let lock = hold(&old.join("left.tmp"));
+        let mut w = Wait::default();
+        let list = open(Some(&old), &new, &mut w).unwrap_or_default();
+        assert_eq!(ids(&list), ["a"]);
+        assert!(!w.on() && new.join("index.json").is_file());
+        drop(lock);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_held_old_index_is_not_lost_in_the_move() {
+        held_during_the_move("move-index", "index.json");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_held_picture_keeps_its_item_in_the_move() {
+        held_during_the_move("move-picture", "a.png");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_delete_that_could_not_be_saved_is_written_later() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let (root, d, _) = shelf_with_a("unsaved");
+        let mut w = Wait::default();
+        let mut list = open(None, &d, &mut w).unwrap_or_default();
+        // Held after a good load: others may read it, not replace it.
+        let lock = std::fs::OpenOptions::new().read(true).share_mode(1).open(d.join("index.json")).unwrap();
+        delete_in(&d, &mut list, &mut w, "a").unwrap();
+        assert!(w.unsaved);
+        drop(lock);
+        commit_to(&d, &mut list, &mut w);
+        assert!(!w.unsaved);
+        assert_eq!(load_index(&d, &mut w).map(|l| l.len()), Some(0));
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    /// The old code removed the files too, but its next save then dropped the held item "a".
+    #[cfg(windows)]
+    #[test]
+    fn a_delete_while_the_index_is_held_is_final() {
+        let (root, d, _) = shelf_with_a("delete");
+        let lock = hold(&d.join("index.json"));
+        let mut w = Wait::default();
+        open(None, &d, &mut w);
+        for f in ["b.png", "b.t.jpg"] {
+            std::fs::write(d.join(f), "x").unwrap();
+        }
+        let mut list = vec![it("b", 4_102_444_800_000, 1, false, "shot")];
+        delete_in(&d, &mut list, &mut w, "b").unwrap();
+        assert!(!d.join("b.png").exists() && !d.join("b.t.jpg").exists(), "the files are gone");
+        drop(lock);
+        commit_to(&d, &mut list, &mut w);
+        assert_eq!(ids(&list), ["a"], "it does not come back");
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    /// A listed file whose name looks like a thumbnail (an older phone upload, a converted "x.t.png") is not swept.
+    #[test]
+    fn sweep_keeps_listed_files() {
+        let d = std::env::temp_dir().join(format!("mimi-shelf-sweep-{}", new_id()));
+        std::fs::create_dir_all(&d).unwrap();
+        for f in ["Phone x.t.jpg", "orphan.t.jpg"] {
+            std::fs::write(d.join(f), "x").unwrap();
+        }
+        let mut item = it("a", 5, 1, false, "file");
+        item.file = "Phone x.t.jpg".into();
+        sweep(&d, &[item]);
+        assert!(d.join("Phone x.t.jpg").is_file() && !d.join("orphan.t.jpg").exists());
+        let _ = std::fs::remove_dir_all(d);
     }
 
     #[test]
@@ -416,7 +758,7 @@ mod tests {
         std::fs::write(old.join("a.png"), b"png").unwrap();
         std::fs::write(old.join("a.t.jpg"), b"jpg").unwrap();
         assert!(migrate(&old, &new));
-        assert_eq!(load_index(&new), list, "pins and notes kept");
+        assert_eq!(load_index(&new, &mut Wait::default()), Some(list), "pins and notes kept");
         assert!(new.join("a.png").is_file() && new.join("a.t.jpg").is_file());
         assert!(!old.exists(), "empty old folder removed");
         assert!(!migrate(&old, &new), "second run does nothing");

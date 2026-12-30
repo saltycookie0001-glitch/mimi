@@ -16,6 +16,7 @@ import * as shelf from "./shelf";
 import * as ask from "./ask";
 import * as gcal from "./gcal";
 import * as kiln from "./kiln";
+import * as today from "./today";
 import * as sounds from "./sounds";
 import { shouldTuckOnRelease } from "./tuck-rule";
 import * as press from "./press";
@@ -36,6 +37,7 @@ export function closeMimi() {
   ask.setActive(false);
   gcal.setActive(false);
   kiln.setActive(false);
+  today.setActive(false);
   convert.leftPick();
   alarm.closePanel(false);
   render();

@@ -188,7 +188,7 @@ pub fn feed(now: &Option<MediaInfo>) {
 fn save(d: &Data) {
     let Some(path) = PATH.get() else { return };
     let tmp = path.with_extension("tmp");
-    if serde_json::to_string(d).ok().is_some_and(|j| std::fs::write(&tmp, j).is_ok()) {
+    if serde_json::to_string(d).ok().is_some_and(|j| crate::datafile::write_synced(&tmp, j.as_bytes()).is_ok()) {
         let _ = std::fs::rename(&tmp, path);
     }
 }

@@ -1,6 +1,6 @@
 [package]
 name = "mimi"
-version = "1.1.0"
+version = "1.2.0"
 description = "Mimi, a Dynamic Island with eyes for Windows"
 authors = ["Mimi contributors"]
 edition = "2024"
@@ -17,6 +17,8 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 [features]
 # Keeps the MIMI_* environment test hooks in a release build (CDP checks). Never ship with it.
 testhooks = []
+# The owner's trial copy (mimi-1.2-trial): own credential names, no Run key, no update. Build only with its config overlay.
+trial = []
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }

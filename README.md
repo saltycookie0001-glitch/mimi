@@ -14,7 +14,7 @@ Built with Tauri 2, TypeScript (Vite, Bun) and Rust.
 
 Get `Mimi_x.y.z_x64-setup.exe` from [Releases](https://github.com/saltycookie0001-glitch/mimi/releases/latest) and run it. Mimi starts with Windows by default; turn this off in the tray menu ("Start with Windows").
 
-**Old version? Install 1.1 by hand.** Mimi 0.3.1 and older cannot update to 1.0 by themselves. Download [Mimi_1.1.0_x64-setup.exe](https://github.com/saltycookie0001-glitch/mimi/releases/download/v1.1.0/Mimi_1.1.0_x64-setup.exe) (direct link) and run it over your old Mimi. Your alarms and settings stay. After that, updates work by themselves.
+**Old version? Install 1.2 by hand.** Mimi 0.3.1 and older cannot update to 1.0 or newer by themselves. Download [Mimi_1.2.0_x64-setup.exe](https://github.com/saltycookie0001-glitch/mimi/releases/download/v1.2.0/Mimi_1.2.0_x64-setup.exe) (direct link) and run it over your old Mimi. Your alarms and settings stay. After that, updates work by themselves.
 
 The installer is not code-signed, so Windows SmartScreen may say "Windows protected your PC". Click **More info**, then **Run anyway**. Each release lists the file's SHA-256, so you can check the download with `Get-FileHash`.
 
@@ -23,6 +23,8 @@ The installer is not code-signed, so Windows SmartScreen may say "Windows protec
 **Greeting voice:** Mimi says hello when Windows starts ("Good morning!", "Good afternoon!", "Good evening!"), and introduces herself the very first time. Turn it off in the tray menu or in Settings ("Greeting voice"). The greeting is an AI voice (Google Gemini, voice "Sulafat"), not a recording of a person. It speaks English, Russian and Azerbaijani, in the language of the app. The Settings line says "AI voice".
 
 **Kiln:** every focus session can give Mimi a new piece to wear (a beret, a hat and more). Open the Kiln from the main menu to see your pieces and your streak.
+
+**Today:** a small to-do list. Open it from the main menu or press Ctrl+Alt+T. Type one line, like "call Aysel tomorrow 3pm"; Mimi reads the day and time. A task reminder is silent.
 
 **File converter:** needs no Python. Most picture conversions (png, jpg, gif, bmp, tiff, ico, avif, pdf) run inside Mimi and need no extra tool. For other files, the first time you convert a type, Mimi offers to install the free tools it needs (Pandoc, LibreOffice, ImageMagick or FFmpeg) with winget. LibreOffice is large (about 350 MB) and Windows may ask for permission.
 
@@ -43,7 +45,7 @@ winget install JohnMacFarlane.Pandoc TheDocumentFoundation.LibreOffice ImageMagi
 
 ## Privacy
 
-Mimi stores its settings only on your PC, in `%APPDATA%\com.mimi.island\` (Spotify login, alarms, calendar address). Nothing is sent anywhere except:
+Mimi stores its settings only on your PC, in `%APPDATA%\com.mimi.island\` (Spotify login, alarms, calendar address, to-do list, settings choices). Nothing is sent anywhere except:
 
 - LRCLIB gets the song title and artist, to find lyrics
 - Spotify gets requests only when you connect your account

@@ -26,7 +26,7 @@ pub(crate) fn random(n: usize) -> Result<String, String> {
 }
 
 pub(super) async fn login(app: &AppHandle, sp: &Spotify) -> Result<(), String> {
-    let mut cfg = load(app);
+    let mut cfg = load(app)?;
     let client_id = cfg.client_id.trim().to_string();
     if client_id.is_empty() {
         // No Spotify app yet: Mimi shows its setup panel (spotify-setup.ts), also for the tray item.

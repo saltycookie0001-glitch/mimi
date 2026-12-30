@@ -35,6 +35,7 @@ import "./styles/alarm-ring.css";
 import "./styles/look.css";
 import "./styles/kiln.css";
 import "./styles/kiln-reward.css";
+import "./styles/today.css";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import * as spotify from "./spotify";
@@ -60,6 +61,7 @@ import * as gcal from "./gcal";
 import * as settings from "./settings";
 import * as sysmon from "./sysmon";
 import * as kiln from "./kiln";
+import * as today from "./today";
 import * as warmup from "./warmup";
 import { createShow } from "./panel-show";
 import * as update from "./update";
@@ -95,6 +97,7 @@ import * as weatherSettings from "./weather-settings";
 import { pressMenuKey, pressMusicTile } from "./menu-rule";
 import { HOME_BACKS } from "./back-rule";
 import { coversForNote, coversToClose } from "./cover-rule";
+import * as prefsExport from "./prefs-export";
 
 const mimi = $("#mimi"), face = $(".face"), faceWrap = $(".face-wrap");
 const mini = $("#mini"), card = $("#card");
@@ -102,7 +105,7 @@ const mMusic = $("#m-music"), mSpot = $("#m-spot"); // main menu tiles
 // Which element each mode shows, and its CSS display.
 const PANELS: [Mode, HTMLElement, string][] = [
   ["mini", mini, "flex"], ["card", card, "block"], ["home", $("#home"), "block"],
-  ["alarms", $("#alarms"), "block"], ["update", $("#upd"), "flex"], ["spotify", $("#spot"), "block"], ["spsetup", $("#sp-setup"), "block"], ["settings", $("#settings"), "block"], ["convert", $("#conv"), "block"], ["chew", $("#chew"), "flex"], ["notice", $("#notice"), "flex"], ["ring", $("#ring"), "flex"], ["shelf", $("#shelf"), "block"], ["tour", $("#tour"), "flex"], ["ask", $("#ask"), "block"], ["gcal", $("#gcal"), "block"], ["sysmon", $("#sysmon"), "block"], ["kiln", $("#kiln"), "flex"],
+  ["alarms", $("#alarms"), "block"], ["update", $("#upd"), "flex"], ["spotify", $("#spot"), "block"], ["spsetup", $("#sp-setup"), "block"], ["settings", $("#settings"), "block"], ["convert", $("#conv"), "block"], ["chew", $("#chew"), "flex"], ["notice", $("#notice"), "flex"], ["ring", $("#ring"), "flex"], ["shelf", $("#shelf"), "block"], ["tour", $("#tour"), "flex"], ["ask", $("#ask"), "block"], ["gcal", $("#gcal"), "block"], ["sysmon", $("#sysmon"), "block"], ["kiln", $("#kiln"), "flex"], ["today", $("#today"), "flex"],
 ];
 
 const panelShow = createShow({ raf: (f) => requestAnimationFrame(f), caf: (n) => cancelAnimationFrame(n), set: (f, ms) => window.setTimeout(f, ms), clr: (n) => clearTimeout(n) });
@@ -128,7 +131,7 @@ function render() {
   mimi.style.setProperty("--eh", size.h < parseFloat(mimi.style.height) ? "var(--settle)" : "var(--spring)");
   mimi.style.width = size.w + "px";
   mimi.style.height = size.h + "px";
-  mimi.classList.toggle("card", next === "card" || next === "alarms" || next === "ring" || next === "spotify" || next === "convert" || next === "home" || next === "spsetup" || next === "settings" || next === "shelf" || next === "tour" || next === "ask" || next === "gcal" || next === "sysmon" || next === "update" || next === "kiln");
+  mimi.classList.toggle("card", next === "card" || next === "alarms" || next === "ring" || next === "spotify" || next === "convert" || next === "home" || next === "spsetup" || next === "settings" || next === "shelf" || next === "tour" || next === "ask" || next === "gcal" || next === "sysmon" || next === "update" || next === "kiln" || next === "today");
   mimi.dataset.mode = next; // CSS hooks for one panel (music.css, strip.css)
   mimi.classList.toggle("hov", S.hovered); // hover keys on the strip
   if (next === "mini") strip.paint(S.mode === "mini");
@@ -142,10 +145,10 @@ function render() {
   mimi.style.justifyContent = next === "idle" || next === "sleep" || next === "gulp" || next === "ticket" ? "center" : "flex-start";
   const go = next === "notice" && alarm.noticeStage() === "go";
   const pcm = pcmood.mood(next, !!S.media?.playing); // also sets the hover text
-  setMood(yawn.mood() || ((next === "update" || (next === "mini" && strip.kind() === "update")) ? updateFlow.mood() : "") || convert.mood(next) || (next === "kiln" ? kiln.mood() : "") || (next === "ask" ? (ask.waitingNow() ? "m-focused" : "m-happy") : "") || (breaktime.active() && next === "notice" ? "m-slowblink" : next === "shelf" || next === "tour" ? "m-happy" : next === "ring" || (next === "notice" && !go) ? "m-surprised" : go ? "m-happy" : next === "alarms" ? "m-focused"
-    : pet.petting() ? "m-happy" : next === "sleep" ? (pcm || "m-sleepy") : next === "card" && !S.media ? "m-sleepy" : focus.running() ? "m-focused" : S.media?.playing ? "m-happy" : pcm));
+  setMood(yawn.mood() || ((next === "update" || (next === "mini" && strip.kind() === "update")) ? updateFlow.mood() : "") || convert.mood(next) || (next === "kiln" ? kiln.mood() : "") || (next === "today" ? today.mood() : "") || (next === "ask" ? (ask.waitingNow() ? "m-focused" : "m-happy") : "") || (breaktime.active() && next === "notice" ? "m-slowblink" : next === "shelf" || next === "tour" ? "m-happy" : next === "ring" || (next === "notice" && !go) ? "m-surprised" : go ? "m-happy" : next === "alarms" || (next === "mini" && strip.kind() === "alarm") ? ""
+    : pet.petting() ? "m-happy" : next === "sleep" ? (pcm || "m-sleepy") : next === "card" && !S.media ? "m-sleepy" : focus.running() ? "" : S.media?.playing ? "m-happy" : pcm));
   faceWrap.classList.toggle("bob", !!S.media?.playing);
-  eyes.update(next); // the eye job (meters, gauge, timer, volume, ring) overrides the mood shapes while it is active
+  eyes.update(next); // the eye job (meters, volume, ring) overrides the mood shapes while it is active
   fx.update(); // rain, snow and confetti start or stop with the island state
   if (next !== S.mode) {
     if ((next === "card" || next === "mini") && S.media?.playing) refreshPosition(); // the stored position can be old
@@ -168,7 +171,7 @@ function render() {
     // or the window can keep catching clicks under a cursor that is now outside Mimi.
     setTimeout(checkHover, 650); // after the .55 s size transition in styles.css
     const cardChanged = (S.mode === "card") !== (next === "card");
-    const leftSpot = S.mode === "spotify", leftSetup = S.mode === "spsetup" && next !== "spsetup", leftSettings = S.mode === "settings" && next !== "settings" && next !== "spsetup" && next !== "gcal", leftGcal = S.mode === "gcal" && next !== "gcal", leftShelf = S.mode === "shelf" && next !== "shelf", leftAsk = askCloses(S.mode, next, ask.active()), resumeAsk = next === "ask" && (S.mode === "ring" || S.mode === "notice"), leftSysmon = S.mode === "sysmon" && next !== "sysmon", leftKiln = kiln.active() && next !== "kiln" && next !== "notice" && next !== "ring"; // a notice or a ring only covers the Kiln
+    const leftSpot = S.mode === "spotify", leftSetup = S.mode === "spsetup" && next !== "spsetup", leftSettings = S.mode === "settings" && next !== "settings" && next !== "spsetup" && next !== "gcal", leftGcal = S.mode === "gcal" && next !== "gcal", leftShelf = S.mode === "shelf" && next !== "shelf", leftAsk = askCloses(S.mode, next, ask.active()), resumeAsk = next === "ask" && (S.mode === "ring" || S.mode === "notice"), leftSysmon = S.mode === "sysmon" && next !== "sysmon", leftKiln = kiln.active() && next !== "kiln" && next !== "notice" && next !== "ring", leftToday = today.active() && next !== "today" && next !== "notice" && next !== "ring"; // a notice or a ring only covers the Kiln
     S.mode = next;
     if (leftSpot) spotmod.setActive(false); // Mimi closed or showed something else
     if (leftSetup) spsetup.setActive(false);
@@ -179,6 +182,8 @@ function render() {
     if (resumeAsk) ask.resume();
     if (leftSysmon) sysmon.setActive(false);
     if (leftKiln) kiln.setActive(false);
+    if (leftToday) today.setActive(false);
+    if (next === "today") today.shown();
     if (kiln.active() && (next === "notice" || next === "ring")) kiln.covered();
     if (next === "kiln") kiln.shown(); // after a notice too: the reward scene plays from its start
     if (leftGcal) gcal.setActive(false);
@@ -229,7 +234,7 @@ listen<{ x: number; y: number }>("cursor", ({ payload: { x, y } }) => {
   if (!glance.active() && !eyes.glancingAtKey()) look(x, y); // the eyes first look at a window that just opened
   S.lastCur = { x, y };
   checkHover();
-  if (S.hovered && !S.tucked && S.mode !== "card" && S.mode !== "alarms" && S.mode !== "ring" && S.mode !== "spotify" && S.mode !== "spsetup" && S.mode !== "settings" && S.mode !== "convert" && S.mode !== "shelf" && S.mode !== "tour" && S.mode !== "ask" && S.mode !== "gcal" && S.mode !== "sysmon" && S.mode !== "kiln" && S.mode !== "update") pet.stroke(x);
+  if (S.hovered && !S.tucked && S.mode !== "card" && S.mode !== "alarms" && S.mode !== "ring" && S.mode !== "spotify" && S.mode !== "spsetup" && S.mode !== "settings" && S.mode !== "convert" && S.mode !== "shelf" && S.mode !== "tour" && S.mode !== "ask" && S.mode !== "gcal" && S.mode !== "sysmon" && S.mode !== "kiln" && S.mode !== "today" && S.mode !== "update") pet.stroke(x);
 });
 
 let posAsk = 0, posBusy = false, posAt = -1e9;
@@ -337,6 +342,7 @@ $("#home-set").addEventListener("click", (e) => { settings.setActive(true); if (
 shelf.init({ layout: render, open: () => {
   if (S.tucked) gesture.setTucked(false);
   S.open = true;
+  if (today.active()) today.handOff(); // Today would hide the note field (layout.ts puts it first)
   for (const c of coversForNote({ settings: settings.active(), update: updateFlow.panelShown() })) { if (c === "update") updateFlow.yieldPanel(); else settings.setActive(false); } // the note field must not be hidden under Settings or the update panel
 }, checkHover, hovered: () => S.hovered, close: gesture.closeMimi, mode: () => S.mode });
 $("#m-shelf").addEventListener("click", () => shelf.setActive(true));
@@ -370,6 +376,19 @@ fx.init();
 glance.init({ look, cursor: () => S.lastCur, calm: () => !S.tucked && !S.hovered && (S.mode === "idle" || S.mode === "sleep" || S.mode === "mini") });
 focus.init(render);
 kiln.init({ layout: render, open: () => { S.open = true; } });
+today.init({
+  layout: render,
+  open: () => { if (S.tucked) gesture.setTucked(false); S.open = true; },
+  // Ctrl+Alt+T: Today comes to the front. What sits above it in layout.ts closes (a ringing alarm and the first-start tips stay: the hotkey then does nothing).
+  blocked: () => alarm.view() === "ring" || tour.active(),
+  reveal: () => {
+    alarm.parkEdit(); ask.park();
+    for (const c of coversToClose({ ringing: false, alarms: alarm.panelOpen(), spsetup: spsetup.active(), gcal: gcal.active(), convert: convert.mode() === "convert", update: updateFlow.panelShown() })) {
+      if (c === "update") updateFlow.yieldPanel(); else if (c === "alarms") alarm.closePanel(false); else if (c === "spsetup") spsetup.setActive(false); else if (c === "gcal") gcal.setActive(false); else convert.leftPick();
+    }
+    settings.setActive(false); ask.setActive(false); sysmon.setActive(false); kiln.setActive(false); shelf.setActive(false); spotmod.setActive(false);
+  },
+});
 warmup.init(kiln.warmHtml);
 focusSettings.init();
 seasons.init();
@@ -382,3 +401,4 @@ pet.init(render);
 sleep.init();
 render();
 wake();
+prefsExport.init(); // last: a failure here can stop nothing else

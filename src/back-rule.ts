@@ -19,6 +19,8 @@ export const SECTIONS: Section[] = [
   { panel: "upd", key: "#upd-back", mode: "update", esc: "back-key", target: "home", home: true },
   { panel: "sysmon", key: "#sm-back", esc: "own", target: "home", home: true },
   { panel: "kiln", key: "#kl-back", mode: "kiln", esc: "back-key", target: "home", home: true }, // Pieces and Mirror are views inside the Kiln: Back leaves for the menu
+  { panel: "today", key: "#td-back", esc: "own", target: "home", home: true }, // Esc is the panel's own: the first Esc in the input clears the draft, then Back
+  { panel: "today", key: "#td-sback", esc: "own", target: "today" }, // See all returns to Today
   { panel: "gcal", key: "#gc-sback", esc: "own", target: "form, Settings or home", home: true, parent: true },
   { panel: "gcal", key: "#gc-fback", esc: "own", target: "home", home: true },
   { panel: "gcal", key: "#gc-lback", esc: "own", target: "form" },

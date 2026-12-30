@@ -55,6 +55,7 @@ export const enC = {
   "whatsnew.n_1_0_2": "New update screen",
   "whatsnew.n_1_0_3": "New Ask Mimi chat",
   "whatsnew.n_1_1_0": "Kiln, pieces, new voice",
+  "whatsnew.n_1_2_0": "Today list, safer saving",
   "seasons.birthday": "Happy birthday! 🎂",
   "seasons.newyear": "Happy New Year! 🎉",
   "pcmood.busy": "Busy PC: CPU {n}%",

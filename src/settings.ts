@@ -51,12 +51,12 @@ function apply(s: Settings) {
 
 function paint() {
   ver.textContent = version ? `Mimi ${version}` : "";
-  spState.textContent = spotOn ? t("set.connected") : spNote ? ("key" in spNote ? t(spNote.key) : te(spNote.err).slice(0, 70)) : t("set.not_connected");
+  spState.textContent = spNote ? ("key" in spNote ? t(spNote.key) : te(spNote.err).slice(0, 70)) : t(spotOn ? "set.connected" : "set.not_connected");
   spBtn.textContent = spotOn ? t("set.disconnect") : t("ssu.web"); // not connected: "Open in browser" (no setup); the key way is the Advanced row below
   spBtn.classList.toggle("gok", !spotOn); // the main (amber) way
   spKeyRow.hidden = spotOn;
   const n = cal.list.length, rows = calList.children.length;
-  calState.textContent = calMsg || (n ? tp("set.cal_n", n) : cal.connected ? tp(cal.via === "api" ? "set.cal_api" : "set.cal_soon", cal.events) : t("set.not_connected"));
+  calState.textContent = calMsg || (cal.ok && cal.error ? te(cal.error).slice(0, 90) : n ? tp("set.cal_n", n) : cal.connected ? tp(cal.via === "api" ? "set.cal_api" : "set.cal_soon", cal.events) : t("set.not_connected"));
   calBtn.textContent = n ? t("set.add") : t("alarm.connect");
   renderList(calList, cal.list, (e) => { calMsg = te(e).slice(0, 70); paint(); window.setTimeout(() => { calMsg = ""; paint(); }, 4000); });
   advBox.hidden = !adv;
@@ -116,7 +116,7 @@ export function init(h: typeof hooks) {
   }
   // Connected with a key: Disconnect, as before. Not connected: the web player in the browser (Rust opens a fixed address), then press play there.
   spBtn.addEventListener("click", () => {
-    if (spotOn) { invoke("spotify_logout").catch(() => {}); return; }
+    if (spotOn) { invoke("spotify_logout").catch((e) => { spNote = { err: String(e) }; paint(); }); return; } // still connected: say why
     invoke("spotify_web_open").then(() => { spNote = { key: "ssu.press_play" }; paint(); }, (e) => { spNote = { err: String(e) }; paint(); });
   });
   // Advanced: the developer key. Connect asks Rust to log in; with no Spotify app yet, Rust opens the setup panel instead.

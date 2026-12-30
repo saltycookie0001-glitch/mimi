@@ -17,12 +17,14 @@ import * as join from "./join";
 export type { Alarm } from "./alarm-util";
 export type NoticeStage = "soon" | "near" | "go";
 /** A chip button and/or a colour dot on the notice (used by Join, and later features). */
-export type NoticeExtra = { action?: { label: string; run: () => void }; swatch?: string };
-type Notice = { text: string; stage: NoticeStage; until: number; action?: NoticeExtra["action"] };
+export type NoticeAction = { label: string; run: () => void };
+/** actions: up to two chip buttons (Today: Done and "10 min later"); action stays for the one-key notices. */
+export type NoticeExtra = { action?: NoticeAction; actions?: NoticeAction[]; swatch?: string; silent?: boolean };
+type Notice = { text: string; stage: NoticeStage; until: number; actions: NoticeAction[] };
 
 const $ = <T extends HTMLElement>(s: string) => document.querySelector(s) as T;
 const homeNext = $("#home-next"), nText = $("#n-text"), rTitle = $("#r-title"), rSub = $("#r-sub"), rTime = $("#r-time"), rAp = $("#r-ap");
-const nAction = $<HTMLButtonElement>("#n-action"), nSw = $("#n-sw"), rJoin = $<HTMLButtonElement>("#r-join");
+const nAction = $<HTMLButtonElement>("#n-action"), nAction2 = $<HTMLButtonElement>("#n-action2"), nSw = $("#n-sw"), rJoin = $<HTMLButtonElement>("#r-join");
 
 let alarms: Alarm[] = [];
 let ringing: Alarm | null = null;
@@ -69,10 +71,10 @@ function scheduleMarquee() {
 
 /** Also used by status.ts for internet and headphone news. */
 export function showNotice(text: string, stage: NoticeStage, ms = 8000, extra?: NoticeExtra) {
-  notice = { text, stage, until: Date.now() + ms, action: extra?.action };
+  const actions = (extra?.actions ?? (extra?.action ? [extra.action] : [])).slice(0, 2);
+  notice = { text, stage, until: Date.now() + ms, actions };
   setNoticeText(text);
-  nAction.hidden = !extra?.action;
-  nAction.textContent = extra?.action?.label ?? "";
+  for (const [i, b] of [nAction, nAction2].entries()) { b.hidden = !actions[i]; b.textContent = actions[i]?.label ?? ""; }
   nSw.hidden = !extra?.swatch;
   if (extra?.swatch) nSw.style.background = extra.swatch;
   clearTimeout(noticeTimer);
@@ -127,7 +129,9 @@ function stopRing() {
 }
 
 // ---- panel ----
-export function openPanel() { panel = true; edit.close(); onLayout(); }
+export function openPanel() { panel = true; if (!edit.unpark()) edit.close(); onLayout(); }
+/** Ctrl+Alt+T: an open alarm form is kept in memory before the panel closes. */
+export const parkEdit = () => edit.park();
 function back(text?: string) { if (text) list.say(text); renderAll(); onLayout(); }
 $("#home-alarm").addEventListener("click", openPanel);
 $("#c-alarm").addEventListener("click", openPanel);
@@ -142,9 +146,9 @@ document.addEventListener("keydown", (e) => {
   $(edit.active() ? "#al-eback" : "#al-back").click(); // the same keys as a click: the editor cancels with finish(), the list goes Home
 });
 $("#notice").addEventListener("click", (e) => {
-  const n = notice;
-  if (n?.action && (e.target as Element).closest("#n-action")) {
-    n.action.run();
+  const n = notice, i = ["n-action", "n-action2"].indexOf((e.target as Element).closest("#n-action, #n-action2")?.id ?? "");
+  if (n && i >= 0 && n.actions[i]) {
+    n.actions[i].run();
     if (notice !== n) return; // the action showed its own notice
   }
   notice = null;

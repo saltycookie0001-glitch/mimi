@@ -30,7 +30,7 @@ pub fn set_at(target: &str, key: &str, max: usize) -> Result<(), String> {
     if key.is_empty() || key.len() > max || !key.bytes().all(|b| (0x21..=0x7e).contains(&b)) {
         return Err("The value looks wrong.".into());
     }
-    let (mut target, mut user) = (wide(target), wide("Mimi"));
+    let (mut target, mut user) = (wide(&crate::trial::target(target)), wide("Mimi"));
     let mut blob = key.as_bytes().to_vec();
     let cred = CREDENTIALW {
         Type: CRED_TYPE_GENERIC,
@@ -54,7 +54,7 @@ pub fn get() -> Option<String> {
 
 /// The value saved under `target`, or None.
 pub fn get_at(target: &str, max: usize) -> Option<String> {
-    let target = wide(target);
+    let target = wide(&crate::trial::target(target));
     let mut out: *mut CREDENTIALW = std::ptr::null_mut();
     // SAFETY: Windows fills `out` with a block that CredFree releases; the blob is copied before that.
     unsafe {
@@ -79,7 +79,7 @@ pub fn present() -> bool {
 }
 
 pub fn present_at(target: &str) -> bool {
-    let target = wide(target);
+    let target = wide(&crate::trial::target(target));
     let mut out: *mut CREDENTIALW = std::ptr::null_mut();
     // SAFETY: Windows fills `out` on success; it is freed at once, unread.
     unsafe {
@@ -97,7 +97,7 @@ pub fn clear() -> Result<(), String> {
 }
 
 pub fn clear_at(target: &str) -> Result<(), String> {
-    let target = wide(target);
+    let target = wide(&crate::trial::target(target));
     // SAFETY: plain call.
     match unsafe { CredDeleteW(PCWSTR(target.as_ptr()), CRED_TYPE_GENERIC, None) } {
         Err(e) if e.code() != ERROR_NOT_FOUND.to_hresult() => Err("Windows could not remove the saved key.".into()),

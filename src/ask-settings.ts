@@ -72,7 +72,7 @@ export function init(h: { layout: () => void }) {
   for (const el of [base, model, key]) el.addEventListener("keydown", (e) => { if (e.key === "Enter") { el.blur(); save(); } });
   $("#st-ak-save").addEventListener("click", save);
   keyX.addEventListener("click", () => { invoke("ask_key_clear").then(() => { keySaved = false; say(t("ask.key_removed")); paint(); }, (e) => say(te(e).slice(0, 80))); });
-  $("#st-ak-reset").addEventListener("click", () => { invoke("ask_reset").then(async () => { key.value = ""; await load(); say(t("ask.back_default")); }, (e) => say(te(e).slice(0, 80))); });
+  $("#st-ak-reset").addEventListener("click", () => { invoke("ask_reset").then(async () => { key.value = ""; await load(); say(t("ask.back_default")); }, async (e) => { if (String(e).startsWith("The Ask Mimi settings file")) keySaved = false; await load(); say(te(e).slice(0, 80)); }); });
   void listen<AskStatus>("ask-status", ({ payload }) => { status = payload; paint(); });
   invoke<AskStatus>("ask_status").then((s) => { status = s; paint(); }, () => {});
   invoke<Shown>("ask_config").then((s) => { keySaved = s.key_saved; paint(); }, () => {});

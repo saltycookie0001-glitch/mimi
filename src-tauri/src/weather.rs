@@ -254,7 +254,7 @@ pub fn weather_set(app: AppHandle, lat: f64, lon: f64, name: String, unit: Strin
         std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     }
     let tmp = path.with_extension("tmp");
-    std::fs::write(&tmp, serde_json::to_string(&p).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+    crate::datafile::write_synced(&tmp, serde_json::to_string(&p).map_err(|e| e.to_string())?.as_bytes()).map_err(|e| e.to_string())?;
     std::fs::rename(&tmp, path).map_err(|e| e.to_string())?;
     *LAST.lock().unwrap_or_else(|e| e.into_inner()) = None;
     publish(&app, None); // the old city must not stay on the chip while the new one loads

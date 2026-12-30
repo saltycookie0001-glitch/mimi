@@ -78,3 +78,12 @@ test("3b/4/5: yawn reduced keeps the transform; the fade waits for a frame; a ha
 test("8: the focus bar moves 1 s linear on a 1 s tick", () => {
   expect(src("src/styles/focus.css")).toContain("transition: transform 1s linear;");
 });
+
+test("Today uses the same panel rules as 1.1: in the PANELS list (rAF + 40 ms fade, settle curve) and in the hidden warm-up (ids removed, inert)", () => {
+  const m = src("src/main.ts"), w = src("src/warmup.ts");
+  expect(m).toMatch(/\["today", \$\("#today"\), "[a-z]+"\]/);
+  expect(w).toContain('"#today"');
+  expect(w).toContain('removeAttribute("id")');
+  expect(w).toContain("w.inert = true");
+  expect(src("src/styles.css")).toMatch(/\.panel \{ transition: none; \}/);
+});

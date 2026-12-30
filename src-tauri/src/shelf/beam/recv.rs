@@ -47,9 +47,10 @@ pub fn sanitise(raw: &str) -> Option<String> {
         stem.insert(0, '_');
     }
     let name = if ext.is_empty() { stem } else { format!("{stem}.{ext}") };
-    // Names the shelf keeps for itself.
+    // Names the shelf keeps for itself: "<id>.t.jpg" is a thumbnail, so "x.t.jpg" becomes "x_t.jpg".
     let l = name.to_ascii_lowercase();
-    Some(if l.starts_with("index.json") || l.ends_with(".t.jpg") { format!("Phone {name}") } else { name })
+    let name = if l.ends_with(".t.jpg") { format!("{}_t{}", &name[..name.len() - 6], &name[name.len() - 4..]) } else { name };
+    Some(if l.starts_with("index.json") { format!("Phone {name}") } else { name })
 }
 
 /// Creates an empty file for the final name (name, then "name (2).ext" ... like shelf.rs add_image). The part file is renamed over it.
@@ -206,7 +207,8 @@ mod tests {
             ("/", None),
             ("\u{412}\u{430}\u{43d}\u{44f}.png", Some("\u{412}\u{430}\u{43d}\u{44f}.png".into())),
             ("index.json", Some("Phone index.json".into())),
-            ("a.t.jpg", Some("Phone a.t.jpg".into())),
+            ("a.t.jpg", Some("a_t.jpg".into())),
+            ("x.T.JPG", Some("x_t.JPG".into())),
             (".beam-1.part", Some("beam-1.part".into())),
             (".gitignore", Some("gitignore".into())),
         ];

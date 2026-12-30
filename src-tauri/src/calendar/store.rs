@@ -5,6 +5,7 @@
 use super::link::{self, MAX_LEN};
 use super::CalEvent;
 use crate::ask::cred;
+use crate::datafile::{self, Fail};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
@@ -38,7 +39,7 @@ pub fn init(dir: PathBuf) {
     let _ = DIR.set(dir);
 }
 
-fn file(name: &str) -> Option<PathBuf> {
+pub(super) fn file(name: &str) -> Option<PathBuf> {
     DIR.get().map(|d| d.join(name))
 }
 
@@ -50,17 +51,24 @@ pub fn load() -> Config {
 /// and the reader must keep the alarms).
 pub fn load_checked() -> Result<Config, String> {
     let Some(p) = file("calendar.json") else { return Ok(Config::default()) };
-    read_config(&p).or_else(|e| {
-        // Damaged main file: the last good copy (read only here; the next change saves it back).
+    load_from(&p)
+}
+
+const DAMAGED: &str = "The calendar list file is damaged.";
+
+fn load_from(p: &std::path::Path) -> Result<Config, String> {
+    read_config(p).or_else(|e| {
+        // Damaged main file: the last good copy (read only here; the next change saves it back). A held file may be newer: no copy.
         let bak = p.with_extension("json.bak");
-        if bak.exists() { read_config(&bak).map_err(|_| e) } else { Err(e) }
+        if e == DAMAGED && bak.exists() { read_config(&bak).map_err(|_| e) } else { Err(e) }
     })
 }
 
 fn read_config(p: &std::path::Path) -> Result<Config, String> {
     match std::fs::read_to_string(p) {
-        Ok(t) => serde_json::from_str(&t).map_err(|_| "The calendar list file is damaged.".to_string()),
+        Ok(t) => serde_json::from_str(&t).map_err(|_| DAMAGED.to_string()),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Config::default()),
+        Err(e) if e.kind() == std::io::ErrorKind::InvalidData => Err(DAMAGED.into()), // not UTF-8
         Err(_) => Err("The calendar list file could not be read.".into()),
     }
 }
@@ -86,9 +94,17 @@ fn backup(p: &std::path::Path) {
 }
 
 fn save(c: &Config) -> Result<(), String> {
-    let p = file("calendar.json").ok_or("no config folder")?;
-    backup(&p);
-    atomic_write(&p, &serde_json::to_string_pretty(c).map_err(|e| e.to_string())?)
+    save_to(&file("calendar.json").ok_or("no config folder")?, c)
+}
+
+fn save_to(p: &std::path::Path, c: &Config) -> Result<(), String> {
+    // A damaged file is replaced now: it is kept as .json.bad first (.bak is the last good copy).
+    if read_config(p).is_err_and(|e| e == DAMAGED) {
+        // A copy, not a move: if the write then fails, the main file stays and .bak is still used.
+        std::fs::copy(p, p.with_extension("json.bad")).map_err(|e| e.to_string())?;
+    }
+    backup(p);
+    atomic_write(p, &serde_json::to_string_pretty(c).map_err(|e| e.to_string())?)
 }
 
 /// An old plain-text address that could not be moved yet (shown in the list as a failed calendar).
@@ -190,14 +206,22 @@ pub fn migrate_at_start() {
 
 pub type Cache = HashMap<String, Vec<CalEvent>>;
 
-pub fn load_cache() -> Cache {
-    file("calendar-cache.json").and_then(|p| std::fs::read_to_string(p).ok()).and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
+/// None: the file is there but cannot be read, so it must not be read as empty and saved over.
+pub fn load_cache() -> Option<Cache> {
+    file("calendar-cache.json").map_or_else(|| Some(Cache::new()), |p| load_cache_from(&p))
 }
 
-pub fn save_cache(c: &Cache) {
-    if let Some(p) = file("calendar-cache.json") {
-        let _ = serde_json::to_string(c).map_err(|e| e.to_string()).and_then(|t| atomic_write(&p, &t));
+fn load_cache_from(p: &std::path::Path) -> Option<Cache> {
+    match datafile::read::<Cache>(p) {
+        Ok(c) => Some(c.unwrap_or_default()),
+        Err(Fail::Damaged(_)) => datafile::keep(p).then(Cache::new), // kept as .json.bak before the new save
+        Err(Fail::Held(_)) => None,
     }
+}
+
+/// false: the events on disk are old.
+pub fn save_cache(c: &Cache) -> bool {
+    file("calendar-cache.json").is_some_and(|p| serde_json::to_string(c).map_err(|e| e.to_string()).and_then(|t| atomic_write(&p, &t)).is_ok())
 }
 
 #[cfg(test)]
@@ -211,6 +235,36 @@ mod tests {
 
     fn old(url: &str) -> Config {
         serde_json::from_str(&format!(r#"{{"ical_url":"{url}"}}"#)).unwrap()
+    }
+
+    #[test]
+    fn a_damaged_list_is_kept_before_the_new_save() {
+        let dir = std::env::temp_dir().join(format!("mimi-cal-bad-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let p = dir.join("calendar.json");
+        std::fs::write(&p, "{broken").unwrap();
+        save_to(&p, &Config::default()).unwrap();
+        assert_eq!(std::fs::read_to_string(p.with_extension("json.bad")).unwrap(), "{broken");
+        assert!(read_config(&p).is_ok());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_held_cache_is_not_read_as_empty() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let dir = std::env::temp_dir().join(format!("mimi-cal-cache-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let p = dir.join("calendar-cache.json");
+        std::fs::write(&p, r#"{"api":[{"id":"a","title":"Standup","at":5,"link":""}]}"#).unwrap();
+        let lock = std::fs::OpenOptions::new().read(true).share_mode(2).open(&p).unwrap(); // others may write, but not read
+        assert!(load_cache_from(&p).is_none(), "held is not empty");
+        drop(lock);
+        assert_eq!(load_cache_from(&p).map(|c| c["api"].len()), Some(1));
+        std::fs::write(&p, "{broken").unwrap();
+        assert!(load_cache_from(&p).is_some_and(|c| c.is_empty()));
+        assert_eq!(std::fs::read_to_string(p.with_extension("json.bak")).unwrap(), "{broken");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
@@ -265,6 +319,23 @@ mod tests {
         atomic_write(&p, "{ broken").unwrap();
         assert_eq!(read_config(&bak).unwrap().calendars.len(), 1); // the recovery source is good
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_held_list_is_not_replaced_by_the_older_copy() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let d = std::env::temp_dir().join(format!("mimi-cal-held-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let p = d.join("calendar.json");
+        std::fs::write(&p, "{}").unwrap();
+        std::fs::write(p.with_extension("json.bak"), "{}").unwrap();
+        let lock = std::fs::OpenOptions::new().read(true).share_mode(6).open(&p).unwrap();
+        assert!(load_from(&p).is_err());
+        drop(lock);
+        std::fs::write(&p, "{broken").unwrap();
+        assert!(load_from(&p).is_ok(), "a damaged file still uses the copy");
+        let _ = std::fs::remove_dir_all(d);
     }
 
     #[test]

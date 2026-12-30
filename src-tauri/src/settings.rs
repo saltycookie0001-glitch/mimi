@@ -40,6 +40,9 @@ pub fn settings_set(app: AppHandle, key: String, on: bool) -> Result<Settings, S
             }
         }
         "autostart" => {
+            if crate::trial::ON {
+                return Err("Dev builds do not change Start with Windows.".into()); // the trial is not for Windows startup
+            }
             // A dev build must never put target\debug\mimi.exe into Windows startup.
             if cfg!(debug_assertions) && on {
                 return Err("Dev builds do not change Start with Windows.".into());

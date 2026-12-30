@@ -8,6 +8,7 @@ mod link;
 mod store;
 mod sync;
 pub mod watch;
+mod zones;
 
 pub use ical::CalEvent;
 pub use sync::api_logged_out;

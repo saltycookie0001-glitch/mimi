@@ -6,8 +6,14 @@ const store = (): Store | null => (globalThis as { localStorage?: Store }).local
 export function getStr(key: string, def = ""): string {
   try { return store()?.getItem(KEY + key) ?? def; } catch { return def; }
 }
+// The export for the native Mimi (prefs-export.ts) hears of every write. Nothing happens until it registers.
+let wrote = () => {};
+export const onWrite = (f: () => void) => { wrote = f; };
+/** Call after a write that did not go through setStr. */
+export const written = () => wrote();
 export function setStr(key: string, value: string) {
   try { store()?.setItem(KEY + key, value); } catch { /* private mode or full: the choice is not kept */ }
+  written();
 }
 export function getBool(key: string, def: boolean): boolean {
   const v = getStr(key);

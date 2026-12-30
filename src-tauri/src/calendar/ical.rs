@@ -1,6 +1,7 @@
 //! iCal parsing: events, time zones and repeat rules (RRULE).
 
-use chrono::{Datelike, Local, NaiveDate, NaiveDateTime, TimeZone, Utc, Weekday};
+use super::zones::WINDOWS;
+use chrono::{Datelike, Local, NaiveDate, NaiveDateTime, NaiveTime, TimeZone, Timelike, Utc, Weekday};
 use chrono_tz::Tz;
 
 /// Where a calendar time lives: UTC ("...Z"), a named zone (TZID=Europe/Istanbul), or the PC's zone.
@@ -9,6 +10,8 @@ enum Zone {
     Utc,
     Tz(Tz),
     Local,
+    /// A TZID that Mimi does not know: no time can be given, so nothing rings at a guessed one.
+    Unknown,
 }
 
 #[derive(Clone, Copy)]
@@ -24,6 +27,7 @@ fn to_ms(naive: NaiveDateTime, zone: Zone) -> Option<i64> {
             Zone::Utc => Some(Utc.from_utc_datetime(&n).timestamp_millis()),
             Zone::Tz(tz) => tz.from_local_datetime(&n).earliest().map(|d| d.timestamp_millis()),
             Zone::Local => Local.from_local_datetime(&n).earliest().map(|d| d.timestamp_millis()),
+            Zone::Unknown => None,
         }
     };
     pick(naive).or_else(|| pick(naive + chrono::Duration::hours(1)))
@@ -35,29 +39,38 @@ fn to_naive(ms: i64, zone: Zone) -> NaiveDateTime {
     match zone {
         Zone::Utc => utc.naive_utc(),
         Zone::Tz(tz) => utc.with_timezone(&tz).naive_local(),
-        Zone::Local => utc.with_timezone(&Local).naive_local(),
+        Zone::Local | Zone::Unknown => utc.with_timezone(&Local).naive_local(),
     }
+}
+
+/// An IANA name, a Windows name, or a path that ends in an IANA name ("/x.org/Europe/Berlin").
+fn zone(tzid: &str) -> Zone {
+    let name = tzid.trim().trim_matches('"');
+    let name = WINDOWS.iter().find(|w| w.0 == name).map_or(name, |w| w.1);
+    let parts: Vec<&str> = name.split('/').collect();
+    (0..parts.len()).find_map(|i| parts[i..].join("/").parse::<Tz>().ok()).map_or(Zone::Unknown, Zone::Tz)
+}
+
+/// "NAME;PARAMS:value", split at the first ':' outside quotes (TZID="(UTC+03:00) Istanbul").
+fn split_line(line: &str) -> Option<(&str, &str)> {
+    let mut quoted = false;
+    let at = line.char_indices().find(|(i, c)| {
+        quoted ^= *c == '"';
+        // Exchange writes TZID=tzone://Microsoft/Utc without quotes: that ':' is part of the name.
+        *c == ':' && !quoted && !line[..*i].ends_with("TZID=tzone")
+    })?;
+    Some((&line[..at.0], &line[at.0 + 1..]))
 }
 
 /// Parses "20261216T120000Z" or "20261216T120000" with an optional TZID parameter.
 /// All-day dates (no time part) return None: they get no alarm.
-// ponytail: a TZID that is not an IANA name (Outlook's "W. Europe Standard Time") is read
-// as the PC's zone. Google uses IANA names. Upgrade: map Windows zone names.
 fn parse_when(v: &str, params: &str) -> Option<When> {
     let v = v.trim();
     if v.len() < 15 {
         return None;
     }
     let naive = NaiveDateTime::parse_from_str(v.get(..15)?, "%Y%m%dT%H%M%S").ok()?; // get: no panic inside a multibyte char
-    let zone = if v.ends_with('Z') {
-        Zone::Utc
-    } else {
-        params
-            .split(';')
-            .find_map(|p| p.strip_prefix("TZID="))
-            .and_then(|t| t.trim_matches('"').parse::<Tz>().ok())
-            .map_or(Zone::Local, Zone::Tz)
-    };
+    let zone = if v.ends_with('Z') { Zone::Utc } else { params.split(';').find_map(|p| p.strip_prefix("TZID=")).map_or(Zone::Local, zone) };
     Some(When { naive, zone })
 }
 
@@ -109,8 +122,11 @@ struct Event {
 fn parse(text: &str) -> Vec<Event> {
     let mut events = vec![];
     let mut cur: Option<Event> = None;
+    // Depth inside a nested block of an event (VALARM): its lines are not the meeting's.
+    let mut nested = 0usize;
     for line in unfold(text) {
         if line == "BEGIN:VEVENT" {
+            nested = 0;
             cur = Some(Event { uid: String::new(), summary: String::new(), link_texts: Default::default(), start: None, rrule: String::new(), exdates: vec![], recurrence_id: None, cancelled: false });
             continue;
         }
@@ -119,7 +135,18 @@ fn parse(text: &str) -> Vec<Event> {
             continue;
         }
         let Some(e) = cur.as_mut() else { continue };
-        let Some((key, val)) = line.split_once(':') else { continue };
+        if line.starts_with("BEGIN:") {
+            nested += 1;
+            continue;
+        }
+        if line.starts_with("END:") {
+            nested = nested.saturating_sub(1);
+            continue;
+        }
+        if nested > 0 {
+            continue;
+        }
+        let Some((key, val)) = split_line(&line) else { continue };
         let (name, params) = key.split_once(';').unwrap_or((key, ""));
         let ms = |v: &str| parse_when(v, params).and_then(|w| to_ms(w.naive, w.zone));
         match name {
@@ -165,58 +192,118 @@ fn days_in_month(d: NaiveDate) -> u32 {
     NaiveDate::from_ymd_opt(y, m, 1).map_or(31, |n| n.pred_opt().map_or(31, |p| p.day()))
 }
 
+/// The parts of an RRULE that Mimi reads.
+struct Rule<'a> {
+    freq: &'a str,
+    interval: i64,
+    count: Option<usize>,
+    until: Option<&'a str>,
+    days: Vec<(i32, Weekday)>,
+    monthdays: Vec<i32>,
+    months: Vec<u32>,
+    setpos: Vec<i32>,
+    week_start: Weekday,
+}
+
+/// None: a part or a combination that Mimi does not understand. Guessing would ring on wrong days.
+fn parse_rule(rrule: &str, time: NaiveTime) -> Option<Rule<'_>> {
+    fn list<T>(v: &str, f: impl Fn(&str) -> Option<T>) -> Option<Vec<T>> {
+        v.split(',').map(f).collect()
+    }
+    let within = |v: &str, max: i32| v.trim_start_matches('+').parse::<i32>().ok().filter(|n| *n != 0 && n.abs() <= max);
+    let mut r = Rule { freq: "", interval: 1, count: None, until: None, days: vec![], monthdays: vec![], months: vec![], setpos: vec![], week_start: Weekday::Mon };
+    for part in rrule.split(';').filter(|p| !p.is_empty()) {
+        let (k, v) = part.split_once('=')?;
+        match k {
+            "FREQ" => r.freq = v,
+            "INTERVAL" => r.interval = v.parse::<i64>().ok()?.max(1),
+            "COUNT" => r.count = Some(v.parse().ok()?),
+            "UNTIL" => r.until = Some(v),
+            "BYDAY" => r.days = list(v, byday)?,
+            "BYMONTHDAY" => r.monthdays = list(v, |x| within(x, 31))?,
+            "BYMONTH" => r.months = list(v, |x| x.parse::<u32>().ok().filter(|m| (1..=12).contains(m)))?,
+            "BYSETPOS" => r.setpos = list(v, |x| within(x, 366))?,
+            "WKST" => r.week_start = byday(v)?.1,
+            // The start's own time of day: it adds nothing. Any other value is not supported.
+            "BYHOUR" if v.parse() == Ok(time.hour()) => {}
+            "BYMINUTE" if v.parse() == Ok(time.minute()) => {}
+            "BYSECOND" if v.parse() == Ok(time.second()) => {}
+            _ => return None,
+        }
+    }
+    let (monthly, yearly) = (r.freq == "MONTHLY", r.freq == "YEARLY");
+    let ok = matches!(r.freq, "DAILY" | "WEEKLY" | "MONTHLY" | "YEARLY")
+        && (monthly || (yearly && !r.months.is_empty()) || r.days.iter().all(|d| d.0 == 0))
+        // In a year without BYMONTH, BYDAY and BYMONTHDAY name days of every month (RFC 5545): not supported.
+        && (!yearly || (r.days.is_empty() && r.monthdays.is_empty()) || !r.months.is_empty())
+        && (r.freq != "WEEKLY" || r.monthdays.is_empty())
+        && (r.setpos.is_empty() || ((monthly || (yearly && r.months.len() == 1)) && !(r.days.is_empty() && r.monthdays.is_empty())));
+    ok.then_some(r)
+}
+
+/// Is `d` one of the days of its month that the rule names? Without BYDAY and BYMONTHDAY: the start's day.
+fn in_month(r: &Rule, d: NaiveDate, start_day: u32) -> bool {
+    let len = days_in_month(d) as i32;
+    let named = |d: NaiveDate| {
+        let (nth, nth_back) = (((d.day() - 1) / 7 + 1) as i32, -((len - d.day() as i32) / 7 + 1));
+        let weekday = r.days.is_empty() || r.days.iter().any(|(k, w)| *w == d.weekday() && (*k == 0 || *k == nth || *k == nth_back));
+        let number = if r.monthdays.is_empty() { !r.days.is_empty() || d.day() == start_day } else { r.monthdays.iter().any(|m| d.day() as i32 == if *m > 0 { *m } else { len + 1 + *m }) };
+        weekday && number
+    };
+    if !named(d) || r.setpos.is_empty() {
+        return named(d);
+    }
+    let all: Vec<u32> = (1..=len as u32).filter(|n| d.with_day(*n).is_some_and(named)).collect();
+    let Some(at) = all.iter().position(|n| *n == d.day()) else { return false };
+    r.setpos.iter().any(|p| *p == at as i32 + 1 || *p == at as i32 - all.len() as i32)
+}
+
 /// Start times (Unix ms) of a (maybe repeating) event in [from, to].
-/// FREQ=DAILY/WEEKLY/MONTHLY/YEARLY with INTERVAL, COUNT, UNTIL, BYDAY (also "1MO", "-1FR"), BYMONTHDAY.
+/// FREQ=DAILY/WEEKLY/MONTHLY/YEARLY with INTERVAL, COUNT, UNTIL, BYDAY (also "1MO", "-1FR"), BYMONTHDAY (also -1),
+/// BYMONTH, BYSETPOS and WKST. Any other rule: only the start itself, which is certain (see `unreadable`).
 fn occurrences(start: When, rrule: &str, from: i64, to: i64) -> Vec<i64> {
     let in_range = |ms: i64| ms >= from && ms <= to;
+    let once = || to_ms(start.naive, start.zone).filter(|ms| in_range(*ms)).into_iter().collect();
     if rrule.is_empty() {
-        return to_ms(start.naive, start.zone).filter(|ms| in_range(*ms)).into_iter().collect();
+        return once();
     }
-    let part = |k: &str| rrule.split(';').find_map(|p| p.strip_prefix(k).and_then(|v| v.strip_prefix('=')));
-    let freq = part("FREQ").unwrap_or("");
-    let interval = part("INTERVAL").and_then(|v| v.parse::<i64>().ok()).unwrap_or(1).max(1);
-    let count = part("COUNT").and_then(|v| v.parse::<usize>().ok());
-    let until = part("UNTIL").and_then(|v| match parse_when(v, "") {
+    let Some(rule) = parse_rule(rrule, start.naive.time()) else { return once() };
+    let until = rule.until.and_then(|v| match parse_when(v, "") {
         Some(w) => to_ms(w.naive, w.zone),
         None => to_ms(NaiveDate::parse_from_str(v.get(..8)?, "%Y%m%d").ok()?.and_hms_opt(23, 59, 59)?, start.zone),
     });
-    let days: Vec<(i32, Weekday)> = part("BYDAY").map(|v| v.split(',').filter_map(byday).collect()).unwrap_or_default();
-    let monthday: Option<u32> = part("BYMONTHDAY").and_then(|v| v.split(',').next()?.parse().ok());
     let (date0, time) = (start.naive.date(), start.naive.time());
-    let week0 = date0 - chrono::Duration::days(date0.weekday().num_days_from_monday() as i64);
+    let week = |d: NaiveDate| d - chrono::Duration::days(((d.weekday().num_days_from_monday() + 7 - rule.week_start.num_days_from_monday()) % 7) as i64);
     let months = |d: NaiveDate| (d.year() - date0.year()) as i64 * 12 + d.month() as i64 - date0.month() as i64;
+    let in_months = |d: NaiveDate| rule.months.is_empty() || rule.months.contains(&d.month());
 
     // Without COUNT, jump close to `from` so old series (a weekly 1:1 since 2015) stay cheap.
     // All checks below use absolute positions from the start, so the jump keeps the INTERVAL rhythm.
-    let first = if count.is_none() { ((to_naive(from, start.zone).date() - date0).num_days() - 45).max(0) } else { 0 };
+    let first = if rule.count.is_none() { ((to_naive(from, start.zone).date() - date0).num_days() - 45).max(0) } else { 0 };
     let last = (to_naive(to, start.zone).date() - date0).num_days() + 1;
     let mut out = vec![];
     let mut n = 0usize;
     for i in first..=last.min(first + 40_000) {
         let d = date0 + chrono::Duration::days(i);
-        let hit = match freq {
-            "DAILY" => i % interval == 0,
+        let hit = match rule.freq {
+            "DAILY" => {
+                i % rule.interval == 0 && in_months(d) && (rule.days.is_empty() || rule.days.iter().any(|(_, w)| *w == d.weekday())) && (rule.monthdays.is_empty() || in_month(&rule, d, date0.day()))
+            }
             "WEEKLY" => {
-                let on_day = if days.is_empty() { d.weekday() == date0.weekday() } else { days.iter().any(|(_, w)| *w == d.weekday()) };
-                on_day && ((d - chrono::Duration::days(d.weekday().num_days_from_monday() as i64)) - week0).num_days() / 7 % interval == 0
+                let on_day = if rule.days.is_empty() { d.weekday() == date0.weekday() } else { rule.days.iter().any(|(_, w)| *w == d.weekday()) };
+                on_day && in_months(d) && (week(d) - week(date0)).num_days() / 7 % rule.interval == 0
             }
-            "MONTHLY" => {
-                let day_ok = if !days.is_empty() {
-                    let (nth, nth_back) = (((d.day() - 1) / 7 + 1) as i32, -(((days_in_month(d) - d.day()) / 7 + 1) as i32));
-                    days.iter().any(|(k, w)| *w == d.weekday() && (*k == 0 || *k == nth || *k == nth_back))
-                } else {
-                    d.day() == monthday.unwrap_or(date0.day())
-                };
-                day_ok && months(d) % interval == 0
+            "MONTHLY" => months(d) % rule.interval == 0 && in_months(d) && in_month(&rule, d, date0.day()),
+            _ => {
+                let month_ok = if rule.months.is_empty() { d.month() == date0.month() } else { in_months(d) };
+                (d.year() - date0.year()) as i64 % rule.interval == 0 && month_ok && in_month(&rule, d, date0.day())
             }
-            "YEARLY" => d.month() == date0.month() && d.day() == date0.day() && (d.year() - date0.year()) as i64 % interval == 0,
-            _ => i == 0,
         };
         if !hit {
             continue;
         }
         let Some(ms) = to_ms(d.and_time(time), start.zone) else { continue };
-        if until.is_some_and(|u| ms > u) || count.is_some_and(|c| n >= c) || ms > to {
+        if until.is_some_and(|u| ms > u) || rule.count.is_some_and(|c| n >= c) || ms > to {
             break;
         }
         n += 1;
@@ -225,6 +312,23 @@ fn occurrences(start: When, rrule: &str, from: i64, to: i64) -> Vec<i64> {
         }
     }
     out
+}
+
+/// How many meetings of the feed that could still ring have a time zone or a repeat rule that Mimi cannot read.
+pub(super) fn unreadable(text: &str) -> usize {
+    let now = Utc::now().naive_utc();
+    let today = now.format("%Y%m%d").to_string();
+    parse(text)
+        .iter()
+        .filter(|e| !e.cancelled)
+        .filter(|e| {
+            let Some(start) = e.start else { return false };
+            let ended = e.rrule.split(';').any(|p| p.strip_prefix("UNTIL=").and_then(|v| v.get(..8)).is_some_and(|v| v < today.as_str()));
+            let repeats = !e.rrule.is_empty() && e.recurrence_id.is_none() && !ended;
+            let near = (start.naive - now).num_days().abs() <= 3;
+            (matches!(start.zone, Zone::Unknown) && (repeats || near)) || (repeats && parse_rule(&e.rrule, start.naive.time()).is_none())
+        })
+        .count()
 }
 
 /// A meeting from the calendar: id, title, start (Unix ms) and its video-call link ("" if none).
@@ -324,5 +428,75 @@ mod tests {
         // 12:00 in New York is 17:00 UTC in December.
         assert_eq!(to_ms(w.naive, w.zone), Some(Utc.with_ymd_and_hms(2026, 12, 16, 17, 0, 0).unwrap().timestamp_millis()));
         assert!(ev[1].start.is_none()); // all-day: no alarm
+    }
+
+    fn days(start: &str, rule: &str, from: &str, to: &str) -> Vec<String> {
+        fmt(&occurrences(at(start), rule, local(from), local(to)))
+    }
+
+    /// A reminder block has its own SUMMARY, DESCRIPTION and UID: they are not the meeting's.
+    #[test]
+    fn a_reminder_block_does_not_overwrite_the_meeting() {
+        let ics = "BEGIN:VEVENT\r\nUID:m1\r\nSUMMARY:Sync\r\nDTSTART:20270104T090000Z\r\nDESCRIPTION:https://us02web.zoom.us/j/84352341234\r\nBEGIN:VALARM\r\nUID:alarm-1\r\nSUMMARY:Reminder\r\nDESCRIPTION:This is an event reminder\r\nEND:VALARM\r\nSTATUS:CONFIRMED\r\nEND:VEVENT\r\n";
+        let e = &parse(ics)[0];
+        assert_eq!((e.uid.as_str(), e.summary.as_str(), e.link_texts[4].as_str()), ("m1", "Sync", "https://us02web.zoom.us/j/84352341234"));
+    }
+
+    #[test]
+    fn daily_byday_setpos_and_days_from_the_end() {
+        // Friday 1 Jan 2027: Saturday and Sunday are not weekdays.
+        assert_eq!(days("20270101T090000", "FREQ=DAILY;BYDAY=MO,TU,WE,TH,FR", "20270101T000000", "20270104T230000"), ["Fri 01 09:00", "Mon 04 09:00"]);
+        // The last weekday of January 2027 only.
+        assert_eq!(days("20261231T100000", "FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1", "20270101T000000", "20270131T230000"), ["Fri 29 10:00"]);
+        assert_eq!(days("20261231T100000", "FREQ=MONTHLY;BYMONTHDAY=-1", "20270201T000000", "20270228T230000"), ["Sun 28 10:00"]);
+        // Two weeks apart, with a week that starts on Sunday (Outlook).
+        assert_eq!(days("20270103T080000", "FREQ=WEEKLY;INTERVAL=2;BYDAY=SU,MO;WKST=SU", "20270104T000000", "20270118T230000"), ["Mon 04 08:00", "Sun 17 08:00", "Mon 18 08:00"]);
+        assert_eq!(days("20260308T080000", "FREQ=YEARLY;BYMONTH=3;BYDAY=2SU", "20270301T000000", "20270331T230000"), ["Sun 14 08:00"]);
+    }
+
+    /// Not understood: only the start rings, and the feed is reported.
+    #[test]
+    fn a_rule_or_zone_that_is_not_understood_rings_at_no_guessed_time() {
+        // A time of day that only repeats the start's time changes nothing: the series keeps its days.
+        let same = "FREQ=DAILY;BYHOUR=9;BYMINUTE=0;BYSECOND=0";
+        assert_eq!(days("20270104T090000", same, "20270104T000000", "20270106T235959"), ["Mon 04 09:00", "Tue 05 09:00", "Wed 06 09:00"]);
+        assert_eq!(days("20270104T090000", "FREQ=DAILY;BYHOUR=10", "20270104T000000", "20270106T235959"), ["Mon 04 09:00"]);
+        assert!(days("20270104T090000", "FREQ=HOURLY", "20270105T000000", "20270106T000000").is_empty());
+        assert_eq!(days("20270104T090000", "FREQ=WEEKLY;BYWEEKNO=2", "20270104T000000", "20270131T000000"), ["Mon 04 09:00"]);
+        let soon = (Utc::now() + chrono::Duration::hours(3)).format("%Y%m%dT%H%M%S").to_string();
+        let ics = format!("BEGIN:VEVENT\r\nUID:x\r\nDTSTART;TZID=\"Custom Zone\":{soon}\r\nEND:VEVENT\r\n");
+        assert!(upcoming(&ics).is_empty());
+        assert_eq!(unreadable(&ics), 1);
+        assert_eq!(unreadable(&format!("BEGIN:VEVENT\r\nUID:y\r\nDTSTART:{soon}Z\r\nEND:VEVENT\r\n")), 0);
+    }
+
+    /// Windows names and quoted names with ':' keep the right time, also over a DST change.
+    #[test]
+    fn windows_zone_names_and_dst() {
+        let utc = |line: &str| {
+            let (key, val) = split_line(line).unwrap();
+            let w = parse_when(val, key.split_once(';').unwrap().1).unwrap();
+            to_ms(w.naive, w.zone).map(|ms| Utc.timestamp_millis_opt(ms).unwrap().format("%d %H:%M").to_string())
+        };
+        assert_eq!(utc("DTSTART;TZID=tzone://Microsoft/Utc:20270104T090000").as_deref(), Some("04 09:00"));
+        assert_eq!(utc("DTSTART;TZID=\"tzone://Microsoft/Utc\":20270104T090000").as_deref(), Some("04 09:00"));
+        // Berlin: UTC+1 on 27 March 2027, UTC+2 on 29 March.
+        assert_eq!(utc("DTSTART;TZID=W. Europe Standard Time:20270327T090000").as_deref(), Some("27 08:00"));
+        assert_eq!(utc("DTSTART;TZID=\"W. Europe Standard Time\":20270329T090000").as_deref(), Some("29 07:00"));
+        // Kazakhstan and Mexico changed their offsets: these names must not point to a city that left the zone.
+        assert_eq!(utc("DTSTART;TZID=Central Asia Standard Time:20270104T090000").as_deref(), Some("04 03:00"));
+        assert_eq!(utc("DTSTART;TZID=Mountain Standard Time (Mexico):20270104T090000").as_deref(), Some("04 16:00"));
+        // A time that the spring change skips moves an hour on.
+        assert_eq!(utc("DTSTART;TZID=Europe/Berlin:20270328T023000").as_deref(), Some("28 01:30"));
+        assert_eq!(utc("DTSTART;TZID=/freeassociation.sourceforge.net/Europe/Berlin:20270329T090000").as_deref(), Some("29 07:00"));
+        assert_eq!(split_line("DTSTART;TZID=\"(UTC+03:00) Istanbul\":20270104T090000"), Some(("DTSTART;TZID=\"(UTC+03:00) Istanbul\"", "20270104T090000")));
+        // A weekly series keeps its wall time over the change.
+        let start = When { naive: NaiveDateTime::parse_from_str("20270322T090000", "%Y%m%dT%H%M%S").unwrap(), zone: zone("W. Europe Standard Time") };
+        let week: Vec<i64> = occurrences(start, "FREQ=WEEKLY", 1_800_000_000_000, 1_807_000_000_000);
+        let hours: Vec<String> = week.iter().take(2).map(|ms| Utc.timestamp_millis_opt(*ms).unwrap().format("%H").to_string()).collect();
+        assert_eq!(hours, ["08", "07"]);
+        for (windows, iana) in WINDOWS {
+            assert!(iana.parse::<Tz>().is_ok(), "{windows}: {iana}");
+        }
     }
 }

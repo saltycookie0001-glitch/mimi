@@ -94,3 +94,5 @@ One term for one meaning. Every string in this folder follows it. The owner revi
 | Connection / offline | əlaqə | "İnternet yoxdur" for no internet; "əlaqə yoxdur" for a service. |
 | Advanced | Qabaqcıl | "Əlavə" is kept for "Add" ("Əlavə et"). |
 | Auto (language chip) | Avto | Short on purpose: four language chips share one row. The full word is "Avtomatik". |
+| Done (Today) | Bitdi | The key and the section for a finished task. A task is "Tapşırıq". |
+| Task (Today) | Tapşırıq | A to-do item. "Vaxtı çatıb" for a task that is due. No suffix after a placeholder. |

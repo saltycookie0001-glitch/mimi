@@ -3,6 +3,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import * as sounds from "./sounds";
+import { written } from "./prefs";
 import { t as tr, te, tp, type Key } from "./i18n";
 import * as eyes from "./eyes";
 
@@ -206,6 +207,7 @@ function choose(path: string) {
 async function go(target: string) {
   const src = extOf(file), from = file;
   localStorage.setItem("mimi.conv." + src, target);
+  written();
   phase = "chew";
   paint(); hooks.layout();
   try {

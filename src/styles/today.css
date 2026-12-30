@@ -1,0 +1,185 @@
+/* Today (today.ts, today-view.ts, today-input.ts, today-moment.ts): the to-do panel. Top bar 56 (the common .tb), content 260, 14 px under it. Panel 470 x 330.
+   Rules: only transform, translate, scale, rotate and opacity move; no soft-focus filters, no backdrop effects, no new corner shapes; sizes and positions come from classes and CSS variables, never from style attributes. Keys are at least 32 x 32. */
+#mimi.card #today { align-self: stretch; flex-direction: column; }
+#today .tb { flex: none; }
+#today .rk[hidden] { display: none; }
+#today .sttl { white-space: nowrap; }
+#today .chip-s { max-width: 150px; }
+#today .chip-s svg { width: 15px; height: 15px; color: var(--am); }
+#today .ar { position: relative; height: 260px; display: flex; flex-direction: column; }
+#td-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+#today svg.ico { width: 15px; height: 15px; flex: none; }
+#today :is(button, .hero, .crow, .arow):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#today button { font-family: var(--sans); }
+#today .t12 { font: 600 12px/16px var(--sans); color: var(--dim); }
+#today .hd { margin: 0; font: 800 20px/24px var(--serif); font-variation-settings: var(--soft); color: var(--txt); }
+/* time in Doto (led.ts writes it) */
+#today .dt { font: 900 var(--f, 30px) / .7 var(--dot); padding: .15em 0; font-variation-settings: "ROND" 100; color: var(--am); white-space: nowrap; font-variant-numeric: tabular-nums; }
+#today .dt .cl { display: inline-block; position: relative; width: .2em; height: .7em; vertical-align: top; }
+#today .dt .cl b { position: absolute; left: .0071em; top: .2071em; width: .0857em; height: .0857em; border-radius: 50%; background: currentColor; }
+#today .dt .cl b + b { top: .4071em; }
+#today .f12 { --f: 12px; } #today .f13 { --f: 13px; } #today .f18 { --f: 18px; } #today .f30 { --f: 30px; } #today .f34 { --f: 34px; } #today .f40 { --f: 40px; } #today .f44 { --f: 44px; }
+/* keys */
+#today .k32 { height: 32px; min-width: 32px; padding: 0 12px 0 10px; border: 0; border-radius: 16px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; cursor: pointer;
+  font: 700 13px/16px var(--sans); color: var(--txt); background: var(--hl), var(--raised); box-shadow: var(--puff-s); }
+#today .k32.am { color: var(--cocoa); background: var(--jelly); box-shadow: var(--jk-s); }
+#today .k32:active { transform: scale(.96); }
+#today .ib { width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; background: none; color: var(--dim); cursor: pointer; }
+#today .ib:hover { background: var(--fill-hi); color: var(--txt); }
+#today .ib.del:hover { color: #FF8A65; }
+#today .ib svg { width: 15px; height: 15px; }
+/* the one thing */
+#today .hero { flex: none; position: relative; border-radius: 20px; background: var(--hl), var(--clay); box-shadow: var(--puff-s); padding: 8px 14px 10px; overflow: hidden; }
+#today .hero.solo, #today .hero.emp { flex: 1; min-height: 0; }
+#today .hero.solo { display: flex; flex-direction: column; }
+#today .hero.solo .hc { flex: 1; display: flex; flex-direction: column; }
+#today .hc { display: flex; flex-direction: column; }
+#today .hl { display: flex; align-items: center; gap: 8px; min-height: 18px; }
+#today .hl > :last-child:not(:first-child) { margin-left: auto; }
+#today .lab { display: inline-flex; align-items: center; gap: 6px; font: 600 12px/16px var(--sans); color: var(--dim); }
+#today .lab.am { color: var(--am); font-weight: 800; }
+#today .hm { display: flex; align-items: center; gap: 12px; min-height: 38px; margin: 2px 0 6px; }
+#today .hero.solo .hm { flex: 1; margin: 6px 0 10px; }
+#today .tw { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; }
+#today .ttl { margin: 0 -4px; padding: 2px 4px; border-radius: 10px; overflow-wrap: anywhere; display: block; max-width: 100%; min-height: 32px; color: var(--txt); text-align: left; }
+#today .ttl.s1 { font: 800 32px/36px var(--serif); font-variation-settings: var(--soft); }
+#today .ttl.s2 { font: 800 24px/28px var(--serif); font-variation-settings: var(--soft); }
+#today .ttl.s3 { font: 700 16px/21px var(--sans); }
+#today .hero.solo .ttl.s1 { font-size: 42px; line-height: 46px; } #today .hero.solo .ttl.s2 { font-size: 28px; line-height: 32px; } #today .hero.solo .ttl.s3 { font-size: 18px; line-height: 24px; }
+#today .run .ttl.s2 { font-size: 22px; line-height: 26px; }
+#today .tbk { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 1px; width: 106px; }
+#today .hero.solo .tbk { width: 140px; }
+#today .tbk .sub, #today .tm2 .sub { font: 600 11px/14px var(--sans); color: var(--dim); text-align: right; }
+#today .tm2 { display: inline-flex; align-items: baseline; gap: 8px; }
+#today .hb { display: flex; align-items: center; gap: 8px; }
+#today .hb .sp { flex: 1; }
+#today .mv { display: inline-flex; align-items: center; gap: 4px; font: 600 12px/16px var(--sans); color: var(--dim); white-space: nowrap; }
+#today .mv svg { width: 12px; height: 12px; }
+#today .ed { width: 100%; height: 34px; border: 0; border-radius: 12px; padding: 0 10px; outline: none; background: var(--groove); color: var(--txt); font: 700 15px/20px var(--sans); box-shadow: var(--well); }
+#today .ed:focus-visible { outline: 2px solid var(--accent); }
+/* due now: the card turns amber, the keys invert. The ring is one calm step, not a loop. */
+#today .hero.due { background: linear-gradient(#FFC95E, #FFB020); box-shadow: 0 2px 0 #9A5E0A, 0 0 0 1px #FFDC94 inset; }
+#today .hero.due::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 3px #FFF1CF; pointer-events: none; animation: tdring 1.4s ease-out 2 both; }
+@keyframes tdring { from { opacity: 0; } 50% { opacity: 1; } to { opacity: .45; } }
+#today .hero.due :is(.lab, .ttl, .dt) { color: #2A1D19; }
+#today .hero.due :is(.tbk .sub, .tm2 .sub, .mv) { color: #5A3A12; }
+#today .hero.due .ttl:hover { background: #2A1D191a; }
+#today .hero.due .k32 { background: #2A1D1921; color: #2A1D19; box-shadow: none; }
+#today .hero.due .k32.am { background: #2A1D19; color: var(--am); box-shadow: var(--puff-s); }
+#today .hero.due .ib { color: #4A2E10; } #today .hero.due .ib:hover { background: #2A1D1921; color: #2A1D19; }
+#today .dd { width: 9px; height: 9px; border-radius: 50%; background: #2A1D19; flex: none; }
+/* focus running and ended */
+#today .hero.run { padding-bottom: 12px; }
+#today .prog { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: #0000003d; }
+#today .prog::after { content: ""; position: absolute; inset: 0; background: var(--am); transform: scaleX(var(--p, 0)); transform-origin: 0 50%; transition: transform 1s linear; }
+#today .star { display: inline-flex; align-items: center; gap: 5px; font: 800 12px/16px var(--sans); color: var(--am); }
+#today .ask-q { font: 800 30px/34px var(--serif); font-variation-settings: var(--soft); color: var(--txt); display: block; }
+#today .ask-t { font: 600 13px/18px var(--sans); color: var(--dim); display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#today .hero.in .hc { animation: tdin .22s cubic-bezier(.2, .8, .2, 1) 60ms both; }
+@keyframes tdin { from { opacity: 0; translate: 14px 0; } to { opacity: 1; translate: 0 0; } }
+/* empty and all done */
+#today .hero.emp { padding: 12px 14px 10px; display: flex; flex-direction: column; gap: 3px; }
+#today .hero.emp .hd { font-size: 24px; line-height: 28px; }
+#today .exs { display: flex; flex-direction: column; align-items: flex-start; margin-top: 4px; }
+#today .hint { min-height: 32px; border: 0; background: none; color: var(--dim); font: 600 12px/14px var(--sans); display: inline-flex; align-items: center; gap: 8px; cursor: pointer; border-radius: 16px; padding: 0 10px 0 0; text-align: left; }
+#today .hint b { color: var(--txt); font-weight: 700; } #today .hint:hover b { text-decoration: underline; } #today .hint svg { color: var(--am); }
+#today .hero.emp.fin { align-items: center; justify-content: center; text-align: center; gap: 4px; }
+#today .hero.emp.fin .hd { font-size: 30px; line-height: 34px; }
+#today .wm { display: flex; align-items: center; gap: 10px; margin-top: 8px; min-height: 24px; }
+#today .fin .wm { flex-direction: column; gap: 8px; margin-top: 12px; }
+#today .tgs { display: inline-flex; gap: 6px; }
+#today .tgs i { position: relative; width: 34px; height: 22px; border-radius: 7px; rotate: var(--r, 0deg); background: linear-gradient(#FBEBDB, #F1DAC4); box-shadow: inset 0 -2px 0 #0000001f, inset 0 1.5px 0 #ffffffb0; }
+#today .tgs i::before { content: ""; position: absolute; left: 6px; top: 50%; width: 5px; height: 5px; margin-top: -2.5px; border-radius: 50%; background: var(--groove); }
+#today .tgs i:nth-child(3n+1) { --r: -3deg; } #today .tgs i:nth-child(3n+3) { --r: 3deg; }
+/* next list: two whole rows */
+#today .nxh { flex: none; height: 24px; display: flex; align-items: center; justify-content: space-between; padding: 0 4px; margin-top: 2px; }
+#today .more { min-height: 32px; padding: 0 10px; margin: -4px -4px -4px 0; border: 0; background: none; color: var(--am); font: 700 12px/1 var(--sans); cursor: pointer; border-radius: 16px; font-variant-numeric: tabular-nums; }
+#today .more:hover { background: var(--fill); }
+#today .list { flex: 1; min-height: 0; margin: 0 -4px; padding: 0 4px; display: flex; flex-direction: column; overflow: hidden; }
+#today .crow, #today .arow { position: relative; display: flex; align-items: center; gap: 2px; border-radius: 12px; flex: none; }
+#today .crow { min-height: 34px; } #today .arow { min-height: 40px; }
+#today :is(.crow, .arow):is(:hover, :focus-within) { background: #3A2A23; }
+#today .cb { flex: none; width: 32px; height: 32px; border: 0; background: none; display: grid; place-items: center; cursor: pointer; padding: 0; color: var(--cocoa); }
+#today .cb i { width: 20px; height: 20px; border-radius: 7px; display: grid; place-items: center; box-shadow: inset 0 0 0 2px var(--dim); }
+#today .cb svg { width: 12px; height: 12px; opacity: 0; }
+#today .cb:hover svg { opacity: .55; color: var(--txt); }
+#today .done .cb i { background: var(--jelly); box-shadow: var(--jk-s); } #today .done .cb svg { opacity: 1; }
+#today .main { flex: 1; min-width: 0; text-align: left; background: none; border: 0; color: var(--txt); font: 600 13px/18px var(--sans); padding: 2px 2px; display: flex; flex-wrap: wrap; column-gap: 10px; align-items: center; cursor: default; border-radius: 10px; min-height: 32px; }
+#today .arow .main { font-size: 14px; line-height: 19px; }
+#today .tx { max-width: 100%; overflow-wrap: anywhere; }
+#today .done .tx { text-decoration: line-through; text-decoration-color: var(--dim); color: var(--dim); } #today .done .dt { opacity: .5; }
+#today .rt { flex: none; display: flex; align-items: center; gap: 8px; padding-right: 6px; min-width: 44px; justify-content: flex-end; }
+#today .rt .fl { color: var(--am); display: grid; }
+#today .dn2 { font: 700 11px/14px var(--sans); color: var(--dim); white-space: nowrap; }
+#today .rowact { position: absolute; right: 2px; top: 50%; translate: 0 -50%; display: flex; background: #3A2A23; border-radius: 18px; opacity: 0; pointer-events: none; }
+#today :is(.crow, .arow):is(:hover, :focus-within) .rowact { opacity: 1; pointer-events: auto; }
+#today .edit .rt { display: none; } #today .edit .rowact { position: static; translate: none; opacity: 1; pointer-events: auto; background: none; }
+#today .new { animation: tdrin .3s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes tdrin { from { opacity: 0; translate: 0 -10px; } to { opacity: 1; translate: 0 0; } }
+#today .arow.one::before { content: ""; position: absolute; left: -4px; top: 9px; bottom: 9px; width: 3px; border-radius: 2px; background: var(--am); }
+/* See all */
+#today .all { flex: 1; min-height: 0; margin: 0 -4px; padding: 0 4px 26px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--fill-hi) transparent; mask-image: linear-gradient(#000 calc(100% - 22px), transparent); } /* a soft fade where the rows run under the input bar */
+#today .sec { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 4px; background: none; border: 0; width: 100%; text-align: left; color: var(--txt); font: inherit; }
+#today .sec .st { font: 800 15px/18px var(--serif); font-variation-settings: var(--soft); }
+#today .sec .cnt { --f: 12px; color: var(--dim); }
+#today .sec .mk { width: 12px; height: 16px; border-radius: 5px; flex: none; background: var(--c); box-shadow: inset 0 -2px 0 #0000001f; }
+#today .mk.oat { --c: #F1DAC4; } #today .mk.sage { --c: #D3E2BF; } #today .mk.blush { --c: #F1C0B5; } #today .mk.dim { --c: #6a4f43; }
+#today .sec.fold { cursor: pointer; border-radius: 10px; min-height: 32px; } #today .sec.fold svg { margin-left: auto; color: var(--dim); }
+#today .sec.fold[aria-expanded="true"] svg { rotate: 90deg; }
+#today .emp2 { padding: 20px 4px; }
+/* input bar, preview, toast */
+#today .inp { flex: none; margin-top: 2px; height: 42px; display: flex; align-items: center; gap: 8px; padding: 0 6px 0 12px; border-radius: 21px; background: var(--groove); box-shadow: var(--well); }
+#today .ipl { color: var(--am); display: grid; } #today .ipl svg { width: 16px; height: 16px; }
+#today .mir { position: relative; flex: 1; min-width: 0; height: 100%; }
+#td-mr { position: absolute; inset: 0; display: flex; align-items: center; white-space: pre; overflow: hidden; font: 600 15px/20px var(--sans); color: transparent; pointer-events: none; }
+#td-mr mark { color: transparent; background: #FFB02038; box-shadow: 0 2px 0 var(--am); border-radius: 3px; padding: 0; }
+#td-in { position: relative; width: 100%; height: 100%; border: 0; outline: none; background: none; color: var(--txt); font: 600 15px/20px var(--sans); padding: 0; }
+#td-in::placeholder { color: var(--dim); }
+#today .inp:focus-within { box-shadow: var(--well), 0 0 0 2px var(--accent); }
+#today .ent { flex: none; height: 32px; padding: 0 14px; border: 0; border-radius: 16px; font: 700 13px/16px var(--sans); color: var(--cocoa); background: var(--jelly); box-shadow: var(--jk-s); cursor: pointer; }
+#today .ent:disabled { opacity: .4; cursor: default; }
+#td-pv { position: absolute; left: 0; right: 0; bottom: 48px; z-index: 4; background: #2A1D19; border-radius: 14px; padding: 4px 10px; box-shadow: 0 0 0 1px var(--hair), var(--puff-s); min-height: 32px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; pointer-events: none; font: 700 12px/16px var(--sans); color: var(--txt); }
+#td-pv:empty { display: none; }
+#td-pv > span:first-child:not(.pt):not(.pe) { display: inline-flex; align-items: center; gap: 6px; }
+#td-pv svg { width: 14px; height: 14px; color: var(--am); }
+#td-pv .pt { color: var(--dim); font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#td-pv .pe { color: #FF8A65; }
+#td-toast { position: absolute; left: 0; right: 0; bottom: 0; height: 42px; border-radius: 21px; display: flex; align-items: center; gap: 8px; padding: 0 6px 0 16px; background: #2A1D19; box-shadow: 0 0 0 1px var(--hair), var(--puff-s); font: 700 13px/16px var(--sans); color: var(--txt); z-index: 5; }
+#td-toast[hidden] { display: none; }
+#td-toast .tm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#td-toast .k32 { height: 32px; }
+/* the Done moment: a clay tag flies to her face */
+#td-fly { position: absolute; left: 0; top: -56px; width: 470px; height: 330px; pointer-events: none; z-index: 9; }
+#td-fly .ftag { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 6px; padding: 0 11px 0 24px; border-radius: 12px; height: 28px; background: radial-gradient(90% 80% at 30% 10%, #fff 0, #fff0 70%), linear-gradient(#FBEBDB, #F1DAC4);
+  box-shadow: inset 0 -2px 0 #0000001f, inset 0 1.5px 0 #ffffffb0, 0 3px 6px #00000055; color: #2A1D19; font: 700 14px/18px var(--sans); white-space: nowrap; max-width: 250px; will-change: transform; }
+#td-fly .ftag.small { font-size: 12px; line-height: 16px; border-radius: 10px; padding: 0 9px 0 19px; height: 22px; }
+#td-fly .ftag .tt { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+#td-fly .ftag .dt { color: #7A4A0C; --f: 13px; }
+#td-fly .ftag .hole { position: absolute; left: 9px; top: 50%; width: 8px; height: 8px; margin-top: -4px; border-radius: 50%; background: var(--groove); box-shadow: inset 0 1px 2px #000000b0; }
+#td-fly .ftag.small .hole { left: 7px; width: 6px; height: 6px; margin-top: -3px; }
+/* menu tile */
+#m-today { position: relative; }
+#m-today .tdot { position: absolute; right: 10px; top: 10px; width: 8px; height: 8px; border-radius: 50%; background: var(--am); }
+#m-today .tdot[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  #today .hero.in .hc, #today .new, #today .hero.due::after { animation: none; }
+  #today .prog::after { transition: none; }
+}
+
+/* a ring on the amber card must stay visible: dark, not amber */
+#today .hero.due :is(button, .hero):focus-visible, #today .hero.due:focus-visible { outline-color: #2A1D19; }
+#today .hero.due .ed:focus-visible { outline-color: #2A1D19; }
+/* See all: a header inside the bottom fade is hidden, not half cut */
+#today .sec.fade { visibility: hidden; }
+/* the quiet mark while a task is due: a small amber dot on the closed pill (today.ts) */
+.td-dot { position: absolute; right: 9px; top: 7px; width: 7px; height: 7px; border-radius: 50%; background: var(--am); z-index: 3; pointer-events: none; }
+.td-dot[hidden] { display: none; }
+#mimi.card .td-dot, #mimi.tucked .td-dot { display: none; }
+/* notice keys: 24 px chips with a 32 px hit area */
+#notice :is(#n-action, #n-action2) { position: relative; }
+#notice :is(#n-action, #n-action2)::before { content: ""; position: absolute; left: -2px; right: -2px; top: -4px; bottom: -4px; }
+#today[data-late] .hero.in .hc { animation-delay: 120ms; } /* the tag has left the card after about 120 ms: the new title follows at once, the card is never empty for long */
+/* See all: "+N more" while rows are below the fold (sticks to the bottom edge of the list, above the fade) */
+#today .moreb { position: sticky; bottom: 0; height: 0; pointer-events: none; z-index: 2; }
+#today .moreb[hidden] { display: none; }
+#today .moreb span { position: absolute; right: 6px; bottom: 26px; padding: 2px 9px; border-radius: 10px; background: var(--clay); box-shadow: var(--puff-s); color: var(--am); font: 700 12px/16px var(--sans); }

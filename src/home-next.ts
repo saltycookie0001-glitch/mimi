@@ -21,5 +21,6 @@ export function paint(a: Alarm | undefined) {
   if (was !== card.hidden) window.dispatchEvent(new Event("mimi-home-size")); // main.ts sizes the island again
 }
 
-/** Menu height: top bar 56, the card 88 + 8, tile rows of 72 with 8 between, bottom 16. */
-export const height = (rows: number) => 56 + (card.hidden ? 0 : 96) + rows * 80 - 8 + 16;
+/** Menu height: top bar 56, the card 88 + 8, tile rows of 72 with 8 between, bottom 16. Three rows or more: the tiles are 64 tall (home.css [data-rows]), so the 380 window still holds the card. */
+export const rowH = (rows: number) => (rows >= 3 ? 72 : 80);
+export const height = (rows: number) => 56 + (card.hidden ? 0 : 96) + rows * rowH(rows) - 8 + 16;
