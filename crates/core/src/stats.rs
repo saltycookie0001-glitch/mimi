@@ -7,6 +7,7 @@ use crate::media::MediaInfo;
 use chrono::{Local, NaiveDate};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
@@ -217,15 +218,20 @@ pub fn feed(now: &Option<MediaInfo>) {
 }
 
 static SAVER: Saver = Saver::new("stats-save", datafile::replace);
+/// Seconds were counted that no save has taken yet (the timed save runs once a minute).
+static UNPUT: AtomicBool = AtomicBool::new(false);
 
 pub(crate) fn waiting() -> bool {
-    SAVER.waiting() || SAVER.failing()
+    UNPUT.load(Ordering::SeqCst) || SAVER.waiting() || SAVER.failing()
 }
 
 /// At exit: tries until what is not on disk is written or `limit` has passed.
 pub fn flush_pending(limit: Duration) -> bool {
     datafile::repeat(limit, || {
         adopt();
+        if UNPUT.load(Ordering::SeqCst) {
+            with(|_| ((), true));
+        }
         SAVER.flush_within(Duration::ZERO) && !SAVER.failing()
     })
 }
@@ -235,6 +241,7 @@ fn open(path: &Path) -> Option<Data> {
     let (data, bad) = match std::fs::read_to_string(path) {
         Ok(t) => parse(&t),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => (Data::default(), false),
+        Err(e) if e.kind() == std::io::ErrorKind::InvalidData => (Data::default(), true), // not UTF-8: damaged
         Err(_) => return None,
     };
     (!bad || std::fs::rename(path, path.with_extension("bak")).is_ok()).then_some(data)
@@ -272,6 +279,7 @@ fn with<T>(f: impl FnOnce(&mut Data) -> (T, bool)) -> T {
         && let Ok(text) = serde_json::to_string(d)
     {
         SAVER.put(path, text);
+        UNPUT.store(false, Ordering::SeqCst);
     }
     if changed && PATH.get().is_none() && HELD.get().is_some() {
         SAVER.hold(); // under the lock, so that adopt() cannot come between
@@ -319,6 +327,7 @@ pub fn spawn(dir: &Path) {
             with(|d| {
                 ((), {
                     d.add(&today(), &k, secs);
+                    UNPUT.store(true, Ordering::SeqCst); // under the data lock; a due save takes it at once
                     due
                 })
             });

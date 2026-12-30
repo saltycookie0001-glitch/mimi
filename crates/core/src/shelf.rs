@@ -18,7 +18,7 @@ use crate::datafile::{self, Fail};
 use crate::events::{Emit, send};
 use crate::host::{Open, Opener};
 use chrono::Local;
-use save::{commit, retry, write_index};
+use save::{commit, forget_parked, join, repark, retry, say, unpark, write_index};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -63,6 +63,9 @@ pub struct ItemView {
 #[derive(Serialize, Deserialize)]
 struct Index {
     v: u32,
+    /// The second file (save::park) whose items this list has had.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    took: String,
     items: Vec<Item>,
 }
 
@@ -165,13 +168,15 @@ fn settle(list: &mut Vec<Item>) -> bool {
         return true;
     }
     let Ok(d) = dir() else { return false };
+    if unpark(&d, list).is_err() {
+        return false;
+    }
     let p = d.join("index.json");
     match datafile::read::<Index>(&p) {
         Ok(Some(i)) => {
             let mut old = usable(i.items);
             present(&d, &mut old);
-            old.retain(|o| !list.iter().any(|n| n.id == o.id));
-            list.extend(old);
+            join(list, &i.took, old);
         }
         Ok(None) => {}
         Err(Fail::Held(_)) => return false,
@@ -194,9 +199,19 @@ fn load(d: &Path) {
     let p = d.join("index.json");
     let mut mem = items();
     UNREAD.store(false, Ordering::SeqCst);
+    forget_parked();
     match datafile::read_at_start::<Index>(&p) {
         Ok(found) => {
-            let mut list = usable(found.map(|i| i.items).unwrap_or_default());
+            // What the last run could not write comes first.
+            let mut list = Vec::new();
+            if unpark(d, &mut list).is_err() {
+                mem.clear();
+                UNREAD.store(true, Ordering::SeqCst);
+                return;
+            }
+            if let Some(i) = found {
+                join(&mut list, &i.took, usable(i.items));
+            }
             present(d, &mut list);
             sweep(d, &list);
             *mem = list;
@@ -206,12 +221,19 @@ fn load(d: &Path) {
             eprintln!("mimi: shelf index cannot be read ({e}); nothing is written or deleted until it can");
             mem.clear();
             UNREAD.store(true, Ordering::SeqCst);
+            let _ = unpark(d, &mut mem);
+            say(&mem);
         }
         // Keep a damaged file for repair; never write an empty list over it.
         Err(Fail::Damaged(e)) => {
             eprintln!("mimi: shelf index is damaged ({e}); kept as index.json.bak");
             mem.clear();
-            UNREAD.store(!datafile::keep(&p), Ordering::SeqCst);
+            let parked = unpark(d, &mut mem); // before the move: it compares the second file's time with this one
+            let kept = datafile::keep(&p);
+            UNREAD.store(!kept || parked.is_err(), Ordering::SeqCst); // else a write now would leave parked items behind
+            if kept && parked.is_ok() && !mem.is_empty() {
+                commit(&mut mem); // the parked items are the only list now
+            }
         }
     }
 }
@@ -331,10 +353,15 @@ pub fn open_shelf(config: &Path, local: &Path, emit: &Emit) {
     let d = dir();
     STUCK.store(d.as_ref().is_ok_and(|d| stuck(&old, d)), Ordering::SeqCst);
     drop(lock);
-    if let Ok(d) = d
-        && !STUCK.load(Ordering::SeqCst)
-    {
-        load(&d);
+    if let Ok(d) = d {
+        if STUCK.load(Ordering::SeqCst) {
+            // The last run may have parked items here: this exit must not leave them out.
+            let mut list = items();
+            let _ = unpark(&d, &mut list);
+            say(&list);
+        } else {
+            load(&d);
+        }
     }
     retry();
 }
@@ -372,7 +399,10 @@ pub fn shelf_delete(id: String) -> Result<(), String> {
     if settle(&mut list) {
         list.retain(|i| i.id != gone.id); // a late read brought the file's copy back
         write_index(&d, &list);
+    } else {
+        say(&list);
     }
+    repark(&d, &list);
     emit("shelf", &());
     Ok(())
 }
