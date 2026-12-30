@@ -37,7 +37,8 @@ fn nothing_starts_without_a_tap() {
 
 #[test]
 fn something_in_the_way_holds_the_checked_file_until_the_owner_taps_again() {
-    for busy in [Busy { ring: true, ..FREE }, Busy { focus: true, ..FREE }, Busy { typed: true, ..FREE }, Busy { convert: true, ..FREE }, Busy { phone: true, ..FREE }, Busy { unsaved: true, ..FREE }] {
+    for busy in [Busy { ring: true, ..FREE }, Busy { focus: true, ..FREE }, Busy { typed: true, ..FREE }, Busy { convert: true, ..FREE }, Busy { phone: true, ..FREE }, Busy { unsaved: true, ..FREE }]
+    {
         let mut s = offered();
         s.tap();
         s.downloaded(Ok(()));

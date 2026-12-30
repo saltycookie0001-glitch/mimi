@@ -17,8 +17,8 @@ use serde_json::{Value, json};
 use slint::{ComponentHandle, ModelRc, SharedString, Timer, TimerMode, VecModel};
 use std::cell::RefCell;
 use std::sync::Arc;
-use std::time::Duration;
 use std::sync::atomic::Ordering::SeqCst;
+use std::time::Duration;
 
 #[path = "update_bowl.rs"]
 mod bowl;
@@ -134,10 +134,13 @@ fn start(backend: &Backend) {
     });
     let Some(updater) = updater else { return };
     let schedule = schedule::spawn(updater, |told| {
-        send("update-found", match told {
-            schedule::Notice::Ready(v) => v.into(),
-            schedule::Notice::None => Value::Null,
-        });
+        send(
+            "update-found",
+            match told {
+                schedule::Notice::Ready(v) => v.into(),
+                schedule::Notice::None => Value::Null,
+            },
+        );
     });
     with(|h| h.schedule = schedule);
     news(backend);
