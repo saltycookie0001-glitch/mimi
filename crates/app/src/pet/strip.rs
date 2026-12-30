@@ -75,7 +75,8 @@ pub fn volume_shown() -> bool {
 /// How much of the words shows over a body of this size: none before it is wide, none as a panel grows.
 pub fn alpha(w: f32, h: f32, face: f32) -> f32 {
     let part = |v: f32| v.clamp(0.0, 1.0);
-    part((w - 240.0) / (W - 240.0)) * part(1.0 - 4.0 * face) * part((70.0 - h) / 26.0)
+    // Nothing before the body covers the outermost word (8 px in from each side): no clip is needed.
+    part((w - (W - 16.0)) / 16.0) * part(1.0 - 4.0 * face) * part((70.0 - h) / 26.0)
 }
 
 /// Runs strip work; false (and no more strips) when it failed or panicked.
@@ -324,6 +325,11 @@ mod tests {
     #[test]
     fn the_words_show_on_a_strip_only() {
         assert_eq!(alpha(W, 44.0, 0.0), 1.0);
+        // The words start 8 px in from the sides: they never show over a body that does not reach them.
+        for w in 0..=480 {
+            let w = w as f32;
+            assert!(alpha(w, 44.0, 0.0) == 0.0 || (W - w) / 2.0 < 8.0, "{w}");
+        }
         // The closed pet, the tucked line, an open panel.
         assert_eq!((alpha(132.0, 40.0, 0.0), alpha(72.0, 7.0, 0.0), alpha(470.0, 224.0, 1.0)), (0.0, 0.0, 0.0));
     }
