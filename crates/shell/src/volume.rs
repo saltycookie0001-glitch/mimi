@@ -14,21 +14,21 @@ use w62::Win32::System::Com::{CLSCTX_ALL, COINIT_MULTITHREADED, CoCreateInstance
 use w62::core::{GUID, PCWSTR, Result, implement};
 
 enum Msg {
-    /// The level, and whether Mimi made the change.
-    Level(f32, bool),
+    /// The level, whether Mimi made the change, and which speaker said it (counted from 0).
+    Level(f32, bool, u32),
     /// Another speaker is the default one.
     Device,
 }
 
 #[implement(IAudioEndpointVolumeCallback)]
-struct Changes(Sender<Msg>);
+struct Changes(Sender<Msg>, u32);
 
 impl IAudioEndpointVolumeCallback_Impl for Changes_Impl {
     // Windows asks that this returns at once and calls nothing of the endpoint.
     fn OnNotify(&self, data: *mut AUDIO_VOLUME_NOTIFICATION_DATA) -> Result<()> {
         // SAFETY: Windows passes a valid structure for the length of this call, or null.
         if let Some(d) = unsafe { data.as_ref() } {
-            let _ = self.0.send(Msg::Level(d.fMasterVolume, d.guidEventContext == GUID::from_u128(OWN_CONTEXT)));
+            let _ = self.0.send(Msg::Level(d.fMasterVolume, d.guidEventContext == GUID::from_u128(OWN_CONTEXT), self.1));
         }
         Ok(())
     }
@@ -72,14 +72,19 @@ fn news(last: &AtomicU32, level: f32, ours: bool) -> bool {
     last.swap(percent(level), Ordering::Relaxed) != percent(level) && !ours
 }
 
+/// News of the speaker that is listened to. A level of the old one may still be queued after a change.
+fn heard(last: &AtomicU32, listening: u32, from: u32, level: f32, ours: bool) -> bool {
+    from == listening && news(last, level, ours)
+}
+
 /// The default speaker and our ear on it.
-fn listen(devices: &IMMDeviceEnumerator, tx: &Sender<Msg>, last: &AtomicU32) -> Result<(IAudioEndpointVolume, IAudioEndpointVolumeCallback)> {
+fn listen(devices: &IMMDeviceEnumerator, tx: &Sender<Msg>, speaker: u32, last: &AtomicU32) -> Result<(IAudioEndpointVolume, IAudioEndpointVolumeCallback)> {
     // SAFETY: plain COM calls on a live enumerator.
     unsafe {
         let endpoint: IAudioEndpointVolume = devices.GetDefaultAudioEndpoint(eRender, eConsole)?.Activate(CLSCTX_ALL, None)?;
         // The level of this speaker now: a change of speaker is no change of the volume.
         last.store(percent(endpoint.GetMasterVolumeLevelScalar()?), Ordering::Relaxed);
-        let ear: IAudioEndpointVolumeCallback = Changes(tx.clone()).into();
+        let ear: IAudioEndpointVolumeCallback = Changes(tx.clone(), speaker).into();
         endpoint.RegisterControlChangeNotify(&ear)?;
         Ok((endpoint, ear))
     }
@@ -102,11 +107,12 @@ pub fn spawn(on: impl Fn(f32) + Send + 'static) {
             eprintln!("mimi: speaker changes are not watched: {e}");
         }
         let last = AtomicU32::new(u32::MAX);
-        let mut ear = listen(&devices, &tx, &last).ok();
+        let mut speaker = 0;
+        let mut ear = listen(&devices, &tx, speaker, &last).ok();
         for msg in &rx {
             match msg {
-                Msg::Level(level, ours) => {
-                    if news(&last, level, ours) {
+                Msg::Level(level, ours, from) => {
+                    if heard(&last, speaker, from, level, ours) {
                         on(level);
                     }
                 }
@@ -115,7 +121,8 @@ pub fn spawn(on: impl Fn(f32) + Send + 'static) {
                         // SAFETY: the pair registered in `listen`.
                         let _ = unsafe { endpoint.UnregisterControlChangeNotify(&old) };
                     }
-                    ear = listen(&devices, &tx, &last).ok();
+                    speaker += 1;
+                    ear = listen(&devices, &tx, speaker, &last).ok();
                 }
             }
         }
@@ -125,6 +132,15 @@ pub fn spawn(on: impl Fn(f32) + Send + 'static) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_queued_level_of_the_old_speaker_is_no_news() {
+        let last = AtomicU32::new(70);
+        assert!(!heard(&last, 1, 0, 0.30, false));
+        // It did not move the level of the new one either.
+        assert!(!heard(&last, 1, 1, 0.70, false));
+        assert!(heard(&last, 1, 1, 0.30, false));
+    }
 
     #[test]
     fn only_a_change_of_the_level_by_someone_else_is_news() {
