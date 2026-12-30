@@ -5,6 +5,7 @@ use super::Wear;
 use super::dress::Pictures;
 use super::maths::LID_STEPS;
 use super::shapes::{Body, Face, Rings, brushes::Brushes, pt, rect};
+use super::strip;
 use crate::motion::CLOSED;
 use crate::theme::Theme;
 use std::cell::RefCell;
@@ -30,6 +31,13 @@ pub struct Pose {
     pub hat: (u8, f32, f32),
     /// A focus round: its progress in pixels along the bottom of the closed body.
     pub line: Option<u16>,
+    /// The revision of the words on a strip (strip.rs); 0: none.
+    pub strip: u32,
+}
+
+/// The face sits in the middle of a closed body: 2 px lower on the 44 px strip.
+pub fn lift(height: f32, face: f32) -> f32 {
+    ((height - CLOSED.h) / 2.0).clamp(0.0, 2.0) * (1.0 - face)
 }
 
 /// The alpha of a theme colour.
@@ -115,7 +123,7 @@ impl Painter {
     /// The squish of the face, from its top centre.
     fn squish(&self, pose: Pose) -> Matrix3x2 {
         let (sx, sy) = pose.squish;
-        let top = face_y(pose.face) - 15.0 - 5.0 * pose.face;
+        let top = face_y(pose.face) + lift(pose.body.1, pose.face) - 15.0 - 5.0 * pose.face;
         Matrix3x2 { m11: sx, m12: 0.0, m21: 0.0, m22: sy, m31: self.canvas_w / 2.0 * (1.0 - sx), m32: top * (1.0 - sy) }
     }
 
@@ -146,7 +154,7 @@ impl Painter {
     fn plate(&self, pose: Pose) -> Matrix3x2 {
         let k = pose.face;
         let (sx, sy) = (1.0 + k * (84.0 / 62.0 - 1.0), 1.0 + k * (40.0 / 30.0 - 1.0));
-        let plate = Matrix3x2 { m11: sx, m12: 0.0, m21: 0.0, m22: sy, m31: 66.0 * (1.0 - sx), m32: 20.0 * (1.0 - sy) + 8.0 * k };
+        let plate = Matrix3x2 { m11: sx, m12: 0.0, m21: 0.0, m22: sy, m31: 66.0 * (1.0 - sx), m32: 20.0 * (1.0 - sy) + 8.0 * k + lift(pose.body.1, k) };
         plate * Matrix3x2::translation(self.canvas_w / 2.0 - 66.0, 0.0) * self.squish(pose)
     }
 
@@ -183,12 +191,16 @@ impl Painter {
                 rt.PushAxisAlignedClip(&rect(0.0, h - 3.0, width, 3.0), D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
                 rt.FillGeometry(&body.body, &b.line, None);
                 rt.PopAxisAlignedClip();
-            } else if k == 0.0 {
+            } else if k == 0.0 && !(pose.strip != 0 && strip::volume_shown()) {
                 // Tucked: the lamp takes 60 % of the line, a little faint (styles.css #mimi.tucked::after).
                 let lamp = 26.0 + (0.6 * w - 26.0) * (1.0 - shown);
                 b.lamp.SetOpacity(0.9 + 0.1 * shown);
                 rt.FillRectangle(&rect((w - lamp) / 2.0, h - 3.0, lamp, 3.0), &b.lamp);
                 b.lamp.SetOpacity(1.0);
+            }
+            if pose.strip != 0 {
+                rt.SetTransform(&Matrix3x2::translation((self.canvas_w - strip::W) / 2.0, 0.0));
+                strip::draw(rt, &self.factory, self.theme, strip::alpha(w, h, k));
             }
             if shown == 0.0 {
                 return Ok(());
@@ -235,7 +247,7 @@ impl Painter {
         let size = (1.0 + 0.4 * k, 1.0 + 7.0 / 13.0 * k);
         for side in [-1.0, 1.0] {
             let x = self.canvas_w / 2.0 + side * half_sep + pose.look.0 * reach;
-            let y = face_y(k) + pose.look.1 * reach;
+            let y = face_y(k) + lift(pose.body.1, k) + pose.look.1 * reach;
             // The lid: the eye gets flat and a little wider; a sleeping eye ends as an arc.
             let arc = pose.asleep && pose.lid == LID_STEPS;
             let squash = if arc { (1.0, 1.0) } else { (1.0 + 0.25 * shut, 1.0 - 0.85 * shut) };

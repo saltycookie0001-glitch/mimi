@@ -15,6 +15,9 @@ pub struct Shape {
 /// consts.ts SIZE.
 pub const CLOSED: Shape = Shape { w: 132.0, h: 40.0, r: 20.0, face: 0.0 };
 
+/// The closed body as a strip: words, the face and a time (strip.css). STRIPS.md.
+pub const STRIP: Shape = Shape { w: crate::pet::strip::W, h: 44.0, r: 22.0, face: 0.0 };
+
 /// The body of an open panel of this size (panels.list).
 pub const fn panel(w: f32, h: f32) -> Shape {
     Shape { w, h, r: 32.0, face: 1.0 }

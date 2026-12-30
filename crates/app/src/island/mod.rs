@@ -6,6 +6,7 @@ mod frame;
 mod host;
 mod panels;
 mod shots;
+mod strip;
 mod tuck;
 
 use crate::backend::{self, Backend, Glance};
@@ -110,6 +111,7 @@ struct Island {
     /// A page that holds, set aside by a ring: its component stays alive, unseen, and comes back after it.
     parked: Option<usize>,
     tuck: tuck::Tuck,
+    strip: strip::Strips,
 }
 
 thread_local!(static ISLAND: RefCell<Option<Island>> = const { RefCell::new(None) });
@@ -157,13 +159,19 @@ pub fn init(windows: Windows, o: Options, backend: Backend) -> Result<(), Box<dy
         host: Default::default(),
         parked: None,
         tuck: Default::default(),
+        strip: Default::default(),
     };
     PANELS.iter().for_each(|p| (p.def.start)(&island.backend));
     island.dress(false);
     island.set_calm();
+    island.read_alarms();
+    island.strip_turn();
     island.frame();
     windows.show_visual();
-    windows.show_hit(layout, CLOSED);
+    island.show_rest_hit();
+    // Read only: it tells of changes of the system volume.
+    let emit = island.backend.emit.clone();
+    mimi_shell::volume::spawn(move |level| mimi_core::events::send(&emit, "volume", &level));
     table::shelf::drop_target(windows.hit.0 as isize);
     note!("pet shown x={} y={} w={} h={} scale={}", layout.x, layout.y, layout.w, layout.h, layout.scale);
     // Last: nothing of the tray or the hooks may reach an island that is not there.
@@ -190,6 +198,7 @@ pub fn step() {
         }
         island.yield_pick();
         island.tuck_turn();
+        island.strip_turn();
         island.frame();
         island.take_shot();
     });
@@ -243,9 +252,10 @@ impl Island {
             }
             Ev::PetClick(x, y) => {
                 if self.page.is_none() && !self.tuck.on {
-                    // The hit window is 132 px wide at the middle of the 470 px panel.
+                    // The hit window is as wide as the body, at the middle of the panel.
                     let scale = f64::from(self.layout.scale);
-                    self.click_open((f64::from(x) / scale + 169.0, f64::from(y) / scale), now);
+                    let left = f64::from(panel::WIDTH - self.rest_shape().w) / 2.0;
+                    self.click_open((f64::from(x) / scale + left, f64::from(y) / scale), now);
                 }
             }
             Ev::Open(name) => match table::index(&name) {
@@ -345,6 +355,8 @@ impl Island {
             Ev::Core(name, value) => {
                 backend::apply(&mut self.glance, &name, &value);
                 PANELS.iter().for_each(|p| (p.def.event)(&name, &value));
+                // After the panels: a ring is on its way before any strip code runs.
+                self.strip_event(&name, &value);
                 // Only over a closed Mimi, as in mimi-1.2: the core asks again in a minute.
                 if name == "break-start" && self.page.is_none() && !self.tuck.on {
                     crate::panels::settings::break_due();
@@ -401,8 +413,9 @@ impl Island {
             let page = self.panel.as_ref().map_or(0, |p| p.ui.get_page() as usize);
             // A card page that has been answered turns back into Home.
             let page = if Some(page) == table::index(notice::HOST) && !notice::waiting() { 0 } else { page };
-            // A new piece of the Kiln: a closed Mimi opens on its scene instead of Home.
+            // The alarm countdown opens its panel; a new piece of the Kiln: a closed Mimi opens on its scene.
             let page = match table::index("kiln") {
+                _ if self.panel.is_none() && self.strip.alarm_shown() => table::index("alarm").unwrap_or(page),
                 Some(kiln) if self.panel.is_none() && page == 0 && table::kiln::reward_due() => kiln,
                 _ => page,
             };

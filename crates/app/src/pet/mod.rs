@@ -5,6 +5,7 @@ mod dress;
 pub mod layered;
 pub mod maths;
 mod shapes;
+pub mod strip;
 
 use crate::motion::Shape;
 pub use draw::Pose;
@@ -50,6 +51,10 @@ pub struct Pet {
     pub calm: bool,
     /// Tucked to the screen edge: there is no face to see, so nothing moves and nothing wakes it.
     pub tucked: bool,
+    /// The revision of the strip's words (pet/strip.rs); 0: none.
+    pub strip: u32,
+    /// A strip shows: her eyes stay open.
+    pub held: bool,
 }
 
 impl Pet {
@@ -69,6 +74,8 @@ impl Pet {
             no_sleep: false,
             calm: false,
             tucked: false,
+            strip: 0,
+            held: false,
         }
     }
 
@@ -125,6 +132,11 @@ impl Pet {
         self.round = round;
     }
 
+    /// The running focus round: its end (ms since 1970) and its minutes.
+    pub fn round(&self) -> Option<(i64, u32)> {
+        self.round
+    }
+
     /// The progress line in pixels of a body `width` wide, and the seconds to its next pixel.
     fn line(&self, width: f32) -> Option<(u16, f64)> {
         let (end, minutes) = self.round?;
@@ -137,7 +149,7 @@ impl Pet {
     }
 
     fn asleep(&self, now: f64) -> bool {
-        !self.no_sleep && now - self.moved_at >= SLEEP_SECS
+        !self.no_sleep && !self.held && now - self.moved_at >= SLEEP_SECS
     }
 
     /// The lid for sleep and waking (0 open, 1 shut).
@@ -201,7 +213,10 @@ impl Pet {
         // Once the line is reached, eyes that cannot be seen do not change the pose.
         let hidden = self.tucked && shape.h <= crate::motion::TUCKED_HOVER.h;
         let (x, y, lid, asleep, hat) = if hidden { (0.0, 0.0, 0, false, (0, 0.0, 1.0)) } else { (x, y, lid, asleep, hat) };
-        Pose { look: (x as f32, y as f32), lid, asleep, squish: (sx, sy), body: (shape.w, shape.h, shape.r), face: shape.face, wear: self.wear, hat, line }
+        let strip = if strip::alpha(shape.w, shape.h, shape.face) > 0.0 { self.strip } else { 0 };
+        // The small face of a strip wears no hat (mimi-1.2 look.css).
+        let hat = if strip == 0 { hat } else { (0, 0.0, 1.0) };
+        Pose { look: (x as f32, y as f32), lid, asleep, squish: (sx, sy), body: (shape.w, shape.h, shape.r), face: shape.face, wear: self.wear, hat, line, strip }
     }
 
     /// True while a frame clock is needed. A lid moves in few steps: a timer is enough for it.
@@ -217,12 +232,13 @@ impl Pet {
         if self.lid_moving(now) {
             return Some(now + LID_FRAME_SECS);
         }
-        let line = self.line(crate::motion::CLOSED.w).map(|l| now + l.1);
+        let width = if self.strip == 0 { crate::motion::CLOSED.w } else { strip::W };
+        let line = self.line(width).map(|l| now + l.1);
         // A sleeping Mimi changes only when the mouse moves, or with the progress line.
         if self.asleep(now) {
             return line;
         }
-        let sleep = if self.no_sleep { f64::INFINITY } else { self.moved_at + SLEEP_SECS };
+        let sleep = if self.no_sleep || self.held { f64::INFINITY } else { self.moved_at + SLEEP_SECS };
         let next = sleep.min(self.blink.next);
         Some(line.map_or(next, |at| next.min(at)))
     }
@@ -276,6 +292,21 @@ mod tests {
         assert_eq!((pose.look, pose.lid, pose.line, pose.hat.0), ((0.0, 0.0), 0, None, 0));
         assert_eq!(pose.look, p.pose(100.0, crate::motion::TUCKED).look);
         assert!(!p.animating(1.05) && p.next_change(1.05).is_none());
+    }
+
+    #[test]
+    fn a_strip_keeps_her_eyes_open_and_hides_the_hat() {
+        let mut p = pet();
+        p.no_sleep = false;
+        p.dress(Wear { hat: 1, ..Wear::default() }, 0.0, false);
+        (p.held, p.strip) = (true, 7);
+        let strip = p.pose(60.0, crate::motion::STRIP);
+        assert_eq!((strip.asleep, strip.strip, strip.hat.0), (false, 7, 0));
+        // No wake of its own but the blink.
+        assert_eq!(p.next_change(60.0), Some(p.blink.next));
+        (p.held, p.strip) = (false, 0);
+        let closed = p.pose(61.0, CLOSED);
+        assert_eq!((closed.asleep, closed.strip, closed.hat.0), (true, 0, 1));
     }
 
     #[test]

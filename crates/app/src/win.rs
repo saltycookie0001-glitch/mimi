@@ -63,6 +63,7 @@ fn test_signal(n: usize, (x, y): (i32, i32)) -> Option<Sig> {
         15..=18 => Sig::TestPick(n as u8 - 14),
         20 | 21 => Sig::TestCover(n == 20),
         30 => Sig::Glance(f64::from(x), f64::from(y)),
+        40 => Sig::TestVolume(x.clamp(0, 100) as u8),
         _ => return None,
     })
 }

@@ -2,6 +2,7 @@
 //! the keys. A click-through layered window that exists only while a pick runs, drawn with Direct2D as the pet is. It
 //! never lies over the pixels that the pick reads.
 
+use crate::font::Fonts;
 use crate::log::note;
 use crate::theme::Theme;
 use mimi_shell::pick::{CELLS, Look};
@@ -14,7 +15,7 @@ use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
 use windows::Win32::UI::WindowsAndMessaging::*;
-use windows::core::{Interface, PCWSTR, Result, w};
+use windows::core::{PCWSTR, Result, w};
 use windows_numerics::Vector2;
 
 const CLASS: PCWSTR = w!("MimiNativeDevLoupe");
@@ -55,49 +56,17 @@ fn monitor((x, y): (i32, i32)) -> ((i32, i32, i32, i32), f32) {
 
 /// The two text sizes, with Nunito from the program's own bytes.
 struct Text {
-    factory: IDWriteFactory5,
-    loader: IDWriteInMemoryFontFileLoader,
+    fonts: Fonts,
     hex: IDWriteTextFormat,
     hint: IDWriteTextFormat,
 }
 
 impl Text {
     fn new() -> Result<Self> {
-        // SAFETY: the font bytes are static; the loader is unregistered in Drop.
-        unsafe {
-            let factory: IDWriteFactory5 = DWriteCreateFactory(DWRITE_FACTORY_TYPE_ISOLATED)?;
-            let loader = factory.CreateInMemoryFontFileLoader()?;
-            factory.RegisterFontFileLoader(&loader)?;
-            let made = (|| {
-                let builder: IDWriteFontSetBuilder1 = factory.CreateFontSetBuilder()?.cast()?;
-                for font in FONTS {
-                    let file = loader.CreateInMemoryFontFileReference(&factory, font.as_ptr().cast(), font.len() as u32, None)?;
-                    builder.AddFontFile(&file)?;
-                }
-                let fonts = factory.CreateFontCollectionFromFontSet(&builder.CreateFontSet()?)?;
-                let format = |weight, size| -> Result<IDWriteTextFormat> {
-                    let f = factory.CreateTextFormat(w!("Nunito"), &fonts, weight, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, size, w!(""))?;
-                    f.SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER)?;
-                    f.SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP)?;
-                    Ok(f)
-                };
-                Ok((format(DWRITE_FONT_WEIGHT_EXTRA_BOLD, 16.0)?, format(DWRITE_FONT_WEIGHT_BOLD, 11.0)?))
-            })();
-            match made {
-                Ok((hex, hint)) => Ok(Self { factory, loader, hex, hint }),
-                Err(e) => {
-                    let _ = factory.UnregisterFontFileLoader(&loader);
-                    Err(e)
-                }
-            }
-        }
-    }
-}
-
-impl Drop for Text {
-    fn drop(&mut self) {
-        // SAFETY: registered in `new`, unregistered once.
-        let _ = unsafe { self.factory.UnregisterFontFileLoader(&self.loader) };
+        let fonts = Fonts::new(&FONTS)?;
+        let hex = fonts.format(w!("Nunito"), DWRITE_FONT_WEIGHT_EXTRA_BOLD, 16.0)?;
+        let hint = fonts.format(w!("Nunito"), DWRITE_FONT_WEIGHT_BOLD, 11.0)?;
+        Ok(Self { fonts, hex, hint })
     }
 }
 
@@ -223,7 +192,7 @@ impl Canvas {
             // The swatch and the hex, together in the middle.
             let hex: Vec<u16> = look.hex().encode_utf16().collect();
             let row = gy + side + 10.0;
-            let layout = self.text.factory.CreateTextLayout(&hex, &self.text.hex, 160.0, 22.0)?;
+            let layout = self.text.fonts.factory.CreateTextLayout(&hex, &self.text.hex, 160.0, 22.0)?;
             let mut m = DWRITE_TEXT_METRICS::default();
             layout.GetMetrics(&mut m)?;
             let from = mid - (16.0 + 8.0 + m.width) / 2.0;
@@ -237,7 +206,7 @@ impl Canvas {
             paint(theme.txt);
             self.rt.DrawTextLayout(Vector2 { x: from + 24.0, y: row }, &layout, &brush, D2D1_DRAW_TEXT_OPTIONS_NONE);
             let hint: Vec<u16> = hint.encode_utf16().collect();
-            let layout = self.text.factory.CreateTextLayout(&hint, &self.text.hint, r - l, 18.0)?;
+            let layout = self.text.fonts.factory.CreateTextLayout(&hint, &self.text.hint, r - l, 18.0)?;
             layout.SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER)?;
             paint(theme.dim);
             self.rt.DrawTextLayout(Vector2 { x: l, y: row + 24.0 }, &layout, &brush, D2D1_DRAW_TEXT_OPTIONS_NONE);

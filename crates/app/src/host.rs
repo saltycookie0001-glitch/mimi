@@ -43,6 +43,8 @@ pub enum Sig {
     TestCover(bool),
     /// Test: a key or a click of a made-up pick (picker::test).
     TestPick(u8),
+    /// Test: the system volume is now at this percent (the real one is not touched).
+    TestVolume(u8),
     /// The Home key of the colour picker.
     PickHome,
     /// The cursor left the tucked line a moment ago.

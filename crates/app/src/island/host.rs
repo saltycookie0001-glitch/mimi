@@ -180,6 +180,7 @@ impl Island {
                 }
             }
             Sig::Unhover => self.unhover(),
+            Sig::TestVolume(percent) => self.strip_event("volume", &(f64::from(percent) / 100.0).into()),
             Sig::TestPick(what) => picker::test(what),
             Sig::Picked(ref hex) => picker::done(hex.clone()),
             Sig::Copied(ref hex, ok) => picker::copied(hex.clone(), ok),

@@ -6,7 +6,7 @@ use super::{Island, alarm_on};
 use crate::events::{self, Ev};
 use crate::host::{self, Sig};
 use crate::log::note;
-use crate::motion::{CLOSED, CLOSED_CANVAS, Shape, TUCKED, TUCKED_HOVER};
+use crate::motion::{CLOSED_CANVAS, Shape, TUCKED, TUCKED_HOVER};
 use crate::panels as table;
 use crate::{notice, win};
 use slint::{Timer, TimerMode};
@@ -31,7 +31,7 @@ impl Island {
     /// The body when no panel is open.
     pub(super) fn rest_shape(&self) -> Shape {
         match (self.tuck.on, self.tuck.hover) {
-            (false, _) => CLOSED,
+            (false, _) => self.closed_shape(),
             (true, false) => TUCKED,
             (true, true) => TUCKED_HOVER,
         }

@@ -108,8 +108,8 @@ impl Island {
         self.timer.stop();
         if !animating {
             let mut next = self.pet.next_change(now);
-            if let Some(asked) = self.waiting {
-                next = Some(next.map_or(asked + DRAW_WAIT_SECS, |n| n.min(asked + DRAW_WAIT_SECS)));
+            for at in [self.waiting.map(|asked| asked + DRAW_WAIT_SECS), self.strip.due()].into_iter().flatten() {
+                next = Some(next.map_or(at, |n| n.min(at)));
             }
             if let Some(at) = next {
                 // The timer only wakes the loop: the step after it draws.
