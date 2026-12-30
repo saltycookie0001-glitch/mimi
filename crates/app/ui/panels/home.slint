@@ -1,6 +1,6 @@
 // The main menu of mimi-1.2 (index.html #home, home.css): 8 tiles in 4 columns, 470 x 224 logical px. With an alarm
-// ahead: the Next alarm card, and the Ask tile in the place of the Alarm tile, 470 x 320.
-import { Act } from "../shared/act.slint";
+// ahead: the Next alarm card, 470 x 320; the Ask tile takes the place of the Alarm tile while Offer.ask-mimi is true.
+import { Act, Offer } from "../shared/act.slint";
 import { K, RoundKey } from "../shared/controls.slint";
 import { Fonts } from "../shared/fonts.slint";
 import { Tr } from "../shared/i18n.slint";
@@ -51,6 +51,8 @@ export component Home inherits Rectangle {
     height: HomeData.has-music ? (HomeData.has-next ? 376px : 280px) : HomeData.has-next ? 320px : 224px;
     // The first row of tiles sits under the card.
     property <length> first: HomeData.has-next ? 152px : 56px;
+    // With Ask on and an alarm ahead, Ask is the last tile of the first eight and the Alarm tile is gone.
+    property <bool> asks: Offer.ask-mimi && HomeData.has-next;
     // Tile places: 4 columns, or 3 with the Music tile in the first place.
     property <int> columns: HomeData.has-music ? 3 : 4;
     property <int> skip: HomeData.has-music ? 1 : 0;
@@ -203,7 +205,7 @@ export component Home inherits Rectangle {
         icon: "M 4 8 h 13 l -3 -3 M 20 16 H 7 l 3 3";
         clicked => { root.go("convert"); }
     }
-    if !HomeData.has-next: Tile {
+    if !root.asks: Tile {
         x: root.tile-x(root.skip + 2); y: root.tile-y(root.skip + 2);
         width: root.wide; height: root.high; compact: HomeData.has-music;
         order: 3;
@@ -215,7 +217,7 @@ export component Home inherits Rectangle {
         clicked => { root.go("alarm"); }
     }
     Tile {
-        x: root.tile-x(root.skip + (HomeData.has-next ? 2 : 3)); y: root.tile-y(root.skip + (HomeData.has-next ? 2 : 3));
+        x: root.tile-x(root.skip + (root.asks ? 2 : 3)); y: root.tile-y(root.skip + (root.asks ? 2 : 3));
         width: root.wide; height: root.high; compact: HomeData.has-music;
         order: 4;
         title: HomeWords.home-meeting;
@@ -223,7 +225,7 @@ export component Home inherits Rectangle {
         icon: "M 6 4 h 12 a 3 3 0 0 1 3 3 v 11 a 3 3 0 0 1 -3 3 H 6 a 3 3 0 0 1 -3 -3 V 7 a 3 3 0 0 1 3 -3 Z M 8 2 v 4 M 16 2 v 4 M 3 10 h 18 M 8 15 h 4";
         clicked => { root.go("meeting"); }
     }
-    if HomeData.has-next: Tile {
+    if root.asks: Tile {
         x: root.tile-x(root.skip + 3); y: root.tile-y(root.skip + 3);
         width: root.wide; height: root.high; compact: HomeData.has-music;
         order: 5;

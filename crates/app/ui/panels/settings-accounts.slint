@@ -1,4 +1,5 @@
 // The lower half of the Settings list: accounts, weather, Ask, tour and updates.
+import { Offer } from "../shared/act.slint";
 import { Nav, Chip, Field } from "../shared/controls.slint";
 import { Row, Small } from "../shared/rows.slint";
 import { Act } from "../shared/act.slint";
@@ -67,7 +68,7 @@ export component More inherits VerticalLayout {
         }
         Small { text: SettingsWords.set-only-the-place-you; }
     }
-    Row {
+    if Offer.ask-mimi: Row {
         title: SettingsWords.set-ask-mimi;
         sub: SettingsWords.set-na;
         Chip { text: SettingsWords.set-set-up; enabled: false; }
