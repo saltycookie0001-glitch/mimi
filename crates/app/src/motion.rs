@@ -255,7 +255,21 @@ mod tests {
 
     #[test]
     fn the_line_of_a_tucked_mimi_is_reached_smoothly_from_every_side() {
-        for (from, to) in [(CLOSED, TUCKED), (TUCKED, CLOSED), (TUCKED, TUCKED_HOVER), (TUCKED_HOVER, TUCKED), (TUCKED, HOME), (HOME, TUCKED), (SETTINGS, TUCKED), (CLOSED, STRIP), (STRIP, CLOSED), (STRIP, TUCKED), (TUCKED, STRIP), (STRIP, HOME), (HOME, STRIP)] {
+        for (from, to) in [
+            (CLOSED, TUCKED),
+            (TUCKED, CLOSED),
+            (TUCKED, TUCKED_HOVER),
+            (TUCKED_HOVER, TUCKED),
+            (TUCKED, HOME),
+            (HOME, TUCKED),
+            (SETTINGS, TUCKED),
+            (CLOSED, STRIP),
+            (STRIP, CLOSED),
+            (STRIP, TUCKED),
+            (TUCKED, STRIP),
+            (STRIP, HOME),
+            (HOME, STRIP),
+        ] {
             let mut m = Motion::rest(from);
             m.aim(to, 0.0);
             let mut last = m.at(0.0);
