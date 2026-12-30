@@ -9,6 +9,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::time::Duration;
 
+/// The mark on every volume change that Mimi makes, so that the listener (mimi-shell volume.rs) can leave it out.
+pub const OWN_CONTEXT: u128 = 0x6d69_6d69_766f_6c75_6d65_0000_0000_0001;
+
 pub enum AudioCmd {
     /// Change the volume by a step (-0.2..0.2); the new level (0..1, or -1) goes back.
     Step(f32, Sender<f32>),
@@ -112,11 +115,12 @@ pub fn spawn(dir: &Path, emit: Emit) {
                 }
             }
         }
+        let own = windows::core::GUID::from_u128(OWN_CONTEXT);
         if now != read {
             // SAFETY: as above.
             unsafe {
-                let _ = v.SetMute(now.mute, std::ptr::null());
-                let _ = v.SetMasterVolumeLevelScalar(now.level, std::ptr::null());
+                let _ = v.SetMute(now.mute, &own);
+                let _ = v.SetMasterVolumeLevelScalar(now.level, &own);
             }
         }
         if let Some(d) = dir {
@@ -172,7 +176,7 @@ pub fn spawn(dir: &Path, emit: Emit) {
                 Ok(AudioCmd::Step(delta, reply)) => {
                     let lvl = dev.as_ref().and_then(|(_, v)| unsafe {
                         let next = (v.GetMasterVolumeLevelScalar().ok()? + delta).clamp(0.0, 1.0);
-                        v.SetMasterVolumeLevelScalar(next, std::ptr::null()).ok()?;
+                        v.SetMasterVolumeLevelScalar(next, &windows::core::GUID::from_u128(OWN_CONTEXT)).ok()?;
                         Some(next)
                     });
                     let _ = reply.send(lvl.unwrap_or(-1.0));
@@ -181,7 +185,7 @@ pub fn spawn(dir: &Path, emit: Emit) {
                     let _ = reply.send(dev.as_ref().and_then(|(_, v)| unsafe { v.GetMasterVolumeLevelScalar().ok() }).unwrap_or(-1.0));
                 }
                 Ok(AudioCmd::Set(level, reply)) => {
-                    let lvl = dev.as_ref().and_then(|(_, v)| unsafe { v.SetMasterVolumeLevelScalar(level, std::ptr::null()).ok().map(|_| level) });
+                    let lvl = dev.as_ref().and_then(|(_, v)| unsafe { v.SetMasterVolumeLevelScalar(level, &windows::core::GUID::from_u128(OWN_CONTEXT)).ok().map(|_| level) });
                     let _ = reply.send(lvl.unwrap_or(-1.0));
                 }
                 Ok(AudioCmd::Boost) => {

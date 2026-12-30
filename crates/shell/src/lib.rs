@@ -15,6 +15,7 @@ pub mod quicknote;
 pub mod single;
 pub mod tray;
 pub mod update;
+pub mod volume;
 pub mod winwatch;
 
 /// A NUL-ended UTF-16 copy of a string, for Win32 calls.
