@@ -1,0 +1,108 @@
+// The calendar parts of other panels: the rows of Settings, the line of the alarm list, the Google switch of the
+// alarm form. Their data is filled by meeting::shared.
+import { K, Chip, Switch } from "../shared/controls.slint";
+import { Row } from "../shared/rows.slint";
+import { MeetingData } from "meeting-data.slint";
+import { MeetingWords } from "meeting.words.slint";
+
+export component CalendarRows inherits VerticalLayout {
+    /// The focused row went away: the list takes the focus back.
+    callback refocus();
+    Row {
+        title: MeetingWords.set-calendars;
+        sub: MeetingData.cal-state;
+        Chip {
+            text: MeetingData.cal-button;
+            label: MeetingData.cal-button + ", " + MeetingWords.set-calendars;
+            clicked => { MeetingData.connect-link("settings"); }
+        }
+    }
+    for c in MeetingData.calendars: Row {
+        title: c.name;
+        sub: c.sub;
+        Chip {
+            text: MeetingWords.cl-remove;
+            label: MeetingWords.cl-remove + " " + c.name;
+            clicked => {
+                root.refocus();
+                MeetingData.remove(c.id);
+            }
+        }
+    }
+}
+
+export component GoogleRow inherits Row {
+    title: MeetingWords.set-google-account;
+    sub: MeetingData.google-state;
+    if MeetingData.google-expired: Chip {
+        text: MeetingWords.set-disconnect;
+        label: MeetingWords.set-disconnect + ", " + MeetingWords.set-google-account;
+        clicked => { MeetingData.google-forget(); }
+    }
+    Chip {
+        text: MeetingData.google-button;
+        label: MeetingData.google-button + ", " + MeetingWords.set-google-account;
+        clicked => { MeetingData.google-row(); }
+    }
+}
+
+export component CalendarLine inherits Rectangle {
+    height: 28px;
+    Text {
+        x: 4px;
+        width: key.x - 12px;
+        height: 100%;
+        vertical-alignment: center;
+        text: MeetingData.alarm-cal-state;
+        font-size: 12px;
+        font-weight: 600;
+        color: K.dim;
+        overflow: elide;
+    }
+    key := Chip {
+        x: parent.width - self.width;
+        y: 2px;
+        text: MeetingData.alarm-cal-button;
+        label: MeetingData.alarm-cal-button + ", " + MeetingData.alarm-cal-state;
+        clicked => { MeetingData.connect-link("alarm"); }
+    }
+}
+
+export component GoogleSwitch inherits Rectangle {
+    height: 24px;
+    Switch {
+        x: 0;
+        label: MeetingWords.alarm-gcal;
+        controlled: true;
+        opacity: MeetingData.gc-enabled || MeetingData.gc-on ? 1 : 0.45;
+        checked: MeetingData.gc-on;
+        toggled(on) => {
+            if MeetingData.gc-enabled {
+                MeetingData.alarm-gc(on);
+            }
+        }
+    }
+    name := Text {
+        x: 48px;
+        width: min(self.preferred-width, 200px);
+        height: 100%;
+        vertical-alignment: center;
+        text: MeetingWords.alarm-gcal;
+        font-size: 12px;
+        font-weight: 700;
+        color: K.txt;
+        overflow: elide;
+        accessible-role: none;
+    }
+    Text {
+        x: name.x + name.width + 8px;
+        width: parent.width - self.x;
+        height: 100%;
+        vertical-alignment: center;
+        horizontal-alignment: right;
+        text: MeetingData.gc-hint;
+        font-size: 11px;
+        color: K.dim;
+        overflow: elide;
+    }
+}

@@ -1,0 +1,216 @@
+// The first view of the Kiln, 438 x 260: the kiln, her face, the words at the right and the shelf (kiln.css).
+import { K, Chip } from "../shared/controls.slint";
+import { Fonts } from "../shared/fonts.slint";
+import { Depth } from "../shared/skin.slint";
+import { KilnData, RackSlot } from "kiln-parts.slint";
+
+export component Scene inherits Rectangle {
+    width: 438px;
+    height: 260px;
+    property <int> phase: KilnData.phase;
+
+    // The kiln, from back to front: clay body, fire, dark glass, the piece, the light, the door.
+    Image { x: 0; y: 0; width: 190px; height: 168px; source: KilnData.body-art; accessible-role: none; }
+    Image { x: 0; y: 0; width: 190px; height: 168px; source: KilnData.fire-art; opacity: KilnData.frame.fire; accessible-role: none; }
+    Image { x: 0; y: 0; width: 190px; height: 168px; source: KilnData.front-art; accessible-role: none; }
+    if root.phase < 2 || (root.phase == 2 && KilnData.going): Rectangle {
+        x: 95px - self.width / 2 + KilnData.frame.px * 1px;
+        y: 113px - self.height / 2 + KilnData.frame.py * 1px;
+        width: 56px * KilnData.frame.sx;
+        height: 56px * KilnData.frame.sy;
+        Image { width: 100%; height: 100%; image-fit: fill; source: KilnData.hearth-raw; accessible-role: none; }
+        if root.phase == 2: Image { width: 100%; height: 100%; image-fit: fill; source: KilnData.hearth-glazed; opacity: KilnData.frame.glaze; accessible-role: none; }
+        for place in [{ x: -0.1, y: 0.0 }, { x: 0.95, y: 0.15 }, { x: 0.1, y: -0.15 }, { x: 0.8, y: 0.8 }]: Image {
+            x: parent.width * place.x;
+            y: parent.height * place.y;
+            width: 10px;
+            height: 10px;
+            source: KilnData.spark-art;
+            opacity: KilnData.frame.spark;
+            accessible-role: none;
+        }
+    }
+    Image {
+        x: 107px - self.width / 2;
+        y: 17px;
+        width: 306px * KilnData.frame.spill-w;
+        height: 190px;
+        image-fit: fill;
+        source: KilnData.spill-art;
+        opacity: KilnData.frame.spill;
+        accessible-role: none;
+    }
+    // Hinged at the left: it swings open by getting narrow.
+    Image {
+        x: 48px - 2px * KilnData.frame.door;
+        y: 45px;
+        width: 98px * KilnData.frame.door;
+        height: 117px;
+        image-fit: fill;
+        source: KilnData.door-art;
+        accessible-role: none;
+    }
+
+    // Mimi watches.
+    // Gone while words stand on its place (a new piece, the quiet day, all pieces).
+    Image { x: 262px; y: 121px; width: 160px; height: 18px; image-fit: fill; source: KilnData.shadow-art; visible: root.phase < 2; accessible-role: none; }
+    Image { x: 266.5px; y: 49px - KilnData.frame.hop * 1px; width: 151px; height: 72px; source: KilnData.face; accessible-role: none; }
+    Image { x: 274px; y: 35px - KilnData.frame.hop * 1px; width: 47px; height: 36.6px; source: KilnData.hat; accessible-role: none; }
+
+    // Above her.
+    if root.phase == 0: HorizontalLayout {
+        x: 342px - self.width / 2;
+        y: 4px;
+        width: self.preferred-width;
+        height: 32px;
+        spacing: 10px;
+        Image { width: 32px; height: 32px; source: KilnData.next-art; accessible-role: none; }
+        HorizontalLayout {
+            spacing: 5px;
+            alignment: center;
+            accessible-role: text;
+            accessible-label: KilnData.pips-label;
+            for done in KilnData.pips: VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 11px;
+                    height: 11px;
+                    border-radius: 5.5px;
+                    background: done ? K.am : transparent;
+                    border-width: done ? 0px : 1.5px;
+                    border-color: K.dim;
+                }
+            }
+        }
+    }
+    if root.phase == 1: Rectangle {
+        x: 246px;
+        y: 2px;
+        width: 192px;
+        height: 40px;
+        border-radius: 12px;
+        background: K.win;
+        Depth { kind: 1; radius: 12px; }
+        Text {
+            width: 100%;
+            height: 100%;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            text: KilnData.led;
+            font-family: Fonts.led;
+            font-size: 30px;
+            font-weight: 900;
+            color: K.led;
+        }
+    }
+    if root.phase >= 2: Text {
+        x: 246px;
+        y: 0;
+        width: 192px;
+        height: root.phase == 2 ? 24px : 46px;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        wrap: word-wrap;
+        overflow: elide;
+        opacity: KilnData.frame.top;
+        text: KilnData.head;
+        font-family: Fonts.serif;
+        font-size: 17px;
+        font-weight: 800;
+        color: K.txt;
+    }
+    if root.phase == 2: Text {
+        x: 246px;
+        y: 24px;
+        width: 192px;
+        height: 16px;
+        horizontal-alignment: center;
+        overflow: elide;
+        opacity: KilnData.frame.top;
+        text: KilnData.line;
+        font-size: 12px;
+        font-weight: 600;
+        color: K.dim;
+    }
+
+    // Under her.
+    if root.phase == 1: Rectangle {
+        x: 246px;
+        y: 134px;
+        width: 192px;
+        height: 9px;
+        border-radius: 5px;
+        background: K.groove;
+        Depth { kind: 1; radius: 5px; }
+        if KilnData.progress > 0: Rectangle {
+            x: 0;
+            width: max(9px, parent.width * KilnData.progress);
+            border-radius: 5px;
+            background: K.jelly;
+        }
+    }
+    // Centred like the headline and the key, with air above the key.
+    if root.phase >= 2: Text {
+        x: 246px;
+        y: 126px;
+        width: 192px;
+        height: root.phase == 2 ? 18px : 22px;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        overflow: elide;
+        opacity: KilnData.frame.bottom;
+        text: root.phase == 2 ? KilnData.bar-title : KilnData.line;
+        font-size: 13px;
+        font-weight: 700;
+        color: K.txt;
+    }
+    // One key for start, stop and "try it on": it keeps the focus when the view changes under it.
+    HorizontalLayout {
+        x: 342px - self.width / 2;
+        y: root.phase == 0 ? 138px : 152px;
+        width: self.preferred-width;
+        height: 32px;
+        spacing: 8px;
+        opacity: KilnData.frame.bottom;
+        visible: KilnData.frame.bottom > 0;
+        Chip {
+            text: KilnData.key-text;
+            main: root.phase != 1;
+            height: 32px;
+            font-size: 13px;
+            pad: 16px;
+            clicked => { KilnData.act(root.phase == 1 ? "stop" : root.phase == 2 ? "tryon" : "start", KilnData.new-slot); }
+        }
+        if root.phase == 0 && KilnData.streak-text != "": Rectangle {
+            width: streak.preferred-width + 22px;
+            height: 26px;
+            y: 3px;
+            border-radius: 13px;
+            background: K.groove;
+            accessible-role: text;
+            accessible-label: KilnData.streak-label;
+            Depth { kind: 1; radius: 13px; }
+            streak := Text {
+                width: 100%;
+                height: 100%;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                text: KilnData.streak-text;
+                font-size: 11px;
+                font-weight: 700;
+                color: K.txt;
+                accessible-role: none;
+            }
+        }
+    }
+
+    // The shelf: one slot per piece.
+    Image { x: 0; y: 240px; width: 438px; height: 22px; image-fit: fill; source: KilnData.plank-art; accessible-role: none; }
+    for piece[i] in KilnData.pieces: RackSlot {
+        x: i * (438px - 54px) / max(1, KilnData.pieces.length - 1);
+        y: 180px;
+        piece: piece;
+        index: i;
+        is-new: root.phase == 2 && KilnData.new-slot == i;
+    }
+}

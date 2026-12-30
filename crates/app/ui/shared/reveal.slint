@@ -1,0 +1,13 @@
+// The content of a panel comes in once the body has room for it, one element after another, and goes with the body
+// at close. The island sets t and fade; an element of a panel takes "opacity: Reveal.at(n)", n = its step (0, 1, ...).
+export global Reveal {
+    /// ms since there is room; below 0: not yet.
+    in property <float> t: -1;
+    /// The whole content (it fades with the body at close).
+    in property <float> fade: 1;
+    /// Reduced motion: no sequence and no sliding.
+    in property <bool> calm;
+    pure public function at(order: int) -> float {
+        return clamp((root.t - (root.calm ? 0 : min(order, 5) * 30)) / 110, 0, 1);
+    }
+}

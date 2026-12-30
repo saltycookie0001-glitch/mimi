@@ -1,0 +1,385 @@
+// The edit form (mimi-1.2 alarm-edit.ts, .css): big hour and minute with steppers, name, days, quick chips.
+// Steppers repeat while held; the wheel and the arrow keys also change the time (Shift: 5 minutes).
+import { K, FocusBox, RoundKey, Chip, Field, Trace, Nav } from "../shared/controls.slint";
+import { Fonts } from "../shared/fonts.slint";
+import { Icon } from "../shared/icons.slint";
+import { Reveal } from "../shared/reveal.slint";
+import { Depth } from "../shared/skin.slint";
+import { AlarmData } from "alarm-data.slint";
+import { AlarmWords } from "alarm.words.slint";
+import { Led, SaveWarning } from "alarm-parts.slint";
+import { AlarmIcons } from "alarm-list.slint";
+import { GoogleSwitch } from "meeting-cal.slint";
+
+component StepKey inherits Rectangle {
+    in property <string> label;
+    in property <bool> up;
+    callback step();
+    width: 32px;
+    height: 28px;
+    border-radius: 14px;
+    background: touch.pressed ? K.am : touch.has-hover ? K.hover : K.raised;
+    drop-shadow-offset-y: touch.pressed ? 0px : 2px;
+    drop-shadow-blur: 0px;
+    drop-shadow-color: K.lip;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.fire(); }
+    function fire() {
+        Trace.clicked(root.label);
+        root.step();
+    }
+    Depth { kind: touch.pressed ? 2 : 0; radius: 14px; }
+    FocusBox {
+        name: root.label;
+        radius: 14px;
+        activate => { root.fire(); }
+    }
+    Icon {
+        x: 8px;
+        y: 6px;
+        width: 16px;
+        height: 16px;
+        commands: root.up ? "M 6 15 L 12 9 L 18 15" : "M 6 9 L 12 15 L 18 9";
+        stroke: touch.pressed ? K.on-accent : K.txt;
+        stroke-width: 1.6px;
+    }
+    // One step on the press, then more while it is held.
+    repeat := Timer {
+        interval: 400ms;
+        running: touch.pressed;
+        triggered => {
+            self.interval = 80ms;
+            root.step();
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        pointer-event(e) => {
+            if e.kind == PointerEventKind.down && e.button == PointerEventButton.left {
+                repeat.interval = 400ms;
+                root.fire();
+            }
+            Trace.pointer("step " + root.label, e.kind);
+        }
+    }
+}
+
+/// The hour or the minutes: a LED window that the wheel and the arrow keys turn.
+component Dial inherits Rectangle {
+    in property <string> text;
+    in property <string> label;
+    /// Steps of one wheel notch or arrow key: 1, or 5 with Shift for the minutes.
+    in property <int> big: 1;
+    callback turn(int);
+    width: 68px;
+    height: 60px;
+    accessible-role: slider;
+    accessible-label: root.label;
+    accessible-value: root.text;
+    accessible-action-increment => { root.turn(1); }
+    accessible-action-decrement => { root.turn(-1); }
+    Led {
+        width: 100%;
+        height: 100%;
+        font-size: 40px;
+        text: root.text;
+    }
+    Rectangle {
+        x: -3px;
+        y: -3px;
+        width: parent.width + 6px;
+        height: parent.height + 6px;
+        border-radius: 15px;
+        border-width: keys.has-focus ? 2px : 0px;
+        border-color: K.am;
+    }
+    keys := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.UpArrow || event.text == Key.DownArrow {
+                root.turn((event.text == Key.UpArrow ? 1 : -1) * (event.modifiers.shift ? root.big : 1));
+                return accept;
+            }
+            reject
+        }
+        TouchArea {
+            mouse-cursor: ns-resize;
+            clicked => { keys.focus(); }
+            // A wheel notch is 60 px; a touchpad sends many small steps, which add up to one turn each 40 px.
+            property <length> travel;
+            scroll-event(e) => {
+                if e.delta-y != 0px {
+                    if self.travel != 0px && (self.travel > 0px) != (e.delta-y > 0px) {
+                        self.travel = 0px;
+                    }
+                    self.travel += e.delta-y;
+                    if abs(self.travel / 1px) >= 40 {
+                        Trace.clicked(root.label);
+                        root.turn((self.travel > 0px ? 1 : -1) * (e.modifiers.shift ? root.big : 1));
+                        self.travel = 0px;
+                    }
+                }
+                accept
+            }
+        }
+    }
+}
+
+export component AlarmEdit inherits Rectangle {
+    // A new form starts in the name field: typed text such as "in 25 min Tea" can be saved at once.
+    Timer {
+        interval: 250ms;
+        running: true;
+        triggered => {
+            self.running = false;
+            if !AlarmData.read-only {
+                name.focus();
+            }
+        }
+    }
+    // Keeps "Rings in ..." true.
+    Timer {
+        interval: 10s;
+        running: true;
+        triggered => { AlarmData.tick(); }
+    }
+    RoundKey {
+        opacity: Reveal.at(0);
+        x: 16px;
+        y: 12px;
+        label: AlarmWords.set-cancel + " (Esc)";
+        clicked => { AlarmData.cancel(); }
+    }
+    pill := Rectangle {
+        opacity: Reveal.at(0);
+        x: 56px;
+        y: 14px;
+        // A long title takes the icon's place.
+        property <bool> roomy: title.preferred-width <= 104px;
+        width: min(135px, title.preferred-width + (self.roomy ? 36px : 22px));
+        height: 28px;
+        border-radius: 14px;
+        background: K.clay;
+        Depth { radius: 14px; }
+        if pill.roomy: Icon {
+            x: 9px;
+            y: 7px;
+            width: 14px;
+            height: 14px;
+            commands: AlarmIcons.clock;
+            stroke: K.am;
+        }
+        title := Text {
+            x: pill.roomy ? 27px : 10px;
+            width: parent.width - self.x - 4px;
+            height: 100%;
+            vertical-alignment: center;
+            text: AlarmData.is-new ? AlarmWords.new-title : AlarmWords.alarm-edit;
+            font-size: 11px;
+            font-weight: 700;
+            color: K.txt;
+            overflow: elide;
+        }
+    }
+    // A calendar meeting is read only: the calendar owns it.
+    Rectangle {
+        opacity: Reveal.at(1) * (AlarmData.read-only ? 0.4 : 1);
+        x: 0;
+        y: 0;
+        width: 470px;
+        height: 250px;
+        StepKey {
+            x: 34px; y: 58px;
+            up: true;
+            label: AlarmWords.alarm-hour-forward-aria;
+            step => { AlarmData.hour-step(1); }
+        }
+        Dial {
+            x: 16px; y: 92px;
+            text: AlarmData.hour;
+            label: AlarmWords.alarm-hour;
+            turn(d) => { AlarmData.hour-step(d); }
+        }
+        StepKey {
+            x: 34px; y: 158px;
+            label: AlarmWords.alarm-hour-back-aria;
+            step => { AlarmData.hour-step(-1); }
+        }
+        for dot in [110px, 130px]: Rectangle {
+            x: 89px; y: dot;
+            width: 6px; height: 6px;
+            border-radius: 3px;
+            background: K.am;
+        }
+        StepKey {
+            x: 118px; y: 58px;
+            up: true;
+            label: AlarmWords.alarm-minute-forward-aria;
+            step => { AlarmData.minute-step(1); }
+        }
+        Dial {
+            x: 100px; y: 92px;
+            big: 5;
+            text: AlarmData.minute;
+            label: AlarmWords.alarm-minute;
+            turn(d) => { AlarmData.minute-step(d); }
+        }
+        StepKey {
+            x: 118px; y: 158px;
+            label: AlarmWords.alarm-minute-back-aria;
+            step => { AlarmData.minute-step(-1); }
+        }
+        name := Field {
+            x: 186px; y: 58px;
+            width: 268px;
+            placeholder: AlarmWords.alarm-name-it-or-type-ph;
+            text <=> AlarmData.name;
+            accepted => { AlarmData.save(); }
+        }
+        changed-name := Rectangle {
+            property <string> typed: AlarmData.name;
+            changed typed => { AlarmData.name-typed(); }
+        }
+        Text {
+            x: 190px; y: 98px;
+            height: 16px;
+            text: AlarmWords.alarm-repeat-on;
+            font-size: 12px;
+            font-weight: 700;
+            color: K.dim;
+        }
+        for chip[i] in AlarmData.day-chips: Chip {
+            x: 186px + i * 39px;
+            y: 118px;
+            width: 34px;
+            height: 28px;
+            pad: 0px;
+            text: chip;
+            label: chip;
+            selected: AlarmData.days-on[i];
+            clicked => { AlarmData.toggle-day(i); }
+        }
+        HorizontalLayout {
+            x: 186px; y: 160px;
+            width: 268px;
+            height: 26px;
+            spacing: 6px;
+            alignment: start;
+            for word[i] in [AlarmWords.alarm-once, AlarmWords.alarm-daily, AlarmWords.alarm-weekdays]: Chip {
+                height: 26px;
+                pad: 11px;
+                text: word;
+                selected: AlarmData.repeat == i;
+                clicked => { AlarmData.pick-repeat(i); }
+            }
+        }
+        HorizontalLayout {
+            x: 16px; y: 204px;
+            width: 260px;
+            height: 26px;
+            spacing: 6px;
+            alignment: start;
+            for quick in [{ word: AlarmWords.alarm-5-min, min: 5 }, { word: AlarmWords.alarm-25-min, min: 25 }, { word: AlarmWords.alarm-1-h, min: 60 }]: Chip {
+                height: 26px;
+                text: quick.word;
+                clicked => { AlarmData.from-now(quick.min); }
+            }
+        }
+        // The day of a one-off alarm.
+        if AlarmData.once: Rectangle {
+            x: 292px; y: 204px;
+            width: 162px;
+            height: 26px;
+            Chip {
+                x: 0; y: 0;
+                width: 28px; height: 26px;
+                pad: 0px;
+                font-size: 15px;
+                text: "‹";
+                label: AlarmWords.alarm-day-back-aria;
+                clicked => { AlarmData.day-step(-1); }
+            }
+            Text {
+                x: 30px;
+                width: 102px;
+                height: 100%;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                text: AlarmData.day-label;
+                font-size: 12px;
+                font-weight: 800;
+                color: K.txt;
+                overflow: elide;
+            }
+            Chip {
+                x: 134px; y: 0;
+                width: 28px; height: 26px;
+                pad: 0px;
+                font-size: 15px;
+                text: "›";
+                label: AlarmWords.alarm-day-forward-aria;
+                clicked => { AlarmData.day-step(1); }
+            }
+        }
+    }
+    // Takes the clicks of a read-only form.
+    if AlarmData.read-only: TouchArea {
+        x: 0; y: 56px;
+        width: 470px;
+        height: 184px;
+    }
+    if !AlarmData.read-only: GoogleSwitch {
+        x: 16px;
+        y: 236px;
+        width: 438px;
+    }
+    Text {
+        x: 16px;
+        y: 264px;
+        width: 438px;
+        height: 16px;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        text: AlarmData.note;
+        font-size: 12px;
+        font-weight: 600;
+        color: AlarmData.note-bad ? K.bad : K.dim;
+        overflow: elide;
+    }
+    HorizontalLayout {
+        opacity: Reveal.at(3);
+        x: 16px;
+        y: 288px;
+        width: 438px;
+        height: 30px;
+        spacing: 8px;
+        if !AlarmData.is-new: Chip {
+            height: 30px;
+            pad: 14px;
+            font-size: 12px;
+            text: AlarmWords.alarm-delete;
+            clicked => { AlarmData.delete(); }
+        }
+        Rectangle { horizontal-stretch: 1; }
+        Chip {
+            height: 30px;
+            pad: 14px;
+            font-size: 12px;
+            text: AlarmWords.set-cancel;
+            clicked => { AlarmData.cancel(); }
+        }
+        if !AlarmData.read-only: Chip {
+            height: 30px;
+            pad: 22px;
+            font-size: 13px;
+            main: true;
+            text: AlarmWords.set-save;
+            clicked => { AlarmData.save(); }
+        }
+    }
+    if AlarmData.unsaved: SaveWarning {
+        x: 16px;
+        y: 326px;
+        width: 438px;
+    }
+}

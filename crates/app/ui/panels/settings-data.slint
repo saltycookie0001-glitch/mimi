@@ -1,0 +1,40 @@
+export global SettingsData {
+    /// 0 auto, 1 EN, 2 RU, 3 AZ.
+    in property <int> lang-choice;
+    in property <string> version;
+    /// The last save of a setting failed.
+    in property <bool> unsaved;
+    in property <string> weather-place;
+    /// Results of the last city search.
+    in property <[string]> places;
+    callback lang(int);
+    /// "Screenshot shelf": the real state of the watchers, and the owner's click.
+    in-out property <bool> shelf-watch;
+    callback watch-shelf(bool);
+    /// "Start with Windows": only an installed Mimi may change it.
+    in property <bool> autostart-available;
+    in-out property <bool> autostart;
+    callback set-autostart(bool);
+    in-out property <bool> breaks;
+    callback set-breaks(bool);
+    /// "Eyes notice new windows".
+    in-out property <bool> glance;
+    callback set-glance(bool);
+    /// The Windows volume, 0 to 100; under 0: not read yet.
+    in-out property <float> volume: -1;
+    callback set-volume(float);
+    /// Spotify: connected or not; the key setup opens in the Spotify panel.
+    in property <bool> spotify;
+    callback spotify-key();
+    /// The colour of Mimi: the discs, their names and the chosen one.
+    in property <[color]> swatches;
+    in property <[string]> swatch-names;
+    in property <int> theme;
+    callback pick-theme(int);
+    /// Weather: search a city, take a result of the last search, switch off.
+    /// The city field is there (true) or gone.
+    callback weather-editing(bool);
+    callback search(string);
+    callback pick(int);
+    callback weather-off();
+}

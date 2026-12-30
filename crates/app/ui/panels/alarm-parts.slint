@@ -1,0 +1,76 @@
+// Small parts of the alarm views: the LED window, a row of text, the save warning.
+import { K } from "../shared/controls.slint";
+import { Fonts } from "../shared/fonts.slint";
+import { Depth } from "../shared/skin.slint";
+import { AlarmWords } from "alarm.words.slint";
+
+/// Digits in the LED font on their own dark window.
+export component Led inherits Rectangle {
+    in property <string> text;
+    in property <length> font-size: 40px;
+    in property <color> ink: K.led;
+    in property <brush> well: K.win;
+    border-radius: 12px;
+    background: root.well;
+    Depth { kind: 1; radius: 12px; }
+    Text {
+        width: 100%;
+        height: 100%;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        text: root.text;
+        font-family: Fonts.led;
+        font-weight: 900;
+        font-size: root.font-size;
+        color: root.ink;
+    }
+}
+
+/// A warning under the rows: a save that failed, or a missed alarm.
+export component Warning inherits Rectangle {
+    in property <string> text;
+    height: 32px;
+    border-radius: 12px;
+    background: K.clay;
+    border-width: 1.5px;
+    border-color: K.bad;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.text;
+    Rectangle {
+        x: 8px;
+        y: 7px;
+        width: 18px;
+        height: 18px;
+        border-radius: 9px;
+        background: K.bad;
+        Text {
+            width: 100%;
+            height: 100%;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            text: "!";
+            font-size: 13px;
+            font-weight: 800;
+            color: K.clay;
+            accessible-role: none;
+        }
+    }
+    Text {
+        x: 34px;
+        width: parent.width - 42px;
+        height: 100%;
+        vertical-alignment: center;
+        text: root.text;
+        font-size: 11px;
+        font-weight: 700;
+        color: K.txt;
+        wrap: word-wrap;
+        overflow: elide;
+        accessible-role: none;
+    }
+}
+
+/// The alarms on disk are old: said until a save works again.
+export component SaveWarning inherits Warning {
+    text: AlarmWords.save-failed;
+}

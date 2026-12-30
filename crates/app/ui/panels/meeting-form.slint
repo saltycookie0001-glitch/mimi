@@ -1,0 +1,271 @@
+// The new event: title, day, time, length, Meet link. No guests: nobody is invited, and the form says so.
+import { Header } from "../shared/header.slint";
+import { K, Chip, Switch, Field } from "../shared/controls.slint";
+import { Reveal } from "../shared/reveal.slint";
+import { Depth } from "../shared/skin.slint";
+import { MeetingData } from "meeting-data.slint";
+import { MeetingWords } from "meeting.words.slint";
+
+/// A value in a well between two keys; the wheel steps it too.
+component Stepper inherits Rectangle {
+    in property <string> value;
+    in property <string> back-label;
+    in property <string> fwd-label;
+    in property <int> unit;
+    in property <length> well: 46px;
+    width: self.well + 60px;
+    height: 36px;
+    TouchArea {
+        // A wheel notch is 60 px; a touchpad sends small steps that add up to one each 40 px.
+        property <length> travel;
+        scroll-event(e) => {
+            if e.delta-y != 0px {
+                self.travel += e.delta-y;
+                if abs(self.travel / 1px) >= 40 {
+                    MeetingData.step(root.unit, self.travel > 0px ? 1 : -1);
+                    self.travel = 0px;
+                }
+            }
+            accept
+        }
+    }
+    Chip {
+        x: 0;
+        y: 4px;
+        width: 28px;
+        height: 28px;
+        pad: 0px;
+        font-size: 16px;
+        text: "‹";
+        label: root.back-label;
+        clicked => { MeetingData.step(root.unit, -1); }
+    }
+    Rectangle {
+        x: 30px;
+        width: root.well;
+        height: 36px;
+        border-radius: 8px;
+        background: K.win;
+        accessible-role: AccessibleRole.text;
+        accessible-label: root.value;
+        Depth { kind: 1; radius: 8px; }
+        Text {
+            width: 100%;
+            height: 100%;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            text: root.value;
+            font-size: root.well > 60px ? 14px : 19px;
+            font-weight: 800;
+            color: K.led;
+            overflow: elide;
+            accessible-role: none;
+        }
+    }
+    Chip {
+        x: root.width - 28px;
+        y: 4px;
+        width: 28px;
+        height: 28px;
+        pad: 0px;
+        font-size: 16px;
+        text: "›";
+        label: root.fwd-label;
+        clicked => { MeetingData.step(root.unit, 1); }
+    }
+}
+
+export component MeetingForm inherits Rectangle {
+    // A new form starts in the title field.
+    Timer {
+        interval: 250ms;
+        running: true;
+        triggered => {
+            self.running = false;
+            if !MeetingData.done {
+                title.focus();
+            }
+        }
+    }
+    // Mimi's head sits in the middle of this band: the title is short, the field has its own row below.
+    Header {
+        x: 0;
+        y: 0;
+        title: MeetingWords.shortcut-title;
+    }
+    list := Chip {
+        opacity: Reveal.at(1);
+        x: root.width - 16px - self.width;
+        y: 12px;
+        height: 32px;
+        pad: 12px;
+        font-size: 12px;
+        text: MeetingWords.gc-meetings;
+        clicked => { MeetingData.show-list(); }
+    }
+    title := Field {
+        opacity: Reveal.at(1);
+        x: 16px;
+        y: 56px;
+        width: 438px;
+        placeholder: MeetingWords.gc-title-ph;
+        text <=> MeetingData.title;
+        accepted => { MeetingData.save(); }
+    }
+    Rectangle {
+        opacity: Reveal.at(2);
+        x: 16px;
+        y: 96px;
+        width: 438px;
+        height: 60px;
+        border-radius: 16px;
+        background: K.clay;
+        drop-shadow-offset-y: 2px;
+        drop-shadow-blur: 0px;
+        drop-shadow-color: K.lip;
+        Depth { radius: 16px; }
+        Stepper {
+            x: 12px;
+            y: 12px;
+            unit: 0;
+            well: 112px;
+            value: MeetingData.day;
+            back-label: MeetingWords.alarm-day-back-aria;
+            fwd-label: MeetingWords.alarm-day-forward-aria;
+        }
+        Stepper {
+            x: 204px;
+            y: 12px;
+            unit: 1;
+            value: MeetingData.hour;
+            back-label: MeetingWords.alarm-hour-back-aria;
+            fwd-label: MeetingWords.alarm-hour-forward-aria;
+        }
+        Text {
+            x: 310px;
+            width: 10px;
+            height: 100%;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            text: ":";
+            font-size: 18px;
+            font-weight: 800;
+            color: K.am;
+        }
+        Stepper {
+            x: 320px;
+            y: 12px;
+            unit: 2;
+            value: MeetingData.minute;
+            back-label: MeetingWords.alarm-minute-back-aria;
+            fwd-label: MeetingWords.alarm-minute-forward-aria;
+        }
+    }
+    HorizontalLayout {
+        opacity: Reveal.at(3);
+        x: 16px;
+        y: 164px;
+        width: 438px;
+        height: 28px;
+        spacing: 8px;
+        for minutes[i] in [15, 30, 45, 60, 90]: Chip {
+            width: (438px - 32px) / 5;
+            height: 28px;
+            pad: 4px;
+            font-size: 12px;
+            text: MeetingWords.gc-len-pre + minutes + MeetingWords.gc-len-post;
+            selected: MeetingData.length == minutes;
+            clicked => { MeetingData.pick-length(i); }
+        }
+    }
+    // What the event gets, and who hears of it.
+    Text {
+        opacity: Reveal.at(4);
+        x: 16px;
+        y: 196px;
+        width: 438px;
+        height: 18px;
+        vertical-alignment: center;
+        text: MeetingWords.no-guests;
+        font-size: 11px;
+        font-weight: 600;
+        color: K.dim;
+        overflow: elide;
+    }
+    if !MeetingData.done: Rectangle {
+        opacity: Reveal.at(5);
+        x: 16px;
+        y: 220px;
+        width: 438px;
+        height: 36px;
+        Switch {
+            x: 0;
+            y: 6px;
+            label: MeetingWords.gc-meet;
+            controlled: true;
+            checked: MeetingData.meet;
+            toggled(on) => { MeetingData.set-meet(on); }
+        }
+        meet := Text {
+            x: 48px;
+            width: min(self.preferred-width, 150px);
+            height: 100%;
+            vertical-alignment: center;
+            text: MeetingWords.gc-meet;
+            font-size: 12px;
+            font-weight: 700;
+            color: K.txt;
+            wrap: word-wrap;
+            accessible-role: none;
+        }
+        Text {
+            x: meet.x + meet.width + 8px;
+            width: save.x - self.x - 8px;
+            height: 100%;
+            vertical-alignment: center;
+            text: MeetingData.msg;
+            font-size: 11px;
+            font-weight: 600;
+            color: MeetingData.msg-bad ? K.bad : K.dim;
+            wrap: word-wrap;
+            overflow: elide;
+        }
+        save := Chip {
+            x: parent.width - self.width;
+            y: 3px;
+            height: 30px;
+            pad: 20px;
+            font-size: 13px;
+            main: true;
+            enabled: !MeetingData.saving;
+            text: MeetingWords.set-save;
+            clicked => { MeetingData.save(); }
+        }
+    }
+    if MeetingData.done: Rectangle {
+        x: 16px;
+        y: 220px;
+        width: 438px;
+        height: 54px;
+        Text {
+            y: 0px;
+            width: 100%;
+            height: 20px;
+            vertical-alignment: center;
+            text: MeetingData.done-text;
+            font-size: 13px;
+            font-weight: 700;
+            color: K.txt;
+            overflow: elide;
+        }
+        HorizontalLayout {
+            y: 24px;
+            height: 28px;
+            spacing: 8px;
+            alignment: start;
+            Chip { height: 28px; pad: 16px; font-size: 12px; main: true; text: MeetingWords.ssu-open; clicked => { MeetingData.open-event(); } }
+            if MeetingData.has-meet-link: Chip { height: 28px; pad: 14px; font-size: 12px; text: MeetingWords.gc-copy-meet; clicked => { MeetingData.copy-meet(); } }
+            Chip { height: 28px; pad: 14px; font-size: 12px; text: MeetingWords.gc-new; clicked => { MeetingData.new-event(); } }
+        }
+    }
+}

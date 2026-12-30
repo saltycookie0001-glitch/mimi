@@ -1,0 +1,195 @@
+// The Kiln of mimi-1.2 (kiln.ts, kiln-view.ts, kiln.css): finished focus sessions fire clay pieces she can wear.
+// 470 x 330: the common header, then a 438 x 260 scene. Views: the kiln, Pieces, the mirror.
+import { K, Chip } from "../shared/controls.slint";
+import { Fonts } from "../shared/fonts.slint";
+import { Header } from "../shared/header.slint";
+import { Reveal } from "../shared/reveal.slint";
+import { Depth } from "../shared/skin.slint";
+import { KilnData, Cell, MirrorTile } from "kiln-parts.slint";
+import { Scene } from "kiln-scene.slint";
+import { KilnWords } from "kiln.words.slint";
+export { KilnData }
+
+export component Kiln inherits FocusScope {
+    width: 470px;
+    height: 330px;
+    focus-on-tab-navigation: false;
+    focus-on-click: false;
+    // A view takes its focused key with it: the keys (Tab, Esc) stay with the panel.
+    property <int> view: KilnData.view;
+    changed view => { self.focus(); }
+    Timer {
+        interval: 1s;
+        running: KilnData.phase == 1;
+        triggered => { KilnData.tick(); }
+    }
+
+    Header {
+        x: 0;
+        y: 0;
+        title: KilnData.view == 0 ? KilnWords.grow-title : KilnData.view == 1 ? KilnWords.grow-pieces : KilnWords.grow-mirror;
+    }
+    // Top right: how many pieces, or a failed save until a write works; in a reward Skip or Again; in the mirror
+    // the way to Pieces.
+    if !(KilnData.view == 0 && KilnData.phase == 2) && KilnData.view != 2: Rectangle {
+        opacity: Reveal.at(1);
+        x: 470px - 16px - self.width;
+        y: 12px;
+        width: KilnData.unsaved ? 166px : count.preferred-width + 24px;
+        height: 32px;
+        border-radius: 16px;
+        border-width: KilnData.unsaved ? 1.5px : 0px;
+        border-color: K.bad;
+        background: K.clay;
+        drop-shadow-offset-y: 2px;
+        drop-shadow-blur: 0px;
+        drop-shadow-color: K.lip;
+        accessible-role: text;
+        accessible-label: count.text;
+        if !KilnData.unsaved: Depth { radius: 16px; }
+        count := Text {
+            x: 12px;
+            width: parent.width - 24px;
+            height: 100%;
+            vertical-alignment: center;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+            overflow: elide;
+            text: KilnData.unsaved ? KilnWords.kiln-save-failed : KilnData.chip-text;
+            font-size: KilnData.unsaved ? 11px : 13px;
+            font-weight: 700;
+            color: K.txt;
+            accessible-role: none;
+        }
+    }
+    if KilnData.view == 0 && KilnData.phase == 2: Chip {
+        x: 470px - 16px - self.width;
+        y: 12px;
+        height: 32px;
+        font-size: 12px;
+        pad: 14px;
+        text: KilnData.going ? KilnWords.tour-skip : KilnWords.grow-again;
+        label: KilnData.going ? KilnWords.grow-skip-aria : KilnWords.grow-again-aria;
+        clicked => { KilnData.act(KilnData.going ? "skip" : "again", 0); }
+    }
+    if KilnData.view == 2: Chip {
+        x: 470px - 16px - self.width;
+        y: 12px;
+        height: 32px;
+        font-size: 12px;
+        pad: 14px;
+        text: KilnWords.grow-pieces;
+        clicked => { KilnData.act("pieces", 0); }
+    }
+    if KilnData.view == 0: Scene {
+        opacity: Reveal.at(2);
+        x: 16px;
+        y: 60px;
+    }
+
+    // Pieces: four in a row, the bar with the picked one at the bottom.
+    if KilnData.view == 1: Rectangle {
+        opacity: Reveal.at(2);
+        x: 16px;
+        y: 60px;
+        width: 438px;
+        height: 260px;
+        for piece[i] in KilnData.pieces: Cell {
+            x: mod(i, 4) * 110.66px;
+            y: floor(i / 4) * 108px;
+            piece: piece;
+            index: i;
+        }
+        Rectangle {
+            y: 218px;
+            height: 40px;
+            border-radius: 20px;
+            background: K.groove;
+            Depth { kind: 1; radius: 20px; }
+            Text {
+                x: 14px;
+                width: (KilnData.can-try ? 296px : 410px);
+                height: KilnData.bar-text == "" ? parent.height : 22px;
+                y: KilnData.bar-text == "" ? 0px : 2px;
+                vertical-alignment: center;
+                overflow: elide;
+                text: KilnData.bar-title;
+                font-size: 13px;
+                font-weight: 700;
+                color: K.txt;
+            }
+            Text {
+                x: 14px;
+                y: 21px;
+                width: (KilnData.can-try ? 296px : 410px);
+                height: 16px;
+                overflow: elide;
+                text: KilnData.bar-text;
+                font-size: 11px;
+                font-weight: 600;
+                color: K.dim;
+            }
+            if KilnData.can-try: Chip {
+                x: parent.width - 4px - self.width;
+                y: 4px;
+                height: 32px;
+                font-size: 12px;
+                pad: 14px;
+                main: true;
+                text: KilnWords.grow-tryon;
+                clicked => { KilnData.act("tryon", KilnData.sel); }
+            }
+        }
+    }
+
+    // The mirror: her, wearing it; the pieces as tiles.
+    if KilnData.view == 2: Rectangle {
+        opacity: Reveal.at(2);
+        x: 16px;
+        y: 60px;
+        width: 438px;
+        height: 260px;
+        Image { x: 0; y: 0; width: 188px; height: 214px; source: KilnData.mirror-art; accessible-role: none; }
+        Image { x: 14px; y: 150px; width: 160px; height: 18px; image-fit: fill; source: KilnData.shadow-art; accessible-role: none; }
+        // Squash from the middle of the bottom edge.
+            Image {
+                x: 20px + (148px - self.width) / 2;
+                y: 85px + 70px - self.height;
+                width: 148px * KilnData.mirror-sx;
+                height: 70px * KilnData.mirror-sy;
+                source: KilnData.mirror-face;
+                accessible-role: none;
+            }
+        Image { x: 27px; y: 71px + 36px * KilnData.mirror-hat-dy; width: 46px; height: 36px; opacity: KilnData.mirror-hat-alpha; source: KilnData.mirror-hat; accessible-role: none; }
+        for piece[i] in KilnData.pieces: MirrorTile {
+            x: 198px + mod(i, 2) * 123px;
+            y: floor(i / 2) * 54px;
+            piece: piece;
+            index: i;
+        }
+        Text {
+            y: 222px;
+            width: parent.width;
+            height: KilnData.hint-title == "" ? 34px : 16px;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            wrap: word-wrap;
+            overflow: elide;
+            text: KilnData.unsaved ? KilnWords.kiln-save-failed : KilnData.hint-title == "" ? KilnData.hint-text : KilnData.hint-title;
+            font-size: 12px;
+            font-weight: KilnData.hint-title == "" ? 600 : 700;
+            color: KilnData.unsaved ? K.bad : KilnData.hint-title == "" ? K.dim : K.txt;
+        }
+        if !KilnData.unsaved && KilnData.hint-title != "": Text {
+            y: 240px;
+            width: parent.width;
+            height: 16px;
+            horizontal-alignment: center;
+            overflow: elide;
+            text: KilnData.hint-text;
+            font-size: 12px;
+            font-weight: 600;
+            color: K.dim;
+        }
+    }
+}

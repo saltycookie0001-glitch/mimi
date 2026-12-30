@@ -1,0 +1,370 @@
+// The pieces of the Shelf: the small key, a picture card, its actions and a note row.
+import { K, Trace, FocusBox } from "../shared/controls.slint";
+import { Depth } from "../shared/skin.slint";
+import { ShelfData, ShelfPic, ShelfNote } from "shelf-data.slint";
+import { ShelfWords } from "shelf.words.slint";
+
+/// A key of 24 px or more, with a word or an icon. Unlike Chip it says when it gets the focus.
+export component Mini inherits Rectangle {
+    in property <string> text;
+    in property <string> label: root.text;
+    in property <string> icon;
+    /// The icon is filled.
+    in property <bool> solid;
+    /// Amber: the state that the key switches is on.
+    in property <bool> on;
+    in property <bool> enabled: true;
+    in property <length> font-size: 11px;
+    callback clicked();
+    function fire() {
+        Trace.clicked(root.label);
+        root.clicked();
+    }
+    height: 24px;
+    width: root.icon != "" ? 28px : max(34px, caption.preferred-width + 18px);
+    border-radius: self.height / 2;
+    background: touch.pressed ? K.txt : root.on ? K.jelly : touch.has-hover ? K.hover : K.raised;
+    opacity: root.enabled ? 1 : 0.4;
+    drop-shadow-offset-y: touch.pressed ? 0px : 2px;
+    drop-shadow-blur: 0px;
+    drop-shadow-color: root.on ? K.jelly-lip : K.lip;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if root.enabled { root.fire(); } }
+    Depth { kind: touch.pressed ? 1 : root.on ? 2 : 0; radius: root.height / 2; }
+    FocusBox {
+        enabled: root.enabled;
+        name: root.label;
+        radius: root.height / 2;
+        activate => { root.fire(); }
+    }
+    property <color> ink: touch.pressed ? K.ink : root.on ? K.on-accent : K.txt;
+    caption := Text {
+        width: 100%;
+        height: 100%;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        text: root.icon != "" ? "" : root.text;
+        font-size: root.font-size;
+        font-weight: 700;
+        color: root.ink;
+        accessible-role: none;
+    }
+    if root.icon != "": Path {
+        x: (parent.width - 13px) / 2;
+        y: (parent.height - 13px) / 2;
+        width: 13px;
+        height: 13px;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        commands: root.icon;
+        stroke: root.ink;
+        stroke-width: 1.6px;
+        fill: root.solid ? root.ink : transparent;
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.fire(); }
+        pointer-event(e) => { Trace.pointer(root.label, e.kind); }
+    }
+}
+
+global PinIcon {
+    out property <string> path: "M 9 3 h 6 l -1 6 l 3 3 v 2 h -4 v 7 l -1 1 l -1 -1 v -7 H 7 v -2 l 3 -3 Z";
+}
+
+/// One picture or file. At rest only the picture, its type and the pin show; its actions are in PicBar.
+export component PicCard inherits Rectangle {
+    in property <ShelfPic> pic;
+    /// Its number, from 1: the keys of two cards have different names.
+    in property <int> at;
+    in property <bool> selected;
+    /// The one card that Tab reaches; Left and Right go to the others.
+    in property <bool> tab-stop;
+    in property <bool> wanted;
+    /// Hover, focus or a tap: the actions are for this picture now.
+    callback pick();
+    callback move(int);
+    /// It has the keys: a cut card comes into view (a hover must not slide the row).
+    callback reveal();
+    /// Delete was asked for: the pick goes with the card.
+    callback removed();
+    width: 128px;
+    height: 88px;
+    function act(action: string) {
+        ShelfData.act(action, root.pic.id);
+    }
+    changed wanted => {
+        if self.wanted { scope.focus(); }
+    }
+    Rectangle {
+        border-radius: 14px;
+        background: K.win;
+        drop-shadow-offset-y: 2px;
+        drop-shadow-blur: 0px;
+        drop-shadow-color: K.lip;
+        Depth { kind: 1; radius: 14px; }
+        // The software renderer does not round a picture: it sits inside the tray's rim.
+        if root.pic.has-thumb && !root.pic.missing: Image {
+            x: 4px;
+            y: touch.pressed ? 5px : 4px;
+            width: 120px;
+            height: 80px;
+            source: root.pic.thumb;
+            image-fit: cover;
+            accessible-role: none;
+        }
+        if !root.pic.has-thumb || root.pic.missing: Text {
+            x: 8px;
+            width: parent.width - 16px;
+            height: 100%;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            text: root.pic.missing ? ShelfWords.file-gone : root.pic.badge != "" ? root.pic.badge : root.pic.name;
+            wrap: word-wrap;
+            overflow: elide;
+            font-size: root.pic.missing ? 12px : 15px;
+            font-weight: 800;
+            // The tray is dark in every theme.
+            color: Colors.white.with-alpha(0.7);
+        }
+        Rectangle {
+            border-radius: 14px;
+            border-width: scope.has-focus ? 3px : root.selected || touch.has-hover ? 2px : 0px;
+            border-color: K.am;
+        }
+        scope := FocusScope {
+            focus-on-click: false;
+            focus-on-tab-navigation: root.tab-stop;
+            changed has-focus => {
+                if self.has-focus {
+                    root.pick();
+                    root.reveal();
+                }
+            }
+            key-pressed(e) => {
+                // A held key acts once: the next row moves under the focus and would go too.
+                if e.repeat && (e.text == " " || e.text == Key.Return || e.text == Key.Delete) {
+                    return accept;
+                }
+                if e.text == " " || e.text == Key.Return {
+                    root.act("open");
+                    return accept;
+                }
+                if e.text == Key.Delete {
+                    root.act("del");
+                    root.removed();
+                    return accept;
+                }
+                if e.text == Key.LeftArrow {
+                    root.move(-1);
+                    return accept;
+                }
+                if e.text == Key.RightArrow {
+                    root.move(1);
+                    return accept;
+                }
+                reject
+            }
+        }
+        touch := TouchArea {
+            // One drag for one press.
+            property <bool> dragged;
+            mouse-cursor: root.pic.missing ? pointer : grab;
+            accessible-role: button;
+            accessible-label: root.pic.name;
+            accessible-action-default => { root.act("open"); }
+            changed has-hover => {
+                if self.has-hover {
+                    root.pick();
+                    ShelfData.hovered();
+                }
+            }
+            clicked => { root.pick(); }
+            double-clicked => {
+                if !root.pic.missing {
+                    Trace.clicked("open " + root.at);
+                    root.act("open");
+                }
+            }
+            moved => {
+                if self.pressed && !self.dragged && !root.pic.missing && (abs((self.mouse-x - self.pressed-x) / 1px) > 8 || abs((self.mouse-y - self.pressed-y) / 1px) > 8) {
+                    self.dragged = true;
+                    ShelfData.drag(root.pic.id);
+                }
+            }
+            pointer-event(e) => {
+                if e.kind == PointerEventKind.down { self.dragged = false; }
+                Trace.pointer("thumb " + root.at, e.kind);
+            }
+        }
+        if root.pic.badge != "" && root.pic.has-thumb: Rectangle {
+            x: 8px;
+            y: parent.height - 26px;
+            width: ext.preferred-width + 12px;
+            height: 18px;
+            border-radius: 7px;
+            background: #000000c0;
+            ext := Text {
+                width: 100%;
+                height: 100%;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                text: root.pic.badge;
+                font-size: 10px;
+                font-weight: 800;
+                color: white;
+            }
+        }
+        // The pin state, not a key.
+        if root.pic.pinned && !root.pic.missing: Rectangle {
+            x: 8px;
+            y: 8px;
+            width: 20px;
+            height: 20px;
+            border-radius: 10px;
+            background: K.jelly;
+            Path {
+                x: 4.5px;
+                y: 4.5px;
+                width: 11px;
+                height: 11px;
+                viewbox-width: 24;
+                viewbox-height: 24;
+                commands: PinIcon.path;
+                stroke: K.on-accent;
+                stroke-width: 1.4px;
+                fill: K.on-accent;
+            }
+        }
+    }
+}
+
+/// The actions of one picture: a small tray with a notch that points up at its card.
+export component PicBar inherits Rectangle {
+    in property <ShelfPic> pic;
+    in property <int> at;
+    /// The middle of the card, and the width that the tray may use.
+    in property <length> aim;
+    in property <length> room;
+    callback removed();
+    width: root.room;
+    height: 38px;
+    function act(action: string) {
+        ShelfData.act(action, root.pic.id);
+    }
+    tray := Rectangle {
+        x: clamp(root.aim - self.width / 2, 4px, root.room - self.width - 4px);
+        y: 6px;
+        width: row.preferred-width;
+        height: 32px;
+        border-radius: 16px;
+        background: K.clay;
+        drop-shadow-offset-y: 2px;
+        drop-shadow-blur: 0px;
+        drop-shadow-color: K.lip;
+        Depth { radius: 16px; }
+        row := HorizontalLayout {
+            padding: 4px;
+            spacing: 4px;
+            if !root.pic.missing: Mini {
+                text: ShelfWords.shelf-chip-open;
+                label: ShelfWords.shelf-chip-open + " " + root.at;
+                clicked => { root.act("open"); }
+            }
+            if !root.pic.missing && root.pic.chips < 2: Mini {
+                text: root.pic.busy ? "…" : ShelfWords.shelf-chip-text;
+                label: ShelfWords.shelf-chip-text + " " + root.at;
+                enabled: !root.pic.busy;
+                clicked => { root.act("text"); }
+            }
+            if !root.pic.missing && root.pic.chips == 0: Mini {
+                text: root.pic.busy ? "…" : ShelfWords.shelf-chip-jpg;
+                label: ShelfWords.shelf-chip-jpg + " " + root.at;
+                enabled: !root.pic.busy;
+                clicked => { root.act("jpg"); }
+            }
+            if !root.pic.missing && root.pic.chips < 2: Mini {
+                text: root.pic.busy ? "…" : ShelfWords.shelf-chip-pdf;
+                label: ShelfWords.shelf-chip-pdf + " " + root.at;
+                enabled: !root.pic.busy;
+                clicked => { root.act("pdf"); }
+            }
+            if !root.pic.missing: Mini {
+                text: ShelfWords.beam-to-phone;
+                label: ShelfWords.beam-to-phone + " " + root.at;
+                clicked => { root.act("phone"); }
+            }
+            if !root.pic.missing: Mini {
+                icon: PinIcon.path;
+                solid: true;
+                on: root.pic.pinned;
+                label: (root.pic.pinned ? ShelfWords.shelf-unpin : ShelfWords.shelf-pin) + " " + root.at;
+                clicked => { root.act("pin"); }
+            }
+            Mini {
+                icon: "M 6 6 L 18 18 M 18 6 L 6 18";
+                label: ShelfWords.shelf-remove + " " + root.at;
+                clicked => {
+                    root.act("del");
+                    root.removed();
+                }
+            }
+        }
+    }
+    Path {
+        x: clamp(root.aim - 7px, tray.x + 14px, tray.x + tray.width - 28px);
+        y: 0;
+        width: 14px;
+        height: 7px;
+        viewbox-width: 14;
+        viewbox-height: 7;
+        commands: "M 0 7 L 7 0 L 14 7 Z";
+        fill: K.am;
+    }
+}
+
+export component NoteRow inherits Rectangle {
+    in property <ShelfNote> note;
+    in property <int> at;
+    height: 34px;
+    Rectangle {
+        height: 30px;
+        y: 0;
+        border-radius: 12px;
+        background: K.clay;
+        drop-shadow-offset-y: 2px;
+        drop-shadow-blur: 0px;
+        drop-shadow-color: K.lip;
+        Depth { radius: 12px; }
+        Text {
+            x: 12px;
+            width: copy.x - 20px;
+            height: 100%;
+            vertical-alignment: center;
+            text: root.note.text;
+            overflow: elide;
+            font-size: 12px;
+            font-weight: 700;
+            color: K.txt;
+        }
+        copy := Mini {
+            x: parent.width - self.width - 32px;
+            y: 3px;
+            text: ShelfWords.shelf-copy;
+            label: ShelfWords.shelf-copy + " " + root.at;
+            clicked => { ShelfData.act("copy", root.note.id); }
+        }
+        Mini {
+            x: parent.width - 28px;
+            y: 3px;
+            width: 24px;
+            font-size: 14px;
+            text: "×";
+            label: ShelfWords.shelf-delete-note + " " + root.at;
+            clicked => { ShelfData.act("del", root.note.id); }
+        }
+    }
+}

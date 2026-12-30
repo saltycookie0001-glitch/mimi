@@ -1,0 +1,51 @@
+// The scrolling list of a panel: wheel and keys scroll, the focused row comes into view, a click between the rows
+// is a click on an empty part.
+import { Act } from "act.slint";
+import { Tr } from "i18n.slint";
+import { K, Nav } from "controls.slint";
+
+export component List inherits Rectangle {
+    public function scroll-to(y: length) {
+        flick.content-y = clamp(y, flick.height - flick.content-height, 0px);
+    }
+    public function scroll-by(d: length) {
+        root.scroll-to(flick.content-y + d);
+    }
+    // Focus moves to a row that is off screen: scroll it into the list. The back key is above the list.
+    property <int> moved: Nav.moved;
+    changed moved => {
+        if Nav.focused != Tr.common-back-menu {
+            if Nav.y - 6px < flick.absolute-position.y {
+                root.scroll-by(flick.absolute-position.y - Nav.y + 6px);
+            } else if Nav.y + Nav.h + 6px > flick.absolute-position.y + flick.height {
+                root.scroll-by(-(Nav.y + Nav.h + 6px - flick.absolute-position.y - flick.height));
+            }
+        }
+    }
+    flick := Flickable {
+        // A mouse press must reach the control at once: with drag panning the list holds each press
+        // back for 100 ms and takes the click away after 8 px of movement. The wheel still scrolls.
+        mouse-drag-pan-enabled: false;
+        width: 100%;
+        height: 100%;
+        content-width: self.width;
+        content-height: rows.preferred-height;
+        TouchArea {
+            height: max(parent.height, rows.preferred-height);
+            clicked => { Act.empty-click(); }
+        }
+        rows := VerticalLayout {
+            width: flick.width;
+            @children
+        }
+    }
+    // Thin scroll bar, 2 px right of the list.
+    if flick.content-height > flick.height: Rectangle {
+        x: root.width + 2px;
+        y: -flick.content-y / flick.content-height * flick.height;
+        width: 4px;
+        height: flick.height / flick.content-height * flick.height;
+        border-radius: 2px;
+        background: K.hair;
+    }
+}

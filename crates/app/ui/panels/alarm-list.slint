@@ -1,0 +1,361 @@
+// The list: a "Next alarm" card with a live countdown, then the other rows (mimi-1.2 alarm-list.ts, .css).
+import { Act } from "../shared/act.slint";
+import { K, FocusBox, RoundKey, Switch, Chip, Trace } from "../shared/controls.slint";
+import { Tr } from "../shared/i18n.slint";
+import { Fonts } from "../shared/fonts.slint";
+import { Icon } from "../shared/icons.slint";
+import { Reveal } from "../shared/reveal.slint";
+import { Depth } from "../shared/skin.slint";
+import { AlarmData, AlarmRow } from "alarm-data.slint";
+import { AlarmWords } from "alarm.words.slint";
+import { CalendarLine } from "meeting-cal.slint";
+import { Led, SaveWarning } from "alarm-parts.slint";
+
+export global AlarmIcons {
+    out property <string> clock: "M 4 13 a 8 8 0 1 0 16 0 a 8 8 0 1 0 -16 0 M 12 9 v 4 l 2.5 2 M 5 3 L 2 6 M 19 3 l 3 3";
+}
+
+/// The whole of a row but its switch: a click or Enter opens the edit form.
+component OpenArea inherits Rectangle {
+    in property <string> label;
+    callback activate();
+    // Without an x it would sit in the middle of the card, under the switch.
+    x: 0px;
+    border-radius: 16px;
+    background: touch.pressed ? K.fill-hi : touch.has-hover ? K.fill : transparent;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.fire(); }
+    function fire() {
+        Trace.clicked(root.label);
+        root.activate();
+    }
+    FocusBox {
+        name: root.label;
+        radius: 16px;
+        activate => { root.fire(); }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.fire(); }
+        pointer-event(e) => { Trace.pointer("open " + root.label, e.kind); }
+    }
+    @children
+}
+
+component Card inherits Rectangle {
+    border-radius: 16px;
+    background: K.clay;
+    drop-shadow-offset-y: 2px;
+    drop-shadow-blur: 0px;
+    drop-shadow-color: K.lip;
+    Depth { radius: 16px; }
+    @children
+}
+
+component Row inherits Card {
+    in property <AlarmRow> data;
+    height: 44px;
+    OpenArea {
+        width: parent.width - 60px;
+        label: root.data.time + " " + root.data.ampm + " " + root.data.name;
+        activate => { AlarmData.edit(root.data.id); }
+        time := Text {
+            x: 14px;
+            height: 100%;
+            vertical-alignment: center;
+            text: root.data.time;
+            font-family: Fonts.serif;
+            font-size: 22px;
+            font-weight: 800;
+            color: root.data.on ? K.txt : K.dim;
+            accessible-role: none;
+        }
+        Text {
+            x: time.x + time.preferred-width + 3px;
+            y: 17px;
+            text: root.data.ampm;
+            font-size: 11px;
+            font-weight: 700;
+            color: K.dim;
+            accessible-role: none;
+        }
+        // Times of the rows line up: the names start at one place.
+        Text {
+            x: root.data.ampm == "" ? 92px : 112px;
+            y: 5px;
+            width: parent.width - self.x - 8px;
+            height: 18px;
+            vertical-alignment: center;
+            text: root.data.name;
+            font-size: 14px;
+            font-weight: 700;
+            color: root.data.on ? K.txt : K.dim;
+            overflow: elide;
+            accessible-role: none;
+        }
+        Text {
+            x: root.data.ampm == "" ? 92px : 112px;
+            y: 23px;
+            width: parent.width - self.x - 8px;
+            height: 16px;
+            vertical-alignment: center;
+            text: root.data.meta;
+            font-size: 12px;
+            font-weight: 500;
+            color: K.dim;
+            overflow: elide;
+            accessible-role: none;
+        }
+    }
+    Switch {
+        x: parent.width - 52px;
+        y: 10px;
+        controlled: true;
+        checked: root.data.on;
+        label: AlarmWords.alarm-toggle-aria + ", " + root.data.name;
+        toggled(on) => { AlarmData.switch(root.data.id, on); }
+    }
+}
+
+component Hero inherits Card {
+    height: 76px;
+    OpenArea {
+        width: parent.width - 60px;
+        label: AlarmData.next.time + " " + AlarmData.next.ampm + " " + AlarmData.next.name;
+        activate => { AlarmData.edit(AlarmData.next.id); }
+        led := Led {
+            x: 10px;
+            y: 10px;
+            width: 140px;
+            height: 56px;
+            font-size: 40px;
+            text: AlarmData.next.time;
+        }
+        ampm := Text {
+            x: led.x + led.width + 4px;
+            y: 46px;
+            text: AlarmData.next.ampm;
+            font-size: 11px;
+            font-weight: 700;
+            color: K.dim;
+            accessible-role: none;
+        }
+        property <length> text-x: AlarmData.next.ampm == "" ? 162px : 180px;
+        Text {
+            x: parent.text-x;
+            y: 12px;
+            width: parent.width - self.x - 6px;
+            height: 26px;
+            vertical-alignment: center;
+            text: AlarmData.next.name;
+            font-family: Fonts.serif;
+            font-size: 21px;
+            font-weight: 800;
+            color: K.txt;
+            overflow: elide;
+            accessible-role: none;
+        }
+        HorizontalLayout {
+            x: parent.text-x;
+            y: 42px;
+            // To the card's edge, under the switch: "Сегодня, календарь" does not fit beside it.
+            width: parent.width + 60px - self.x - 8px;
+            height: 22px;
+            spacing: 6px;
+            alignment: start;
+            pill := Rectangle {
+                border-radius: 11px;
+                background: K.sel;
+                HorizontalLayout {
+                    padding-left: 8px;
+                    padding-right: 8px;
+                    Text {
+                        vertical-alignment: center;
+                        text: AlarmData.countdown;
+                        font-size: 11px;
+                        font-weight: 800;
+                        color: K.on-accent;
+                    }
+                }
+            }
+            if AlarmData.next.meta != "": Rectangle {
+                horizontal-stretch: 0;
+                border-radius: 11px;
+                background: K.raised;
+                HorizontalLayout {
+                    padding-left: 8px;
+                    padding-right: 8px;
+                    Text {
+                        vertical-alignment: center;
+                        text: AlarmData.next.meta;
+                        font-size: 11px;
+                        font-weight: 700;
+                        color: K.txt;
+                        overflow: elide;
+                        min-width: 0px;
+                    }
+                }
+            }
+        }
+    }
+    Switch {
+        x: parent.width - 52px;
+        // Beside the name, above the two chips.
+        y: 13px;
+        controlled: true;
+        checked: AlarmData.next.on;
+        label: AlarmWords.alarm-toggle-aria + ", " + AlarmData.next.name;
+        toggled(on) => { AlarmData.switch(AlarmData.next.id, on); }
+    }
+}
+
+export component AlarmList inherits Rectangle {
+    property <int> shown: AlarmData.can-fold ? (AlarmData.expanded ? min(3, AlarmData.rows.length) : 2) : AlarmData.rows.length;
+    // The countdowns move while the list shows.
+    Timer {
+        interval: 10s;
+        running: true;
+        triggered => { AlarmData.tick(); }
+    }
+    RoundKey {
+        opacity: Reveal.at(0);
+        x: 16px;
+        y: 12px;
+        label: Tr.common-back-menu;
+        clicked => { Act.back(); }
+    }
+    if AlarmData.armed != "": Rectangle {
+        opacity: Reveal.at(1);
+        x: 56px;
+        y: 14px;
+        width: min(135px, armed.preferred-width + 34px);
+        height: 28px;
+        border-radius: 14px;
+        background: K.clay;
+        Depth { radius: 14px; }
+        Depth { kind: 3; x: 4px; y: 4px; width: 20px; height: 20px; }
+        armed := Text {
+            x: 25px;
+            width: parent.width - 31px;
+            height: 100%;
+            vertical-alignment: center;
+            text: AlarmData.armed;
+            font-size: 12px;
+            font-weight: 700;
+            color: K.txt;
+            overflow: elide;
+        }
+    }
+    Chip {
+        opacity: Reveal.at(1);
+        x: root.width - 16px - self.width;
+        y: 12px;
+        height: 32px;
+        pad: 12px;
+        font-size: 12px;
+        main: true;
+        text: "+ " + AlarmWords.alarm-new;
+        label: AlarmWords.alarm-new;
+        clicked => { AlarmData.new-alarm(); }
+    }
+    if AlarmData.empty: Rectangle {
+        opacity: Reveal.at(2);
+        x: 16px;
+        y: 56px;
+        width: 438px;
+        height: 72px;
+        border-radius: 16px;
+        background: K.groove;
+        Depth { kind: 1; radius: 16px; }
+        Rectangle {
+            x: 16px;
+            y: 16px;
+            width: 40px;
+            height: 40px;
+            border-radius: 20px;
+            background: K.clay;
+            Depth { radius: 20px; }
+            Icon {
+                x: 11px;
+                y: 11px;
+                width: 18px;
+                height: 18px;
+                commands: AlarmIcons.clock;
+                stroke: K.am;
+            }
+        }
+        Text {
+            x: 70px;
+            y: 17px;
+            width: parent.width - 82px;
+            height: 20px;
+            vertical-alignment: center;
+            text: AlarmData.damaged ? AlarmWords.damaged : AlarmWords.alarm-empty;
+            font-size: 14px;
+            font-weight: 700;
+            color: K.txt;
+            overflow: elide;
+        }
+        Text {
+            x: 70px;
+            y: 38px;
+            width: parent.width - 82px;
+            height: 18px;
+            vertical-alignment: center;
+            text: AlarmData.damaged ? AlarmWords.damaged-kept : AlarmWords.alarm-name-it-or-type-ph;
+            font-size: 12px;
+            color: K.dim;
+            overflow: elide;
+        }
+    }
+    if AlarmData.has-next: Hero {
+        opacity: Reveal.at(2);
+        x: 16px;
+        y: 56px;
+        width: 438px;
+    }
+    // Folded: two rows. Open: three, then the wheel scrolls.
+    if AlarmData.rows.length > 0: Flickable {
+        opacity: Reveal.at(3);
+        mouse-drag-pan-enabled: false;
+        x: 16px;
+        y: AlarmData.has-next ? 140px : 56px;
+        width: 438px;
+        height: root.shown * 48px;
+        // Folded, there is nothing to scroll to.
+        content-height: (AlarmData.expanded ? AlarmData.rows.length : root.shown) * 48px;
+        // A folded list starts at its top again, else the two rows it keeps stay scrolled away.
+        property <bool> open: AlarmData.expanded;
+        changed open => { self.content-y = 0px; }
+        // The focused row comes into view; folded rows are cut and the Tab key skips none of them unseen.
+        for item[i] in AlarmData.rows: Row {
+            y: i * 48px;
+            width: 438px;
+            height: 44px;
+            data: item;
+            visible: i < root.shown || AlarmData.expanded;
+        }
+    }
+    property <length> foot: (AlarmData.has-next ? 140px : AlarmData.empty ? 136px : 56px) + root.shown * 48px;
+    if AlarmData.can-fold: Chip {
+        opacity: Reveal.at(4);
+        x: root.width - 16px - self.width;
+        y: root.foot;
+        text: AlarmData.expanded ? AlarmWords.alarm-less : AlarmWords.conv-more;
+        clicked => { AlarmData.fold(); }
+    }
+    property <length> lines: root.foot + (AlarmData.can-fold ? 32px : 0px);
+    property <bool> calendar-line: !(AlarmData.unsaved && AlarmData.expanded);
+    if root.calendar-line: CalendarLine {
+        opacity: Reveal.at(5);
+        x: 16px;
+        y: root.lines;
+        width: 438px;
+    }
+    if AlarmData.unsaved: SaveWarning {
+        x: 16px;
+        y: root.lines + (root.calendar-line ? 36px : 0px);
+        width: 438px;
+    }
+}

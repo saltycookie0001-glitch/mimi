@@ -1,0 +1,85 @@
+// The lower half of the Settings list: accounts, weather, Ask, tour and updates.
+import { Nav, Chip, Field } from "../shared/controls.slint";
+import { Row, Small } from "../shared/rows.slint";
+import { Act } from "../shared/act.slint";
+import { SettingsData } from "settings-data.slint";
+import { SettingsWords } from "settings.words.slint";
+import { CalendarRows, GoogleRow } from "meeting-cal.slint";
+
+export component More inherits VerticalLayout {
+    /// The focused control went away: the list takes the focus back, or Esc and Tab get lost.
+    callback refocus();
+    property <bool> edit-wx;
+    changed edit-wx => { SettingsData.weather-editing(self.edit-wx); }
+    property <bool> adv;
+    // A section with a field closed: the field is gone, so the list takes the focus.
+    function released() {
+        Nav.in-field = false;
+        root.refocus();
+    }
+    function close-weather() {
+        root.edit-wx = false;
+        root.released();
+    }
+
+    // Spotify is connected in its own panel, the calendars in meeting-cal.slint. Ask, the tour and updates are not in the
+    // native app yet: their keys are off.
+    Row {
+        title: SettingsWords.home-spotify;
+        sub: SettingsData.spotify ? SettingsWords.set-connected : SettingsWords.set-not-connected;
+        Chip { text: SettingsWords.set-open; label: SettingsWords.set-open + " " + SettingsWords.home-spotify; clicked => { Act.open("spotify"); } }
+    }
+    Row {
+        title: SettingsWords.set-sp-key;
+        sub: SettingsWords.set-sp-key-sub;
+        Chip { text: SettingsWords.set-sp-key-btn; clicked => { SettingsData.spotify-key(); } }
+    }
+    CalendarRows {
+        refocus => { root.refocus(); }
+    }
+    Row {
+        title: SettingsWords.set-advanced;
+        sub: SettingsWords.set-advanced-sub;
+        Chip { text: root.adv ? SettingsWords.set-hide : SettingsWords.set-show; clicked => { root.adv = !root.adv; } }
+    }
+    if root.adv: GoogleRow { }
+    Row {
+        title: SettingsWords.set-weather;
+        sub: SettingsData.weather-place == "" ? SettingsWords.wx-off : SettingsData.weather-place + " · Open-Meteo.com";
+        Chip { text: root.edit-wx ? SettingsWords.ask-close : SettingsData.weather-place == "" ? SettingsWords.set-set-up : SettingsWords.wx-change; clicked => { root.edit-wx = !root.edit-wx; if !root.edit-wx { root.released(); } } }
+    }
+    if root.edit-wx: VerticalLayout {
+        padding: 4px;
+        padding-bottom: 8px;
+        spacing: 6px;
+        HorizontalLayout {
+            spacing: 6px;
+            city := Field { horizontal-stretch: 1; placeholder: SettingsWords.set-city-name-ph; }
+            VerticalLayout { alignment: center; Chip { text: SettingsWords.set-search; clicked => { SettingsData.search(city.text); } } }
+        }
+        for place[i] in SettingsData.places: Row {
+            title: place;
+            Chip { text: SettingsWords.set-save; label: SettingsWords.set-save + " " + place; clicked => { root.close-weather(); SettingsData.pick(i); } }
+        }
+        if SettingsData.weather-place != "": HorizontalLayout {
+            alignment: end;
+            Chip { text: SettingsWords.set-off; clicked => { root.close-weather(); SettingsData.weather-off(); } }
+        }
+        Small { text: SettingsWords.set-only-the-place-you; }
+    }
+    Row {
+        title: SettingsWords.set-ask-mimi;
+        sub: SettingsWords.set-na;
+        Chip { text: SettingsWords.set-set-up; enabled: false; }
+    }
+    Row {
+        title: SettingsWords.set-tour;
+        sub: SettingsWords.set-na;
+        Chip { text: SettingsWords.set-show-again; enabled: false; }
+    }
+    Row {
+        title: SettingsWords.set-updates;
+        sub: SettingsWords.set-na;
+        Chip { text: SettingsWords.set-check; enabled: false; }
+    }
+}

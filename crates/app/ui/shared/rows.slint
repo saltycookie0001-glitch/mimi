@@ -1,0 +1,117 @@
+// The rows of the Settings list.
+import { K, Trace, FocusBox, Switch, Chip, RoundKey } from "controls.slint";
+
+export component Line inherits Rectangle {
+    // On light clay a deep groove reads as a band: keep it thin there.
+    y: -self.height / 2;
+    height: K.light ? 2px : 4px;
+    border-radius: self.height / 2;
+    background: K.groove;
+    Rectangle {
+        y: parent.height;
+        height: 1px;
+        background: K.hair-soft;
+    }
+}
+
+export component Row inherits Rectangle {
+    in property <string> title;
+    in property <string> sub;
+    in property <bool> line: true;
+    in property <length> control-height: 24px;
+    in property <length> gap: 6px;
+    // Only a row that does something on a click shows that it is pressed.
+    in property <bool> tappable;
+    in property <bool> lit: true;
+    callback tapped();
+    height: 40px;
+    TouchArea {
+        enabled: root.tappable;
+        clicked => { root.tapped(); }
+        pointer-event(e) => { Trace.pointer("row " + root.title, e.kind); }
+        Rectangle {
+            border-radius: 8px;
+            background: parent.pressed && root.lit ? K.fill-hi : transparent;
+        }
+    }
+    if root.line: Line { width: parent.width; }
+    Text {
+        x: 4px;
+        y: 4px;
+        width: right.x - 16px;
+        height: 16px;
+        text: root.title;
+        font-size: 14px;
+        font-weight: 700;
+        color: K.txt;
+        overflow: elide;
+    }
+    Text {
+        x: 4px;
+        y: 22px;
+        width: right.x - 16px;
+        height: 14px;
+        text: root.sub;
+        font-size: 11px;
+        font-weight: 500;
+        color: K.dim;
+        overflow: elide;
+    }
+    right := HorizontalLayout {
+        x: root.width - self.width - 4px;
+        y: (root.height - root.control-height) / 2;
+        width: self.preferred-width;
+        height: root.control-height;
+        spacing: root.gap;
+        @children
+    }
+}
+
+export component Toggle inherits Row {
+    in-out property <bool> on <=> sw.checked;
+    in property <bool> available <=> sw.enabled;
+    // Also while not available: the row takes the click, so the panel does not close; it only does not light up.
+    tappable: true;
+    lit: root.available;
+    tapped => { if root.available { sw.checked = !sw.checked; Trace.clicked(root.title); } }
+    sw := Switch { label: root.title; }
+}
+
+export component Small inherits Text {
+    font-size: 11px;
+    color: K.dim;
+    height: 14px;
+    overflow: elide;
+}
+
+export component Step inherits HorizontalLayout {
+    in property <string> value;
+    in property <string> back-label;
+    in property <string> fwd-label;
+    callback step(int);
+    spacing: 1px;
+    Chip {
+        text: "‹";
+        label: root.back-label;
+        font-size: 15px;
+        pad: 6px;
+        clicked => { root.step(-1); }
+    }
+    Text {
+        width: 30px;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        text: root.value;
+        font-size: 12px;
+        font-weight: 800;
+        color: K.txt;
+    }
+    Chip {
+        text: "›";
+        label: root.fwd-label;
+        font-size: 15px;
+        pad: 6px;
+        clicked => { root.step(1); }
+    }
+}
+

@@ -1,0 +1,212 @@
+# Meeting panel, calendar rows of Settings and of Alarm. 1.2 words first, then words of the native app.
+common.back
+alarm.today
+alarm.tomorrow
+alarm.day_back_aria
+alarm.day_forward_aria
+alarm.hour_back_aria
+alarm.hour_forward_aria
+alarm.minute_back_aria
+alarm.minute_forward_aria
+alarm.hour
+alarm.minute
+alarm.gcal
+alarm.gcal_need
+alarm.gcal_expired
+alarm.gcal_fail
+alarm.connect
+alarm.cal_link
+alarm.cal_offline
+alarm.cal_ok.one
+alarm.cal_ok.other
+ring.join
+ring.snooze
+ask.copied
+ask.copy_failed
+set.save
+set.add
+set.calendars
+set.connected
+set.not_connected
+set.disconnect
+set.finish_browser
+set.google_account
+set.cal_n.one
+set.cal_n.other
+set.cal_api.one
+set.cal_api.other
+set.cal_soon.one
+set.cal_soon.other
+ssu.open
+ssu.paste_client_id_ph
+gc.log_in_again
+gc.connect_title
+gc.free
+gc.step1
+gc.step2
+gc.step3
+gc.secret_ph
+gc.continue
+gc.note_testing
+gc.need_login
+gc.need_fields
+gc.title_ph
+gc.need_title
+gc.len split {n}
+gc.meet
+gc.saving
+gc.saved
+gc.saved_no_meet
+gc.copy_meet
+gc.new
+gc.meetings
+gc.join
+gc.no_meetings
+cl.title
+cl.pick_hint
+cl.p_outlook_work
+cl.p_other
+cl.open
+cl.google_1
+cl.google_2
+cl.google_3
+cl.outlook_1
+cl.outlook_2
+cl.outlook_3
+cl.icloud_1
+cl.icloud_2
+cl.icloud_3
+cl.fastmail_1
+cl.fastmail_2
+cl.fastmail_3
+cl.proton_1
+cl.proton_2
+cl.proton_3
+cl.other_1
+cl.other_2
+cl.other_3
+cl.note_outlook
+cl.note_work
+cl.note_icloud
+cl.note_proton
+cl.waiting
+cl.idle
+cl.paste_ph
+cl.found
+cl.no
+cl.checking
+cl.done.one
+cl.done.other
+cl.done_none
+cl.done_btn
+cl.remove
+cl.never
+cl.now
+cl.min.one
+cl.min.other
+cl.hour.one
+cl.hour.other
+cl.failed
+cl.cleared
+cl.paused
+cl.timeout
+= alarm.cal_ok.few | Calendar linked, {n} meetings soon | Календарь подключён, скоро {n} встречи | Təqvim qoşulub, tezliklə {n} görüş
+= alarm.cal_ok.many | Calendar linked, {n} meetings soon | Календарь подключён, скоро {n} встреч | Təqvim qoşulub, tezliklə {n} görüş
+= set.cal_n.few | {n} connected | {n} подключено | {n} qoşulub
+= set.cal_n.many | {n} connected | {n} подключено | {n} qoşulub
+= set.cal_api.few | Via Google account · {n} meetings soon | Через аккаунт Google · скоро {n} встречи | Google hesabı ilə · tezliklə {n} görüş
+= set.cal_api.many | Via Google account · {n} meetings soon | Через аккаунт Google · скоро {n} встреч | Google hesabı ilə · tezliklə {n} görüş
+= set.cal_soon.few | Connected · {n} meetings soon | Подключено · скоро {n} встречи | Qoşulub · tezliklə {n} görüş
+= set.cal_soon.many | Connected · {n} meetings soon | Подключено · скоро {n} встреч | Qoşulub · tezliklə {n} görüş
+= cl.done.few | Connected ✓ · {n} events · next: {next} | Подключено ✓ · {n} события · дальше: {next} | Qoşuldu ✓ · {n} tədbir · növbəti: {next}
+= cl.done.many | Connected ✓ · {n} events · next: {next} | Подключено ✓ · {n} событий · дальше: {next} | Qoşuldu ✓ · {n} tədbir · növbəti: {next}
+= cl.min.few | read {n} min ago | прочитан {n} мин назад | {n} dəq əvvəl oxunub
+= cl.min.many | read {n} min ago | прочитан {n} мин назад | {n} dəq əvvəl oxunub
+= cl.hour.few | read {n} h ago | прочитан {n} ч назад | {n} saat əvvəl oxunub
+= cl.hour.many | read {n} h ago | прочитан {n} ч назад | {n} saat əvvəl oxunub
+= join-soon | {label} in 1 min | {label} через 1 мин | {label}: 1 dəq sonra
+= join-opening | Opening your meeting | Открываю встречу | Görüş açılır
+= join-meeting | Meeting | Встреча | Görüş
+= no-guests | No guests. Nobody gets an invitation. | Без гостей. Приглашения никому не уйдут. | Qonaq yoxdur. Heç kimə dəvət göndərilmir.
+= no-account | Google is not connected. Save will ask you to connect. | Google не подключён. При сохранении попросим. | Google qoşulmayıb. Yadda saxlayanda soruşulacaq.
+= no-calendar | No calendar connected | Календарь не подключён | Təqvim qoşulmayıb
+= no-calendar-sub | Connect one to see your meetings here | Подключи, чтобы видеть встречи | Görüşləri görmək üçün qoşun
+= connect-calendar | Connect calendar | Подключить календарь | Təqvimi qoş
+= saved-meetings | Showing the last saved meetings | Показаны последние сохранённые встречи | Son saxlanılmış görüşlər göstərilir
+= pref-failed | Choice not saved | Выбор не сохранён | Seçim yadda saxlanmadı
+= open-failed | Could not open the browser. | Не удалось открыть браузер. | Brauzeri açmaq mümkün olmadı.
+= other-error | Something went wrong. Try again. | Что-то пошло не так. Попробуй ещё раз. | Nəsə səhv getdi. Yenidən cəhd edin.
+= shortcut-title | Meeting | Встреча | Görüş
+= day-label | Day | День | Gün
+= client-id | Client ID | Client ID | Client ID
+= client-secret | Client secret | Client secret | Client secret
+= link-field | Calendar link | Ссылка на календарь | Təqvim keçidi
+= wd0 | Sun | вс | Baz
+= wd1 | Mon | пн | B.e
+= wd2 | Tue | вт | Ç.a
+= wd3 | Wed | ср | Çər
+= wd4 | Thu | чт | C.a
+= wd5 | Fri | пт | Cüm
+= wd6 | Sat | сб | Şən
+# Sentences of the core (errors.ts of 1.2), in the order of ERRORS in meeting_rules.rs.
+= err0 | Could not check the calendar. | Не удалось проверить календарь. | Təqvimi yoxlamaq mümkün olmadı.
+= err1 | Paste the calendar link first. | Сначала вставь ссылку на календарь. | Əvvəlcə təqvim keçidini yapışdırın.
+= err2 | That link is too long. | Ссылка слишком длинная. | Keçid çox uzundur.
+= err3 | The link must start with https:// or webcal://. | Ссылка должна начинаться с https:// или webcal://. | Keçid https:// və ya webcal:// ilə başlamalıdır.
+= err4 | That does not look like a calendar link. | Это не похоже на ссылку на календарь. | Bu, təqvim keçidinə oxşamır.
+= err5 | This is the public link. Copy "Secret address in iCal format" instead. | Это публичная ссылка. Скопируй «Секретный адрес в формате iCal». | Bu, ictimai keçiddir. Əvəzinə «Secret address in iCal format» keçidini kopyalayın.
+= err6 | The calendar took too long to answer. | Календарь отвечает слишком долго. | Təqvim çox gec cavab verdi.
+= err7 | The link redirects to an unsafe address. | Ссылка ведёт на небезопасный адрес. | Keçid təhlükəli ünvana yönləndirir.
+= err8 | Could not reach the calendar. Check the internet. | Календарь недоступен. Проверь интернет. | Təqvimə qoşulmaq mümkün olmadı. İnterneti yoxlayın.
+= err9 | Calendar not found. Check that you copied the whole link. | Календарь не найден. Проверь, что ссылка скопирована целиком. | Təqvim tapılmadı. Keçidin tam kopyalandığını yoxlayın.
+= err10 | The calendar file is too big. | Файл календаря слишком большой. | Təqvim faylı çox böyükdür.
+= err11 | This link is not a calendar. | По этой ссылке нет календаря. | Bu keçid təqvimə aparmır.
+= err12 | Unknown calendar service. | Неизвестный сервис календаря. | Naməlum təqvim xidməti.
+= err13 | Nothing to connect. Copy the link first. | Нечего подключать. Сначала скопируй ссылку. | Qoşulacaq heç nə yoxdur. Əvvəlcə keçidi kopyalayın.
+= err14 | This calendar is already connected. | Этот календарь уже подключён. | Bu təqvim artıq qoşulub.
+= err15 | Too many calendars. Remove one first. | Слишком много календарей. Сначала убери один. | Həddindən çox təqvim var. Əvvəlcə birini silin.
+= err16 | Unknown calendar. | Неизвестный календарь. | Naməlum təqvim.
+= err17 | Windows could not save the calendar link. | Windows не смогла сохранить ссылку на календарь. | Windows təqvim keçidini saxlaya bilmədi.
+= err18 | Windows could not remove the calendar link. | Windows не смогла удалить ссылку на календарь. | Windows təqvim keçidini silə bilmədi.
+= err19 | Login is already open in your browser. | Вход уже открыт в браузере. | Giriş artıq brauzerinizdə açıqdır.
+= err20 | Paste the Client ID and the secret first. | Сначала вставь Client ID и секрет. | Əvvəlcə Client ID və secret yapışdırın.
+= err21 | Google sent no refresh token. Try again. | Google не прислал токен обновления. Попробуй ещё раз. | Google yeniləmə tokeni göndərmədi. Yenidən cəhd edin.
+= err22 | Windows could not save the Google login. | Windows не смогла сохранить вход в Google. | Windows Google girişini saxlaya bilmədi.
+= err23 | Log in to Google first. | Сначала войди в Google. | Əvvəlcə Google hesabına daxil olun.
+= err24 | Google login expired. Log in again. | Вход в Google истёк. Войди снова. | Google girişinin müddəti bitib. Yenidən daxil olun.
+= err25 | Google refused the login. Log in again. | Google отклонил вход. Войди снова. | Google giriş cəhdini rədd etdi. Yenidən daxil olun.
+= err26 | Google login timed out. | Время входа в Google вышло. | Google girişinin vaxtı bitdi.
+= err27 | Could not reach Google. | Не удалось связаться с Google. | Google ilə əlaqə qurmaq mümkün olmadı.
+= err28 | Google sent an unreadable answer. | Ответ Google не удалось прочитать. | Google oxunmayan cavab göndərdi.
+= err29 | Google sent no event link. | Google не прислал ссылку на событие. | Google tədbir keçidi göndərmədi.
+= err30 | Could not open the browser. | Не удалось открыть браузер. | Brauzeri açmaq mümkün olmadı.
+= err31 | Turn on the Google Calendar API in your Google Cloud project. | Включи Google Calendar API в своём проекте Google Cloud. | Google Cloud layihənizdə Google Calendar API aktiv edin.
+= err32 | The title needs 1 to 200 characters. | Название: от 1 до 200 символов. | Ad 1-dən 200 simvola qədər olmalıdır.
+= err33 | The length must be 5 to 480 minutes. | Длительность: от 5 до 480 минут. | Müddət 5-dən 480 dəqiqəyə qədər olmalıdır.
+= err34 | That start time is too far in the past. | Это время начала слишком давно прошло. | Başlama vaxtı çox keçmişdə qalıb.
+= err35 | That start time is too far away. | Это время начала слишком далеко. | Bu başlama vaxtı çox uzaqdadır.
+= err36 | That address is not a Google Calendar page. | Это не страница Google Календаря. | Bu ünvan Google Təqvim səhifəsi deyil.
+= err37 | Google sent too much data. | Google прислал слишком много данных. | Google həddən çox məlumat göndərdi.
+= err38 | Google login was removed. Log in again. | Вход в Google удалён. Войди снова. | Google girişi silinib. Yenidən daxil olun.
+= err39 | Google Calendar kept refusing the event. | Google Календарь упорно отклоняет событие. | Google Təqvim tədbiri dəfələrlə rədd etdi.
+= err40 | Connect Google in Settings. | Подключи Google в Настройках. | Parametrlərdə Google hesabını qoşun.
+= err41 | That alarm cannot go to Google Calendar. | Этот будильник нельзя отправить в Google Календарь. | Bu zəngi Google Təqvimə göndərmək olmaz.
+= err42 | Your time zone is unknown. | Часовой пояс неизвестен. | Saat qurşağınız məlum deyil.
+= err43 | That alarm is gone. | Этот будильник удалён. | Bu zəng silinib.
+= err44 | This alarm cannot be changed. | Этот будильник нельзя изменить. | Bu zəngi dəyişmək olmaz.
+= err45 | The calendar list file is damaged. | Файл списка календарей повреждён. | Təqvim siyahısı faylı zədələnib.
+= err46 | The calendar list file could not be read. | Не удалось прочитать файл списка календарей. | Təqvim siyahısı faylını oxumaq mümkün olmadı.
+= err47 | The saved link is missing. Remove the calendar and connect it again. | Сохранённая ссылка пропала. Убери календарь и подключи снова. | Saxlanılmış keçid tapılmır. Təqvimi silib yenidən qoşun.
+= err48 | The calendar could not be read. | Не удалось прочитать календарь. | Təqvimi oxumaq mümkün olmadı.
+= err49 | The address points to a private or unknown host. | Адрес ведёт на локальный или неизвестный сервер. | Ünvan yerli və ya naməlum serverə aparır.
+= err50 | This meeting has no link. | У этой встречи нет ссылки. | Bu görüşün keçidi yoxdur.
+= err51 | The calendar server answered {x}. | Сервер календаря ответил {x}. | Təqvim serveri {x} kodu ilə cavab verdi.
+= err52 | Google login was not allowed ({x}). | Google не разрешил вход ({x}). | Google girişə icazə vermədi ({x}).
+= err53 | Google refused the login ({x}). | Google отклонил вход ({x}). | Google giriş cəhdini rədd etdi ({x}).
+= err54 | Google Calendar refused the calendar read ({x}). | Google Календарь отклонил чтение календаря ({x}). | Google Təqvim təqvimin oxunmasını rədd etdi ({x}).
+= err55 | Google Calendar refused the event ({x}). | Google Календарь отклонил событие ({x}). | Google Təqvim tədbiri rədd etdi ({x}).
+= err56 | That {x} looks wrong. Copy it again from Google Cloud. | Поле {x} выглядит неверно. Скопируй его ещё раз из Google Cloud. | {x} düzgün görünmür. Onu Google Cloud səhifəsindən yenidən kopyalayın.
+= err57 | The calendar did not answer. | Календарь не ответил. | Təqvim cavab vermədi.
+= err58 | Some meetings have a time zone or repeat rule that Mimi cannot read. | У некоторых встреч часовой пояс или правило повтора, которые Mimi не читает. | Bəzi görüşlərdə Mimi-nin oxuya bilmədiyi saat qurşağı və ya təkrar qaydası var.
+= err59 | Windows could not remove the Google login. | Windows не смог удалить вход Google. | Windows Google girişini silə bilmədi.
+= cl-history | Delete it from Win+V history too. | Удали её и из истории Win+V. | Win+V tarixçəsindən də silin.

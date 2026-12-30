@@ -1,0 +1,166 @@
+// What the app puts into the Kiln, and what the Kiln asks of the app (kiln.rs).
+import { KilnWords } from "kiln.words.slint";
+
+export struct KilnPiece {
+    name: string,
+    /// What a screen reader says.
+    label: string,
+    /// Under the name in Pieces: worn, owned, new, or the session that fires it.
+    sub: string,
+    /// The session that fires it.
+    at: string,
+    owned: bool,
+    worn: bool,
+    fresh: bool,
+    /// The art at 60, 50 and 32 px: coloured when owned, else raw clay.
+    art: image,
+    rack: image,
+    mini: image,
+}
+
+/// Everything that moves in the scene (rules::Frame).
+export struct KilnFrame {
+    door: float,
+    fire: float,
+    spill: float,
+    spill-w: float,
+    px: float,
+    py: float,
+    sx: float,
+    sy: float,
+    glaze: float,
+    spark: float,
+    top: float,
+    bottom: float,
+    hop: float,
+    slot: float,
+    ring: float,
+}
+
+export global KilnData {
+    /// 0 the kiln, 1 Pieces, 2 the mirror.
+    in property <int> view;
+    /// 0 idle, 1 firing, 2 reward, 3 a quiet day, 4 all pieces earned.
+    in property <int> phase;
+    in property <KilnFrame> frame;
+    in property <[KilnPiece]> pieces;
+    in property <[bool]> pips;
+    in property <string> pips-label;
+    in property <string> chip-text;
+    in property <string> chip-label;
+    in property <string> streak-text;
+    in property <string> streak-label;
+    /// The headline at the right: quiet day, all pieces, or the break.
+    in property <string> head;
+    /// The line under it, or the stars of today, or the name of the new piece.
+    in property <string> line;
+    in property <string> led;
+    in property <float> progress;
+    /// The key at the right: its words.
+    in property <string> key-text;
+    /// The scene moves: the top right key says Skip, else Again.
+    in property <bool> going;
+    /// The new piece of a reward; -1 none.
+    in property <int> new-slot: -1;
+    /// The piece in the hearth (raw), and glazed for the reward.
+    in property <image> hearth-raw;
+    in property <image> hearth-glazed;
+    in property <image> new-raw;
+    in property <image> next-art;
+    /// The picked piece in Pieces; -1: the welcome line.
+    in property <int> sel;
+    in property <bool> can-try;
+    in property <string> bar-title;
+    in property <string> bar-text;
+    /// The locked tile of the mirror that was tapped; -1 none.
+    in property <int> pick: -1;
+    in property <string> hint-title;
+    in property <string> hint-text;
+    in property <image> face;
+    in property <image> mirror-face;
+    /// A piece that was just put on: the squash of the face, the drop of the hat (parts of its size).
+    in property <float> mirror-sx: 1;
+    in property <float> mirror-sy: 1;
+    in property <float> mirror-hat-dy;
+    in property <float> mirror-hat-alpha: 1;
+    in property <image> hat;
+    in property <image> mirror-hat;
+    in property <bool> unsaved;
+    // The clay art, at the size of the screen.
+    in property <image> body-art;
+    in property <image> fire-art;
+    in property <image> front-art;
+    in property <image> door-art;
+    in property <image> spill-art;
+    in property <image> shadow-art;
+    in property <image> spark-art;
+    in property <image> plank-art;
+    in property <image> ledge-art;
+    in property <image> mirror-art;
+    /// The words that the app fills, in the order of kiln.txt.
+    out property <[string]> words: [
+        KilnWords.grow-title,
+        KilnWords.grow-pieces,
+        KilnWords.grow-mirror,
+        KilnWords.grow-start,
+        KilnWords.grow-stop,
+        KilnWords.grow-tryon,
+        KilnWords.grow-newpiece,
+        KilnWords.grow-new,
+        KilnWords.grow-session,
+        KilnWords.grow-fired,
+        KilnWords.grow-hint,
+        KilnWords.grow-quiet,
+        KilnWords.grow-all,
+        KilnWords.grow-warm,
+        KilnWords.grow-count,
+        KilnWords.grow-count-aria,
+        KilnWords.grow-pips-aria,
+        KilnWords.grow-owned,
+        KilnWords.grow-worn,
+        KilnWords.grow-again,
+        KilnWords.grow-skip-aria,
+        KilnWords.grow-again-aria,
+        KilnWords.grow-break,
+        KilnWords.grow-kind-hat,
+        KilnWords.grow-kind-glaze,
+        KilnWords.grow-kind-tint,
+        KilnWords.grow-kind-mood,
+        KilnWords.grow-p-beret,
+        KilnWords.grow-p-wink,
+        KilnWords.grow-p-celadon,
+        KilnWords.grow-p-blush,
+        KilnWords.grow-p-teapot,
+        KilnWords.grow-p-honey,
+        KilnWords.grow-p-sprout,
+        KilnWords.grow-p-starry,
+        KilnWords.grow-fires-one,
+        KilnWords.grow-fires-few,
+        KilnWords.grow-fires-many,
+        KilnWords.grow-fires-other,
+        KilnWords.grow-quiet-sub-one,
+        KilnWords.grow-quiet-sub-few,
+        KilnWords.grow-quiet-sub-many,
+        KilnWords.grow-quiet-sub-other,
+        KilnWords.grow-welcome-one,
+        KilnWords.grow-welcome-few,
+        KilnWords.grow-welcome-many,
+        KilnWords.grow-welcome-other,
+        KilnWords.grow-stars-one,
+        KilnWords.grow-stars-few,
+        KilnWords.grow-stars-many,
+        KilnWords.grow-stars-other,
+        KilnWords.grow-days-one,
+        KilnWords.grow-days-few,
+        KilnWords.grow-days-many,
+        KilnWords.grow-days-other,
+        KilnWords.focus-streak-one,
+        KilnWords.focus-streak-few,
+        KilnWords.focus-streak-many,
+        KilnWords.focus-streak-other,
+        KilnWords.tour-skip,
+    ];
+    /// start, stop, skip, again, shelf, sel, pieces, tryon, wear.
+    callback act(string, int);
+    callback tick();
+}

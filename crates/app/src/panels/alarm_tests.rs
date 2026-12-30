@@ -1,0 +1,58 @@
+//! Tests of alarm.rs: the heights, the clock text, the day circles.
+
+use super::*;
+
+fn alarm(at: i64, off: bool) -> Alarm {
+    Alarm { id: at.to_string(), at, off, ..Default::default() }
+}
+
+#[test]
+fn the_list_grows_with_its_rows_and_folds_after_two() {
+    let many: Vec<Alarm> = (1..=6).map(|i| alarm(i * 1000, false)).collect();
+    assert_eq!(list_height(&[], false, 0), 148.0);
+    assert_eq!(list_height(&many[..1], false, 0), 152.0);
+    assert_eq!(list_height(&many[..3], false, 0), 248.0);
+    assert_eq!(list_height(&many, false, 0), 280.0, "two rows and More");
+    assert_eq!(list_height(&many, true, 1), 364.0, "three rows, More and a warning");
+    assert_eq!(rows_shown(&many, true), (5, 3));
+    // All switched off: no next card, the rows start at the top.
+    assert_eq!(list_height(&[alarm(1, true)], false, 0), 116.0);
+    assert!(list_height(&many, true, 1) <= super::super::PANELS[super::super::index(NAME).unwrap()].h, "the tallest fits its row");
+}
+
+#[test]
+fn am_pm_is_split_from_the_digits() {
+    assert_eq!(split_clock("3:25 PM"), ("3:25".into(), "PM".into()));
+    assert_eq!(split_clock("15:25"), ("15:25".into(), String::new()));
+    assert_eq!(split_clock("PM 3:25"), ("3:25".into(), "PM".into()));
+}
+
+#[test]
+fn day_circles() {
+    assert_eq!((chip("Mon", 1), chip("пн", 2), chip("B.e", 3)), ("M".into(), "Пн".into(), "B.e".into()));
+}
+
+#[test]
+fn a_long_name_leaves_room_for_the_time_and_only_a_missed_card_stays() {
+    assert_eq!(short("Gym"), "Gym");
+    let long = short(&"abc ".repeat(20));
+    assert!(long.chars().count() <= 30 && long.ends_with('…'), "{long}");
+    assert_eq!(secs(&Kind::Missed), None);
+    assert_eq!(secs(&Kind::Damaged), None);
+    assert!(secs(&Kind::Soon).is_some() && secs(&Kind::Stopped).is_some());
+}
+
+#[test]
+fn an_old_stopped_card_is_dropped_and_a_missed_one_is_not() {
+    assert!(!stale(&Kind::Stopped, 9_000) && stale(&Kind::Stopped, 11_000) && stale(&Kind::Snoozed, 11_000));
+    assert!(!stale(&Kind::Missed, 3_600_000));
+}
+
+#[test]
+fn one_store_that_saves_again_does_not_hide_another_that_cannot() {
+    let mut failing = Vec::new();
+    assert!(alarm_actions::note_save(&mut failing, "focus-save", false));
+    assert!(alarm_actions::note_save(&mut failing, "stats-save", false));
+    assert!(alarm_actions::note_save(&mut failing, "focus-save", true));
+    assert!(!alarm_actions::note_save(&mut failing, "stats-save", true));
+}

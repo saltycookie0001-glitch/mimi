@@ -1,0 +1,93 @@
+// The free Google setup: the owner's own OAuth client (mimi-1.2 #gc-setup).
+import { K, Chip, Field } from "../shared/controls.slint";
+import { Header } from "../shared/header.slint";
+import { Reveal } from "../shared/reveal.slint";
+import { MeetingData } from "meeting-data.slint";
+import { MeetingWords } from "meeting.words.slint";
+import { NumberLine } from "meeting-link.slint";
+
+export component MeetingSetup inherits Rectangle {
+    Header {
+        x: 0;
+        y: 0;
+        title: "Google";
+    }
+    Text {
+        x: 300px;
+        y: 16px;
+        width: 154px;
+        height: 24px;
+        horizontal-alignment: right;
+        vertical-alignment: center;
+        text: MeetingWords.gc-free;
+        font-size: 12px;
+        font-weight: 700;
+        color: K.dim;
+    }
+    VerticalLayout {
+        opacity: Reveal.at(2);
+        x: 16px;
+        y: 56px;
+        width: 438px;
+        height: 112px;
+        spacing: 4px;
+        for word[i] in [MeetingWords.gc-step1, MeetingWords.gc-step2, MeetingWords.gc-step3]: NumberLine {
+            number: i + 1;
+            text: word;
+            VerticalLayout {
+                alignment: center;
+                Chip {
+                    height: 26px;
+                    text: MeetingWords.ssu-open;
+                    label: MeetingWords.ssu-open + " " + (i + 1);
+                    clicked => { MeetingData.open-setup-page(i + 1); }
+                }
+            }
+        }
+    }
+    Field {
+        opacity: Reveal.at(3);
+        x: 16px;
+        y: 176px;
+        width: 215px;
+        placeholder: MeetingWords.ssu-paste-client-id-ph;
+        text <=> MeetingData.client-id;
+        changed text => { MeetingData.id-typed(self.text); }
+        accepted => { MeetingData.google-connect(); }
+    }
+    Field {
+        opacity: Reveal.at(3);
+        x: 239px;
+        y: 176px;
+        width: 215px;
+        secret: true;
+        placeholder: MeetingWords.gc-secret-ph;
+        text <=> MeetingData.client-secret;
+        accepted => { MeetingData.google-connect(); }
+    }
+    Text {
+        x: 16px;
+        y: 218px;
+        width: go.x - 24px;
+        height: 40px;
+        vertical-alignment: center;
+        text: MeetingData.setup-msg;
+        font-size: 11px;
+        font-weight: 600;
+        color: MeetingData.setup-bad ? K.bad : K.dim;
+        wrap: word-wrap;
+        overflow: elide;
+    }
+    go := Chip {
+        x: root.width - 16px - self.width;
+        y: 223px;
+        height: 30px;
+        pad: 18px;
+        font-size: 12px;
+        main: true;
+        enabled: !MeetingData.setup-busy;
+        opacity: Reveal.at(4) * (self.enabled ? 1 : 0.35);
+        text: MeetingData.expired ? MeetingWords.gc-log-in-again : MeetingWords.alarm-connect;
+        clicked => { MeetingData.google-connect(); }
+    }
+}

@@ -1,0 +1,97 @@
+// What the alarm views show and ask for. src/panels/alarm.rs fills it and takes the callbacks.
+import { AlarmWords } from "alarm.words.slint";
+
+export struct AlarmRow {
+    id: string,
+    time: string,
+    ampm: string,
+    name: string,
+    meta: string,
+    on: bool,
+}
+
+export global AlarmData {
+    /// 0 list, 1 edit form, 2 ring.
+    in property <int> view;
+    /// The height of the body, logical px.
+    in property <int> h: 224;
+    // The list.
+    in property <bool> has-next;
+    in property <AlarmRow> next;
+    in property <string> countdown;
+    in property <[AlarmRow]> rows;
+    in property <string> armed;
+    in property <bool> empty;
+    in property <bool> can-fold;
+    in property <bool> expanded;
+    in property <bool> unsaved;
+    /// alarms.json was damaged and put aside.
+    in property <bool> damaged;
+    // The edit form.
+    in property <bool> is-new;
+    in property <string> hour;
+    in property <string> minute;
+    in property <string> day-label;
+    in property <bool> once;
+    in property <[bool]> days-on;
+    in property <[string]> day-chips;
+    /// 0 once, 1 daily, 2 weekdays, 3 other days.
+    in property <int> repeat;
+    in property <string> note;
+    in property <bool> note-bad;
+    in property <bool> read-only;
+    in-out property <string> name;
+    // The ring.
+    in property <string> ring-time;
+    in property <string> ring-ampm;
+    in property <string> ring-title;
+    in property <string> ring-sub;
+    callback new-alarm();
+    callback edit(string);
+    callback switch(string, bool);
+    callback fold();
+    callback save();
+    callback cancel();
+    callback delete();
+    callback name-typed();
+    callback hour-step(int);
+    callback minute-step(int);
+    callback day-step(int);
+    callback toggle-day(int);
+    callback pick-repeat(int);
+    callback from-now(int);
+    /// The Stop key: (by the keyboard, the key repeats).
+    callback stop(bool, bool);
+    callback snooze();
+    callback tick();
+
+    // The words that Rust puts together.
+    out property <string> w-today: AlarmWords.alarm-today;
+    out property <string> w-tomorrow: AlarmWords.alarm-tomorrow;
+    out property <string> w-every-day: AlarmWords.alarm-every-day;
+    out property <string> w-weekdays: AlarmWords.alarm-weekdays;
+    out property <string> w-u-d: AlarmWords.alarm-u-d;
+    out property <string> w-u-h: AlarmWords.alarm-u-h;
+    out property <string> w-u-min: AlarmWords.alarm-u-min;
+    out property <string> w-in: AlarmWords.alarm-in;
+    out property <string> w-in-lt-min: AlarmWords.alarm-in-lt-min;
+    out property <string> w-rings-in: AlarmWords.alarm-rings-in;
+    out property <string> w-rings-lt-min: AlarmWords.alarm-rings-lt-min;
+    out property <string> w-default-label: AlarmWords.alarm-default-label;
+    out property <string> w-armed: AlarmWords.alarm-armed;
+    out property <string> w-calendar: AlarmWords.alarm-calendar;
+    out property <string> w-passed: AlarmWords.alarm-passed;
+    out property <string> w-passed-dot: AlarmWords.alarm-passed-dot;
+    out property <string> w-cal-readonly: AlarmWords.alarm-cal-readonly;
+    out property <string> w-gone: AlarmWords.gone;
+    out property <string> w-refused: AlarmWords.refused;
+    out property <string> w-go: AlarmWords.alarm-go-go;
+    out property <string> w-snoozed: AlarmWords.alarm-snoozed;
+    out property <string> w-soon: AlarmWords.alarm-soon;
+    out property <string> w-near: AlarmWords.alarm-near;
+    out property <string> w-missed: AlarmWords.alarm-missed;
+    out property <string> w-late: AlarmWords.ring-late;
+    out property <string> w-save-failed: AlarmWords.save-failed;
+    out property <string> w-damaged-card: AlarmWords.damaged-card;
+    out property <[string]> w-weekday: [AlarmWords.wd0, AlarmWords.wd1, AlarmWords.wd2, AlarmWords.wd3, AlarmWords.wd4, AlarmWords.wd5, AlarmWords.wd6];
+}

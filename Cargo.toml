@@ -1,0 +1,10 @@
+[workspace]
+members = ["crates/core", "crates/app", "crates/shell"]
+resolver = "3"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = 3
+# panic stays "unwind": convert/pics.rs catches a codec panic instead of letting it close Mimi.
+strip = true

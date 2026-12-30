@@ -1,0 +1,308 @@
+// The focus timer (mimi-1.2: the chip of the menu and the Focus rows of Settings, focus.ts, focus.css), 470 x 324.
+import { K, Chip, Trace } from "../shared/controls.slint";
+import { Fonts } from "../shared/fonts.slint";
+import { Header } from "../shared/header.slint";
+import { Reveal } from "../shared/reveal.slint";
+import { Depth } from "../shared/skin.slint";
+import { FocusWords } from "focus.words.slint";
+
+export global FocusData {
+    in property <bool> running;
+    /// The chosen minutes: 15, 25 or 45.
+    in property <int> length: 25;
+    in property <string> led: "25:00";
+    in property <float> progress;
+    in property <string> start-text;
+    in property <int> stars;
+    in property <string> stars-text;
+    in property <string> streak-text;
+    in property <bool> has-history;
+    in property <bool> crown;
+    in property <bool> unsaved;
+    /// The words that the app fills: the places are named in focus.rs.
+    out property <[string]> words: [
+        FocusWords.grow-break,
+        FocusWords.focus-best-suffix,
+        FocusWords.focus-nostreak-best,
+        FocusWords.focus-nostreak,
+        FocusWords.grow-start,
+        FocusWords.focus-streak-one,
+        FocusWords.focus-streak-few,
+        FocusWords.focus-streak-many,
+        FocusWords.focus-streak-other,
+        FocusWords.grow-stars-one,
+        FocusWords.grow-stars-few,
+        FocusWords.grow-stars-many,
+        FocusWords.grow-stars-other,
+        FocusWords.today-done,
+        FocusWords.today-notyet,
+    ];
+    callback pick(int);
+    callback start();
+    callback stop();
+    callback reset();
+    callback tick();
+}
+
+component Card inherits Rectangle {
+    border-radius: 16px;
+    background: K.clay;
+    drop-shadow-offset-y: 2px;
+    drop-shadow-blur: 0px;
+    drop-shadow-color: K.lip;
+    Depth { radius: 16px; }
+}
+
+// A star of today: full when it is earned.
+component Star inherits Path {
+    in property <bool> on;
+    width: 18px;
+    height: 18px;
+    viewbox-width: 24;
+    viewbox-height: 24;
+    commands: "M 12 3.4 L 14.5 8.7 L 20.3 9.5 L 16.1 13.6 L 17.1 19.4 L 12 16.6 L 6.9 19.4 L 7.9 13.6 L 3.7 9.5 L 9.5 8.7 Z";
+    fill: root.on ? K.am : transparent;
+    stroke: root.on ? K.am : K.dim;
+    stroke-width: 1.3px;
+}
+
+export component Focus inherits FocusScope {
+    width: 470px;
+    height: 324px;
+    focus-on-tab-navigation: false;
+    focus-on-click: false;
+    // The reset key goes after a reset: the keys (Tab, Esc) stay with the panel.
+    property <bool> history: FocusData.has-history;
+    changed history => { self.focus(); }
+    // Two clicks to reset the streak, as in 1.2.
+    property <bool> sure;
+    Timer {
+        interval: 3s;
+        running: root.sure;
+        triggered => { root.sure = false; }
+    }
+    Timer {
+        interval: 1s;
+        running: FocusData.running;
+        triggered => { FocusData.tick(); }
+    }
+
+    Header { x: 0; y: 0; title: FocusWords.strip-focus; }
+    if FocusData.unsaved: Rectangle {
+        x: 470px - 16px - self.width;
+        y: 12px;
+        width: min(166px, failed.preferred-width + 24px);
+        height: 32px;
+        border-radius: 16px;
+        border-width: 1.5px;
+        border-color: K.bad;
+        background: K.clay;
+        accessible-role: text;
+        accessible-label: FocusWords.focus-save-failed;
+        failed := Text {
+            x: 12px;
+            width: parent.width - 24px;
+            height: 100%;
+            vertical-alignment: center;
+            text: FocusWords.focus-save-failed;
+            font-size: 11px;
+            font-weight: 700;
+            color: K.txt;
+            wrap: word-wrap;
+            overflow: elide;
+            accessible-role: none;
+        }
+    }
+
+    // The clock.
+    Card {
+        opacity: Reveal.at(1);
+        x: 16px;
+        y: 60px;
+        width: 438px;
+        height: 108px;
+        Rectangle {
+            x: 16px;
+            y: 14px;
+            width: 176px;
+            height: 60px;
+            border-radius: 12px;
+            background: K.win;
+            Depth { kind: 1; radius: 12px; }
+            Text {
+                width: 100%;
+                height: 100%;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                text: FocusData.led;
+                font-family: Fonts.led;
+                font-size: 40px;
+                font-weight: 900;
+                color: K.led;
+                accessible-label: self.text;
+            }
+        }
+        Text {
+            x: 208px;
+            y: 14px;
+            width: 214px;
+            height: 60px;
+            vertical-alignment: center;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+            overflow: elide;
+            text: FocusData.running ? FocusWords.focus-running : FocusWords.focus-ready;
+            font-family: Fonts.serif;
+            font-size: 16px;
+            font-weight: 800;
+            color: K.txt;
+        }
+        // The share of the round that is over.
+        Rectangle {
+            x: 16px;
+            y: 84px;
+            width: 406px;
+            height: 10px;
+            border-radius: 5px;
+            background: K.groove;
+            Depth { kind: 1; radius: 5px; }
+            if FocusData.progress > 0: Rectangle {
+                x: 0;
+                width: max(10px, parent.width * FocusData.progress);
+                border-radius: 5px;
+                background: K.jelly;
+            }
+        }
+    }
+
+    // Length and start or stop.
+    Rectangle {
+        opacity: Reveal.at(2);
+        x: 16px;
+        y: 180px;
+        width: 438px;
+        height: 36px;
+        HorizontalLayout {
+            x: 0;
+            width: self.preferred-width;
+            spacing: 6px;
+            for minutes[i] in [15, 25, 45]: Chip {
+                text: i == 0 ? FocusWords.focus-len-15 : i == 1 ? FocusWords.focus-len-25 : FocusWords.focus-len-45;
+                label: FocusWords.set-focus-length + " " + self.text;
+                selected: FocusData.length == minutes;
+                height: 36px;
+                font-size: 12px;
+                pad: 14px;
+                clicked => { FocusData.pick(minutes); }
+                arrow(d) => {
+                    FocusData.pick(d > 0 ? (minutes == 15 ? 25 : 45) : (minutes == 45 ? 25 : 15));
+                    true
+                }
+            }
+        }
+        // One key: it keeps the keyboard focus from start to stop.
+        Chip {
+            x: parent.width - self.width;
+            text: FocusData.running ? FocusWords.grow-stop : FocusData.start-text;
+            label: FocusData.running ? FocusWords.home-stop-focus-aria : FocusData.start-text;
+            main: !FocusData.running;
+            height: 36px;
+            font-size: 14px;
+            pad: 20px;
+            clicked => {
+                if FocusData.running {
+                    FocusData.stop();
+                } else {
+                    FocusData.start();
+                }
+            }
+        }
+    }
+
+    // Stars of today and the streak.
+    Card {
+        opacity: Reveal.at(3);
+        x: 16px;
+        y: 228px;
+        width: 438px;
+        height: 82px;
+        HorizontalLayout {
+            x: 14px;
+            y: 12px;
+            width: self.preferred-width;
+            height: 18px;
+            spacing: 4px;
+            for i in 5: Star { on: i < FocusData.stars; }
+        }
+        Text {
+            x: 134px;
+            y: 12px;
+            width: 290px;
+            height: 18px;
+            vertical-alignment: center;
+            horizontal-alignment: right;
+            overflow: elide;
+            text: FocusData.stars-text;
+            font-size: 12px;
+            font-weight: 700;
+            color: K.txt;
+        }
+        Rectangle {
+            x: 14px;
+            y: 38px;
+            width: 410px;
+            height: 1px;
+            background: K.hair;
+        }
+        if FocusData.crown: Path {
+            x: 14px;
+            y: 53px;
+            width: 20px;
+            height: 14px;
+            viewbox-width: 20;
+            viewbox-height: 14;
+            commands: "M 0 14 L 0 3 L 5 8 L 10 0 L 15 8 L 20 3 L 20 14 Z";
+            fill: K.am;
+            accessible-role: image;
+            accessible-label: FocusWords.focus-crown;
+        }
+        Text {
+            x: FocusData.crown ? 42px : 14px;
+            y: 44px;
+            width: 340px - self.x;
+            height: 14px;
+            overflow: elide;
+            text: FocusWords.set-focus-streak;
+            font-size: 11px;
+            font-weight: 600;
+            color: K.dim;
+        }
+        Text {
+            x: FocusData.crown ? 42px : 14px;
+            y: 60px;
+            width: 340px - self.x;
+            height: 16px;
+            overflow: elide;
+            text: FocusData.streak-text;
+            font-size: 13px;
+            font-weight: 700;
+            color: K.txt;
+        }
+        if FocusData.has-history: Chip {
+            x: parent.width - 14px - self.width;
+            y: 46px;
+            height: 28px;
+            text: root.sure ? FocusWords.focus-sure : FocusWords.focus-reset;
+            main: root.sure;
+            clicked => {
+                if root.sure {
+                    root.sure = false;
+                    FocusData.reset();
+                } else {
+                    root.sure = true;
+                    Trace.note("reset asked");
+                }
+            }
+        }
+    }
+}

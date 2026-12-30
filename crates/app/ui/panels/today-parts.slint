@@ -1,0 +1,843 @@
+// The data of Today and of See all, and the parts both use (mimi-1.2: today-view.ts, today.css). Words: today.words.slint.
+import { K, Nav, Trace, FocusBox } from "../shared/controls.slint";
+import { Act } from "../shared/act.slint";
+import { Depth } from "../shared/skin.slint";
+import { Reveal } from "../shared/reveal.slint";
+import { Fonts } from "../shared/fonts.slint";
+import { Icon } from "../shared/icons.slint";
+import { TodayWords } from "today.words.slint";
+export { TodayWords, K, Nav, Trace, FocusBox, Act, Depth, Reveal, Fonts, Icon }
+
+export struct TodayRow {
+    id: string,
+    title: string,
+    // "15:00" or ""; "in 2 h" or ""; "Tomorrow", "Tue 30" or "" (See all: later days).
+    time: string,
+    left: string,
+    day: string,
+    done: bool,
+    carried: bool,
+    one: bool,
+    focus: bool,
+    editing: bool,
+}
+
+// A line of See all: a section header (header >= 0: its colour) or a task.
+export struct TodayEntry {
+    header: int,
+    title: string,
+    count: int,
+    open: bool,
+    row: TodayRow,
+}
+
+export global TodayData {
+    // 0 nothing planned, 1 the one thing, 2 due now, 3 focus runs, 4 "Is it done?".
+    in property <int> phase;
+    in property <TodayRow> hero;
+    in property <bool> solo;
+    in property <[TodayRow]> next;
+    in property <int> rest;
+    in property <[TodayEntry]> entries;
+    in property <int> open;
+    in property <int> done;
+    in property <int> focus-minutes;
+    in property <string> countdown;
+    in property <float> progress;
+    in-out property <string> draft;
+    in-out property <string> edit-draft;
+    // The preview of what will be saved: day and time, the title, an error; and the words that were read, as the text
+    // before each and the words themselves.
+    in property <string> when;
+    in property <string> preview;
+    in property <string> problem;
+    in property <string> mark-a-pre;
+    in property <string> mark-a;
+    in property <string> mark-b-pre;
+    in property <string> mark-b;
+    in property <string> toast;
+    in property <string> toast-first;
+    in property <string> toast-second;
+    in property <bool> save-failed;
+    // Set when the list is empty because the file is held or newer: it says so.
+    in property <string> why;
+    // See all: the rows that start below `lim` (the other two make the number follow the list).
+    pure callback below(length, int, int) -> int;
+    in property <bool> can-add;
+    // Changes when an edit ends: the panel takes the keys back.
+    in property <int> refocus;
+    /// Ctrl+Alt+T: each new number puts the cursor into the input bar.
+    in property <int> grab;
+    // The headers of See all.
+    out property <[string]> groups: [TodayWords.today-g-today, TodayWords.today-g-moved, TodayWords.today-g-later, TodayWords.today-g-done];
+    // The words that Rust fills with numbers (the order is Word in today.rs).
+    out property <[string]> words: [
+        TodayWords.alarm-in, TodayWords.alarm-in-lt-min,
+        TodayWords.alarm-u-d, TodayWords.alarm-u-h, TodayWords.alarm-u-min,
+        TodayWords.today-t-done, TodayWords.today-t-end, TodayWords.today-t-tom, TodayWords.today-t-removed,
+        TodayWords.today-t-added, TodayWords.today-t-added-for, TodayWords.today-t-stop, TodayWords.today-t-snooze,
+        TodayWords.today-t-focus, TodayWords.today-t-moved, TodayWords.today-t-edited, TodayWords.today-t-full,
+        TodayWords.today-t-busy, TodayWords.today-w-newer, TodayWords.today-w-unreadable, TodayWords.today-w-failed,
+        TodayWords.today-w-damaged, TodayWords.today-w-repaired, TodayWords.today-w-restored, TodayWords.today-undo,
+        TodayWords.today-tomorrow-key, TodayWords.today-err-empty, TodayWords.today-passed,
+        TodayWords.today-done, TodayWords.today-later10, TodayWords.today-open,
+        TodayWords.today-due-one, TodayWords.today-due-few, TodayWords.today-due-many,
+        TodayWords.today-away-one, TodayWords.today-away-few, TodayWords.today-away-many,
+    ];
+    // done, untick, focus, stop, notyet, later, snooze, edit, save, cancel, del, pin, showdone; see today.rs.
+    callback act(string, string);
+    callback typed(string);
+    callback submit();
+    callback edit-typed(string);
+    callback example(string);
+    callback toast-key(int);
+    callback toast-close();
+    // A page of Today has come up (main view or See all).
+    callback opened();
+}
+
+export global Paths {
+    out property <string> check: "M 5 12.5 l 4.5 4.5 L 19 7";
+    out property <string> plus: "M 12 5 v 14 M 5 12 h 14";
+    out property <string> play: "M 7 4 v 16 l 13 -8 z";
+    out property <string> stop: "M 6 6 h 12 v 12 H 6 z";
+    out property <string> pen: "M 4 20 l 1 -4 L 16 5 l 3 3 L 8 19 z";
+    out property <string> bin: "M 5 7 h 14 M 10 7 V 4 h 4 v 3 M 7 7 l 1 13 h 8 l 1 -13";
+    out property <string> carry: "M 5 12 h 13 M 13 7 l 5 5 l -5 5";
+    out property <string> clock: "M 12 7 v 5 l 3 2 M 12 3 a 9 9 0 1 0 0 18 a 9 9 0 0 0 0 -18 z";
+    out property <string> flame: "M 12 3 c 1 4 5 5 5 10 a 5 5 0 0 1 -10 0 c 0 -2 1 -3 2 -4 c 0 2 1 3 2 3 c 0 -3 -1 -5 1 -9 z";
+    out property <string> star: "M 12 3 l 2.7 5.6 l 6.1 0.9 l -4.4 4.3 l 1 6.1 L 12 17 l -5.4 2.9 l 1 -6.1 L 3.2 9.5 l 6.1 -0.9 z";
+    out property <string> target: "M 12 3 a 9 9 0 1 0 0 18 a 9 9 0 0 0 0 -18 z M 12 8 a 4 4 0 1 0 0 8 a 4 4 0 0 0 0 -8 z";
+    out property <string> cross: "M 6 6 l 12 12 M 18 6 L 6 18";
+    out property <string> chevron: "M 9 6 l 6 6 l -6 6";
+    out property <string> down: "M 6 9 l 6 6 l 6 -6";
+    out property <string> list: "M 8 6 h 12 M 8 12 h 12 M 8 18 h 12 M 3.6 6 h 0.8 M 3.6 12 h 0.8 M 3.6 18 h 0.8";
+}
+
+// An icon of 15 px in a given colour.
+export component Glyph inherits Icon {
+    in property <color> tint: K.txt;
+    in property <bool> solid;
+    width: 15px;
+    height: 15px;
+    stroke: root.tint;
+    stroke-width: root.solid ? 0px : 1.6px;
+    fill: root.solid ? root.tint : transparent;
+}
+
+// A 32 px key with an optional icon and a word. main: the amber key. on-due: the key lies on the amber due card.
+export component Key inherits Rectangle {
+    in property <string> text;
+    in property <string> icon;
+    in property <bool> solid;
+    in property <bool> main;
+    in property <bool> on-due;
+    in property <string> label: root.text;
+    in property <string> note: root.label;
+    out property <bool> has-focus: box.has-focus;
+    callback clicked();
+    function fire() {
+        Trace.clicked(root.note);
+        root.clicked();
+    }
+    property <color> ink: root.on-due ? (root.main ? K.jelly-hi : K.on-accent) : root.main ? K.on-accent : K.txt;
+    height: 32px;
+    width: max(32px, body.preferred-width);
+    border-radius: 16px;
+    background: root.on-due ? (root.main ? K.on-accent : K.on-accent.with-alpha(touch.pressed ? 0.3 : touch.has-hover ? 0.22 : 0.14))
+        : root.main ? K.jelly : touch.pressed ? K.groove : touch.has-hover ? K.hover : K.raised;
+    drop-shadow-offset-y: touch.pressed || (root.on-due && !root.main) ? 0px : 2px;
+    drop-shadow-blur: 0px;
+    drop-shadow-color: root.on-due ? #00000040 : root.main ? K.jelly-lip : K.lip;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.fire(); }
+    if !root.on-due: Depth { kind: touch.pressed ? 1 : root.main ? 2 : 0; radius: 16px; }
+    box := FocusBox {
+        name: root.note;
+        radius: 16px;
+        activate => { root.fire(); }
+    }
+    // The ring of FocusBox is amber: on the amber card it is dark instead.
+    if root.on-due && box.has-focus: Rectangle {
+        x: -4px;
+        y: -4px;
+        width: parent.width + 8px;
+        height: parent.height + 8px;
+        border-radius: 20px;
+        border-width: 2px;
+        border-color: K.on-accent;
+    }
+    body := HorizontalLayout {
+        y: touch.pressed ? 1px : 0px;
+        padding-left: root.icon == "" ? 12px : 10px;
+        padding-right: 12px;
+        spacing: 6px;
+        alignment: center;
+        if root.icon != "": VerticalLayout {
+            alignment: center;
+            Glyph {
+                commands: root.icon;
+                solid: root.solid;
+                tint: root.ink;
+                width: 13px;
+                height: 13px;
+            }
+        }
+        if root.text != "": Text {
+            text: root.text;
+            vertical-alignment: center;
+            font-size: 13px;
+            font-weight: 700;
+            color: root.ink;
+            accessible-role: none;
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.fire(); }
+        pointer-event(e) => { Trace.pointer(root.note, e.kind); }
+    }
+}
+
+// A round 32 px key with an icon only, clear until the pointer is on it.
+export component IconKey inherits Rectangle {
+    in property <string> icon;
+    in property <bool> solid;
+    in property <string> label;
+    in property <string> note: root.label;
+    in property <color> tint: K.dim;
+    in property <color> hot: K.txt;
+    in property <bool> on-due;
+    out property <bool> has-focus: box.has-focus;
+    out property <bool> hovered: touch.has-hover;
+    callback clicked();
+    function fire() {
+        Trace.clicked(root.note);
+        root.clicked();
+    }
+    width: 32px;
+    height: 32px;
+    border-radius: 16px;
+    background: touch.pressed ? (root.on-due ? K.on-accent.with-alpha(0.25) : K.groove) : touch.has-hover ? (root.on-due ? K.on-accent.with-alpha(0.14) : K.fill-hi) : transparent;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.fire(); }
+    box := FocusBox {
+        name: root.note;
+        radius: 16px;
+        activate => { root.fire(); }
+    }
+    Glyph {
+        x: 8.5px;
+        y: 8.5px + (touch.pressed ? 1px : 0px);
+        commands: root.icon;
+        solid: root.solid;
+        tint: root.on-due ? K.on-accent : touch.has-hover || box.has-focus ? root.hot : root.tint;
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.fire(); }
+        pointer-event(e) => { Trace.pointer(root.note, e.kind); }
+    }
+}
+
+// One line of text to type in, in the style of a well. It scrolls sideways to the cursor; the words that were read
+// from it have an amber bar under them.
+export component Line inherits Rectangle {
+    in-out property <string> text <=> input.text;
+    in property <string> placeholder;
+    in property <bool> marks;
+    in property <length> size: 15px;
+    out property <bool> has-focus: input.has-focus;
+    out property <string> composing: input.preedit-text;
+    callback accepted();
+    callback edited(string);
+    public function grab() {
+        input.focus();
+    }
+    public function grab-all() {
+        input.focus();
+        input.select-all();
+    }
+    property <length> off;
+    height: 32px;
+    forward-focus: input;
+    accessible-role: text-input;
+    accessible-label: root.placeholder;
+    accessible-value: input.text;
+    accessible-action-set-value(v) => { input.text = v; root.edited(v); }
+    changed text => {
+        if input.text == "" {
+            root.off = 0px;
+        }
+    }
+    Rectangle {
+        clip: true;
+        if root.marks && TodayData.mark-a != "": Rectangle {
+            x: root.off + a-pre.preferred-width;
+            y: parent.height - 7px;
+            width: a.preferred-width;
+            height: 3px;
+            border-radius: 1.5px;
+            background: K.am;
+        }
+        if root.marks && TodayData.mark-b != "": Rectangle {
+            x: root.off + b-pre.preferred-width;
+            y: parent.height - 7px;
+            width: b.preferred-width;
+            height: 3px;
+            border-radius: 1.5px;
+            background: K.am;
+        }
+        if input.text == "" && input.preedit-text == "": Text {
+            width: 100%;
+            height: 100%;
+            vertical-alignment: center;
+            overflow: elide;
+            text: root.placeholder;
+            font-size: root.size;
+            font-weight: 600;
+            color: K.dim;
+            accessible-role: none;
+        }
+        input := TextInput {
+            x: root.off;
+            width: max(parent.width, self.preferred-width + 2px);
+            height: 100%;
+            vertical-alignment: center;
+            single-line: true;
+            font-size: root.size;
+            font-weight: 600;
+            color: K.txt;
+            text-cursor-width: 2px;
+            selection-background-color: K.am;
+            selection-foreground-color: K.on-accent;
+            accessible-role: none;
+            cursor-position-changed(p) => {
+                if p.x + root.off < 0 {
+                    root.off = -p.x;
+                } else if p.x + root.off > root.width - 3px {
+                    root.off = root.width - 3px - p.x;
+                }
+            }
+            accepted => { root.accepted(); }
+            edited => { root.edited(self.text); }
+            changed has-focus => {
+                Nav.in-field = self.has-focus;
+                if self.has-focus {
+                    Trace.note("focused field " + (root.marks ? "add" : "edit"));
+                    Nav.focused = root.placeholder;
+                    Nav.y = self.absolute-position.y;
+                    Nav.h = self.height;
+                    Nav.moved += 1;
+                }
+            }
+        }
+    }
+    a-pre := Text { visible: false; text: TodayData.mark-a-pre; font-size: root.size; font-weight: 600; accessible-role: none; }
+    a := Text { visible: false; text: TodayData.mark-a; font-size: root.size; font-weight: 600; accessible-role: none; }
+    b-pre := Text { visible: false; text: TodayData.mark-b-pre; font-size: root.size; font-weight: 600; accessible-role: none; }
+    b := Text { visible: false; text: TodayData.mark-b; font-size: root.size; font-weight: 600; accessible-role: none; }
+}
+
+// The edit field of a task: it takes the focus with all of the title selected.
+export component EditLine inherits Rectangle {
+    in property <length> size: 15px;
+    callback save();
+    height: 34px;
+    border-radius: 12px;
+    background: K.groove;
+    border-width: line.has-focus ? 2px : 0px;
+    border-color: K.am;
+    Depth { kind: 1; radius: 12px; }
+    line := Line {
+        x: 10px;
+        y: 1px;
+        width: parent.width - 20px;
+        height: parent.height - 2px;
+        size: root.size;
+        placeholder: TodayWords.today-edit;
+        accepted => { root.save(); }
+        // Two-way, as the add field: text that Rust cut at the limit shows cut.
+        text <=> TodayData.edit-draft;
+        edited(t) => { TodayData.edit-typed(t); }
+    }
+    Timer {
+        interval: 40ms;
+        running: true;
+        triggered => {
+            self.running = false;
+            line.grab-all();
+        }
+    }
+}
+
+// A task of the list. all: See all (taller, with the focus key and the day).
+export component TaskLine inherits Rectangle {
+    in property <TodayRow> task;
+    in property <bool> all;
+    // Position in its list, for the input log: a title never goes into the log.
+    in property <int> at;
+    // Rows move the focus with the arrow keys.
+    in property <int> want: -1;
+    callback move(int);
+    callback fly(length, length, string);
+    property <bool> inside: box.has-focus || cb.has-focus || pin.has-focus || run.has-focus || later.has-focus || pen.has-focus || bin.has-focus;
+    property <bool> hovered: hover.has-hover;
+    property <bool> shown: root.hovered || root.inside;
+    property <string> n: (root.all ? "all " : "next ") + root.at;
+    height: root.all ? 40px : 34px;
+    border-radius: 12px;
+    background: root.shown && !root.task.editing ? K.fill : transparent;
+    accessible-role: list-item;
+    accessible-label: root.task.title + " " + root.task.day + " " + root.task.time;
+    changed want => {
+        if self.want == self.at {
+            box.focus();
+        }
+    }
+    keys := FocusScope {
+        focus-on-tab-navigation: false;
+        focus-on-click: false;
+        key-pressed(e) => {
+            if root.task.editing {
+                return reject;
+            }
+            if e.text == Key.UpArrow || e.text == Key.DownArrow {
+                root.move(root.at + (e.text == Key.UpArrow ? -1 : 1));
+                return accept;
+            }
+            if (e.text == "l" || e.text == "L" || e.text == "д") && !root.task.done {
+                TodayData.act("later", root.task.id);
+                return accept;
+            }
+            reject
+        }
+        box := FocusBox {
+            x: 4px;
+            y: 2px;
+            width: parent.width - 8px;
+            height: parent.height - 4px;
+            radius: 10px;
+            name: "task " + root.n;
+            enabled: !root.task.editing;
+            // Space ticks, Enter edits.
+            key-pressed(e) => {
+                if e.text == Key.Return {
+                    TodayData.act("edit", root.task.id);
+                    return accept;
+                }
+                if e.text == " " {
+                    TodayData.act(root.task.done ? "untick" : "done", root.task.id);
+                    return accept;
+                }
+                reject
+            }
+        }
+        // The row is the parent of its keys: it stays hovered while the pointer is on one of them.
+        hover := TouchArea {
+            pointer-event(e) => { Trace.pointer("task " + root.n, e.kind); }
+            double-clicked => { TodayData.act("edit", root.task.id); }
+        // The pinned task in See all.
+        if root.task.one && root.all: Rectangle {
+            x: -2px;
+            y: 9px;
+            width: 3px;
+            height: parent.height - 18px;
+            border-radius: 1.5px;
+            background: K.am;
+        }
+        cb := IconKey {
+            x: 0;
+            y: (parent.height - 32px) / 2;
+            icon: "";
+            label: root.task.done ? TodayWords.today-untick : TodayWords.today-done;
+            note: "tick " + root.n;
+            clicked => {
+                if !root.task.done {
+                    root.fly(root.absolute-position.x + 34px, root.absolute-position.y + 4px, root.task.title);
+                }
+                TodayData.act(root.task.done ? "untick" : "done", root.task.id);
+            }
+            Rectangle {
+                x: 6px;
+                y: 6px;
+                width: 20px;
+                height: 20px;
+                border-radius: 7px;
+                background: root.task.done ? K.jelly : transparent;
+                border-width: root.task.done ? 0px : 2px;
+                border-color: cb.hovered ? K.am : K.dim;
+                if root.task.done || cb.hovered: Glyph {
+                    x: 4px;
+                    y: 4px;
+                    width: 12px;
+                    height: 12px;
+                    commands: Paths.check;
+                    tint: root.task.done ? K.on-accent : K.dim;
+                }
+            }
+        }
+        if !root.task.editing: Text {
+            x: 36px;
+            width: (root.shown ? acts.x - 4px : right.x - 6px) - self.x;
+            height: parent.height;
+            vertical-alignment: center;
+            text: root.task.title;
+            font-size: root.all ? 14px : 13px;
+            font-weight: 600;
+            color: root.task.done ? K.dim : K.txt;
+            overflow: elide;
+            accessible-role: none;
+        }
+        // Struck through, for a finished task.
+        if root.task.done && !root.task.editing: Rectangle {
+            x: 36px;
+            y: parent.height / 2;
+            width: min(strike.preferred-width, right.x - 42px);
+            height: 1px;
+            background: K.dim;
+            strike := Text { visible: false; text: root.task.title; font-size: root.all ? 14px : 13px; font-weight: 600; accessible-role: none; }
+        }
+        if root.task.editing: EditLine {
+            x: 36px;
+            y: (parent.height - 34px) / 2;
+            width: parent.width - 36px - 70px;
+            size: 14px;
+            save => { TodayData.act("save", root.task.id); }
+        }
+        right := HorizontalLayout {
+            x: parent.width - self.width - 8px;
+            width: self.preferred-width;
+            spacing: 8px;
+            visible: !root.task.editing;
+            opacity: root.shown ? 0 : 1;
+            if root.task.focus: VerticalLayout {
+                alignment: center;
+                Glyph { commands: Paths.flame; tint: K.am; }
+            }
+            if root.task.carried && !root.all && !root.task.done: HorizontalLayout {
+                spacing: 4px;
+                VerticalLayout {
+                    alignment: center;
+                    Glyph { commands: Paths.carry; tint: K.dim; width: 12px; height: 12px; }
+                }
+                Text {
+                    text: TodayWords.today-moved;
+                    vertical-alignment: center;
+                    font-size: 11px;
+                    font-weight: 600;
+                    color: K.dim;
+                }
+            }
+            if root.task.day != "": Text {
+                text: root.task.day;
+                vertical-alignment: center;
+                font-size: 11px;
+                font-weight: 700;
+                color: K.dim;
+            }
+            if root.task.time != "": Text {
+                text: root.task.time;
+                vertical-alignment: center;
+                font-family: Fonts.led;
+                font-size: 15px;
+                font-weight: 900;
+                color: K.am;
+                opacity: root.task.done ? 0.5 : 1;
+            }
+        }
+        // The keys of the row: there for Tab at all times, seen while the row is hovered or focused.
+        acts := Rectangle {
+            x: parent.width - self.width - 2px;
+            y: (parent.height - 32px) / 2;
+            width: actions.preferred-width;
+            height: 32px;
+            border-radius: 16px;
+            background: root.shown && !root.task.editing ? K.raised : transparent;
+            opacity: root.shown && !root.task.editing ? 1 : 0;
+            visible: !root.task.editing;
+            actions := HorizontalLayout {
+                pin := IconKey {
+                    width: root.task.done ? 0px : 32px;
+                    visible: !root.task.done;
+                    icon: Paths.target;
+                    label: TodayWords.today-pin;
+                    note: "pin " + root.n;
+                    clicked => { TodayData.act("pin", root.task.id); }
+                }
+                run := IconKey {
+                    width: root.task.done || !root.all ? 0px : 32px;
+                    visible: !root.task.done && root.all;
+                    icon: Paths.play;
+                    solid: true;
+                    label: TodayWords.today-focus-on;
+                    note: "focus " + root.n;
+                    clicked => { TodayData.act("focus", root.task.id); }
+                }
+                later := IconKey {
+                    width: root.task.done ? 0px : 32px;
+                    visible: !root.task.done;
+                    icon: Paths.carry;
+                    label: TodayWords.today-later;
+                    note: "later " + root.n;
+                    clicked => { TodayData.act("later", root.task.id); }
+                }
+                pen := IconKey {
+                    icon: Paths.pen;
+                    label: TodayWords.today-edit;
+                    note: "edit " + root.n;
+                    clicked => { TodayData.act("edit", root.task.id); }
+                }
+                bin := IconKey {
+                    icon: Paths.bin;
+                    hot: K.bad;
+                    label: TodayWords.today-del;
+                    note: "del " + root.n;
+                    clicked => { TodayData.act("del", root.task.id); }
+                }
+            }
+        }
+        if root.task.editing: HorizontalLayout {
+            x: parent.width - 66px;
+            y: (parent.height - 32px) / 2;
+            width: 64px;
+            height: 32px;
+            save := IconKey {
+                icon: Paths.check;
+                tint: K.am;
+                label: TodayWords.today-save;
+                note: "save " + root.n;
+                clicked => { TodayData.act("save", root.task.id); }
+            }
+            cancel := IconKey {
+                icon: Paths.cross;
+                label: TodayWords.today-cancel;
+                note: "cancel " + root.n;
+                clicked => { TodayData.act("cancel", root.task.id); }
+            }
+        }
+        }
+    }
+}
+
+// The input bar with its preview, and the toast that takes its place for a few seconds.
+export component Bar inherits Rectangle {
+    public function grab() {
+        line.grab();
+    }
+    width: 470px;
+    height: 42px;
+    opacity: Reveal.at(3);
+    // Preview of what will be saved.
+    if TodayData.toast == "" && (TodayData.preview != "" || TodayData.problem != "" || TodayData.when != ""): Rectangle {
+        x: 16px;
+        y: -36px;
+        width: 438px;
+        height: 32px;
+        border-radius: 14px;
+        background: K.ink;
+        border-width: 1px;
+        border-color: K.hair;
+        drop-shadow-offset-y: 2px;
+        drop-shadow-blur: 4px;
+        drop-shadow-color: #00000050;
+        HorizontalLayout {
+            padding-left: 12px;
+            padding-right: 12px;
+            spacing: 10px;
+            alignment: start;
+            if TodayData.when != "": HorizontalLayout {
+                spacing: 6px;
+                VerticalLayout {
+                    alignment: center;
+                    Glyph { commands: Paths.clock; tint: K.am; width: 14px; height: 14px; }
+                }
+                Text {
+                    text: TodayData.when;
+                    vertical-alignment: center;
+                    font-size: 12px;
+                    font-weight: 700;
+                    color: K.txt;
+                }
+            }
+            if TodayData.problem != "": Text {
+                text: TodayData.problem;
+                vertical-alignment: center;
+                font-size: 12px;
+                font-weight: 700;
+                color: K.bad;
+                overflow: elide;
+            }
+            Text {
+                text: TodayData.preview;
+                horizontal-stretch: 1;
+                min-width: 40px;
+                vertical-alignment: center;
+                font-size: 12px;
+                font-weight: 600;
+                color: K.dim;
+                overflow: elide;
+            }
+        }
+    }
+    well := Rectangle {
+        x: 16px;
+        width: 438px;
+        height: 42px;
+        border-radius: 21px;
+        background: K.groove;
+        border-width: line.has-focus ? 2px : 0px;
+        border-color: K.am;
+        // Not `visible`: a hidden field gets no keys, and the next task can be typed while the toast still shows.
+        opacity: TodayData.toast == "" ? 1 : 0;
+        Depth { kind: 1; radius: 21px; }
+        Glyph {
+            x: 14px;
+            y: 13px;
+            width: 16px;
+            height: 16px;
+            commands: Paths.plus;
+            tint: K.am;
+            stroke-width: 1.8px;
+        }
+        TouchArea {
+            mouse-cursor: text;
+            clicked => { line.grab(); }
+        }
+        line := Line {
+            x: 38px;
+            y: 5px;
+            width: add.x - 46px;
+            height: 32px;
+            marks: true;
+            placeholder: TodayWords.today-ph;
+            text <=> TodayData.draft;
+            edited(t) => { TodayData.typed(t); }
+            accepted => { TodayData.submit(); }
+        }
+        add := Key {
+            x: parent.width - self.width - 5px;
+            y: 5px;
+            text: TodayWords.today-add;
+            note: "add";
+            main: true;
+            opacity: TodayData.can-add ? 1 : 0.65;
+            clicked => { TodayData.submit(); }
+        }
+    }
+    if TodayData.toast != "": Rectangle {
+        x: 16px;
+        width: 438px;
+        height: 42px;
+        border-radius: 21px;
+        background: K.ink;
+        border-width: TodayData.save-failed ? 1.5px : 1px;
+        border-color: TodayData.save-failed ? K.bad : K.hair;
+        accessible-role: text;
+        accessible-label: TodayData.toast;
+        TouchArea {
+            clicked => {
+                TodayData.toast-close();
+                line.grab();
+            }
+        }
+        HorizontalLayout {
+            padding-left: 16px;
+            padding-right: 5px;
+            spacing: 8px;
+            Text {
+                text: TodayData.toast;
+                horizontal-stretch: 1;
+                min-width: 0px;
+                vertical-alignment: center;
+                wrap: word-wrap;
+                overflow: elide;
+                font-size: 12px;
+                font-weight: 700;
+                color: K.txt;
+            }
+            if TodayData.toast-first != "": VerticalLayout {
+                alignment: center;
+                Key {
+                    text: TodayData.toast-first;
+                    note: "toast 1";
+                    main: TodayData.toast-second == "";
+                    clicked => { TodayData.toast-key(0); }
+                }
+            }
+            if TodayData.toast-second != "": VerticalLayout {
+                alignment: center;
+                Key {
+                    text: TodayData.toast-second;
+                    note: "toast 2";
+                    main: true;
+                    clicked => { TodayData.toast-key(1); }
+                }
+            }
+        }
+    }
+}
+
+// The Done moment: a clay tag with the task flies to her face. Saved already; this only shows it.
+export component FlyTag inherits Rectangle {
+    in property <length> from-x;
+    in property <length> from-y;
+    in property <string> title;
+    property <duration> start;
+    property <float> p: clamp((animation-tick() - root.start) / 340ms, 0, 1);
+    property <float> e: root.p * root.p * (3 - 2 * root.p);
+    init => { root.start = animation-tick(); }
+    width: min(220px, tag.preferred-width + 34px);
+    height: 24px;
+    x: root.from-x + (235px - self.width / 2 - root.from-x) * root.e;
+    y: root.from-y + (16px - root.from-y) * root.e;
+    opacity: root.p < 0.85 ? 1 : (1 - root.p) / 0.15;
+    border-radius: 10px;
+    background: K.jelly;
+    drop-shadow-offset-y: 3px;
+    drop-shadow-blur: 6px;
+    drop-shadow-color: #00000055;
+    Rectangle {
+        x: 9px;
+        y: 8px;
+        width: 8px;
+        height: 8px;
+        border-radius: 4px;
+        background: K.on-accent;
+    }
+    tag := Text {
+        x: 23px;
+        width: parent.width - 32px;
+        height: 100%;
+        vertical-alignment: center;
+        overflow: elide;
+        text: root.title;
+        font-size: 13px;
+        font-weight: 700;
+        color: K.on-accent;
+    }
+}
+
+// Stays while the list is not saved: a red mark by the title.
+export component SaveMark inherits Rectangle {
+    width: 28px;
+    height: 28px;
+    border-radius: 14px;
+    border-width: 2px;
+    border-color: K.bad;
+    background: K.clay;
+    accessible-role: text;
+    accessible-label: TodayWords.today-w-failed;
+    Text {
+        width: 100%;
+        height: 100%;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        text: "!";
+        font-size: 16px;
+        font-weight: 800;
+        color: K.bad;
+    }
+}

@@ -1,0 +1,22 @@
+[package]
+name = "mimi-shell"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# The Windows parts that Tauri and its plugins gave to Mimi. No UI drawing, no Tauri or Slint types.
+[dependencies]
+mimi-core = { path = "../core" }
+serde_json = "1"
+url = "2"
+base64 = "0.22"
+getrandom = "0.4.4" # a random folder name for the downloaded installer (already in the tree)
+minisign-verify = "0.3" # the check tauri-plugin-updater makes
+# "system-proxy" matches the default of tauri-plugin-updater: without it a user behind a proxy gets no updates.
+reqwest = { version = "0.13.5", default-features = false, features = ["native-tls", "system-proxy"] }
+# The windows version of the source modules (drop, dragout, winwatch use the name w62).
+w62 = { package = "windows", version = "0.62", features = ["Win32_Foundation", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_Security", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_LibraryLoader", "Win32_System_Ole", "Win32_System_Registry", "Win32_System_SystemServices", "Win32_System_Threading", "Win32_UI_Accessibility", "Win32_UI_HiDpi", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_UI_WindowsAndMessaging"] }
+windows-core = "0.62"
+
+[dev-dependencies]
+minisign = "0.7" # signs test installers with a throwaway key

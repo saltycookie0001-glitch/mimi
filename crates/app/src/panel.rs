@@ -1,0 +1,180 @@
+//! The panel: a borderless, transparent Slint window that shows the content only. The pet window under it draws the
+//! body and the face, closed and open, so nothing is handed over between two windows. It lives only while a panel is
+//! open: a new window never takes the focus on show, and its memory goes away on close.
+
+use crate::events::{Ev, push};
+use crate::log::note;
+use crate::motion::Shape;
+use crate::panels::PANELS;
+use crate::skin;
+use crate::theme::Theme;
+use crate::{Act, K, Nav, PanelWindow, Reveal, Skin, Tr, Trace};
+use slint::winit_030::winit::platform::windows::WindowAttributesExtWindows;
+use slint::winit_030::winit::window::WindowAttributes;
+use slint::{ComponentHandle, PhysicalPosition, PlatformError};
+use std::cell::Cell;
+use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
+use windows::Win32::Graphics::Dwm::{DWMWA_TRANSITIONS_FORCEDISABLED, DwmSetWindowAttribute};
+use windows::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass};
+use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, IsWindow, SetForegroundWindow, WM_MOUSEACTIVATE, WM_NCDESTROY};
+use windows::core::BOOL;
+
+/// The window in logical px: as wide as a panel and as tall as the tallest one. Its region is the body.
+pub const WIDTH: f32 = 470.0;
+
+thread_local! {
+    static OWNER: Cell<isize> = const { Cell::new(0) };
+    /// The panel window, known from its first draw.
+    static HWND_NOW: Cell<isize> = const { Cell::new(0) };
+    /// Who had the focus before the panel took it.
+    static BEFORE: Cell<isize> = const { Cell::new(0) };
+}
+
+/// Every new panel window is owned by the pet window, so it stays above it.
+pub fn set_owner(hwnd: HWND) {
+    OWNER.set(hwnd.0 as isize);
+}
+
+pub fn attributes(a: WindowAttributes) -> WindowAttributes {
+    a.with_active(false).with_skip_taskbar(true).with_transparent(true).with_class_name("MimiNativeDevPanel").with_owner_window(OWNER.get())
+}
+
+pub fn hwnd() -> Option<HWND> {
+    let h = HWND_NOW.get();
+    (h != 0).then_some(HWND(h as *mut _))
+}
+
+/// Called before each draw of the panel window; the first one for a window sets it up.
+pub fn drawing(window: HWND) {
+    if HWND_NOW.replace(window.0 as isize) != window.0 as isize {
+        // DWM fades out a window that goes away: the content would float outside the shrinking body.
+        let off = BOOL::from(true);
+        // SAFETY: our own window, on its thread; the value lives for the call.
+        unsafe {
+            let _ = SetWindowSubclass(window, Some(subclass), 1, 0);
+            let _ = DwmSetWindowAttribute(window, DWMWA_TRANSITIONS_FORCEDISABLED, (&raw const off).cast(), size_of::<BOOL>() as u32);
+        }
+    }
+}
+
+/// A click activates the panel (for keyboard use and text entry): remember who had the focus before.
+unsafe extern "system" fn subclass(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM, _: usize, _: usize) -> LRESULT {
+    // SAFETY: the arguments Windows gave us.
+    unsafe {
+        if msg == WM_MOUSEACTIVATE {
+            let now = GetForegroundWindow();
+            if now != hwnd {
+                BEFORE.set(now.0 as isize);
+            }
+        }
+        if msg == WM_NCDESTROY {
+            let _ = RemoveWindowSubclass(hwnd, Some(subclass), 1);
+        }
+        DefSubclassProc(hwnd, msg, wparam, lparam)
+    }
+}
+
+pub struct Panel {
+    pub ui: PanelWindow,
+}
+
+impl Panel {
+    pub fn new(at: (i32, i32), theme: &Theme) -> Result<Self, PlatformError> {
+        HWND_NOW.set(0);
+        BEFORE.set(0);
+        let ui = PanelWindow::new()?;
+        theme.fill(&ui.global::<K>());
+        skin::use_theme(theme);
+        let weak = ui.as_weak();
+        ui.global::<Skin>().on_face(move |kind, w, h, r, _| weak.upgrade().map_or_else(Default::default, |ui| skin::image(kind, w, h, r, ui.window().scale_factor())));
+        let act = ui.global::<Act>();
+        act.on_back(|| push(Ev::Back));
+        // False: there is no such panel (yet).
+        act.on_open(|name| {
+            let there = crate::panels::index(&name).is_some();
+            if there {
+                push(Ev::Open(name.into()));
+            }
+            there
+        });
+        act.on_empty_click(|| push(Ev::EmptyClick));
+        act.on_face_click(|| push(Ev::FaceClick));
+        let weak = ui.as_weak();
+        act.on_esc(move || push(Ev::Esc(weak.upgrade().is_some_and(|ui| ui.global::<Nav>().get_in_field()))));
+        ui.global::<Trace>().on_note(|what| {
+            note!("ui {what}");
+            // Not "down face": the face is no control, and a drag may start on it.
+            if what.starts_with("down ") && what != "down face" {
+                push(Ev::ControlPress);
+            }
+        });
+        // Alt+F4 closes the panel; the island drops the window.
+        ui.window().on_close_requested(|| {
+            push(Ev::Dismiss);
+            slint::CloseRequestResponse::KeepWindowShown
+        });
+        PANELS.iter().for_each(|p| (p.def.wire)(&ui));
+        ui.window().set_position(PhysicalPosition::new(at.0, at.1));
+        Ok(Self { ui })
+    }
+
+    /// The language of the words: 0 EN, 1 RU, 2 AZ.
+    pub fn set_lang(&self, words: i32) {
+        self.ui.global::<Tr>().set_lang(words);
+    }
+
+    /// Reduced motion.
+    pub fn set_calm(&self, calm: bool) {
+        self.ui.global::<Reveal>().set_calm(calm);
+    }
+
+    /// The content: ms since there is room for it, and the opacity of the whole.
+    pub fn reveal(&self, t: f32, fade: f32) {
+        let reveal = self.ui.global::<Reveal>();
+        reveal.set_t(t);
+        reveal.set_fade(fade);
+    }
+
+    pub fn set_theme(&self, theme: &Theme) {
+        theme.fill(&self.ui.global::<K>());
+        skin::use_theme(theme);
+        let skin = self.ui.global::<Skin>();
+        skin.set_generation(skin.get_generation() + 1);
+    }
+
+    /// Content is cut to the body as it is now. The software renderer cuts with straight edges only, so the cut stays
+    /// inside the round corners (0.3 of the radius; a panel keeps its content further from the edge than that).
+    pub fn clip(&self, body: Shape) {
+        let inset = 0.3 * body.r;
+        self.ui.set_clip_w(body.w - 2.0 * inset);
+        self.ui.set_clip_h(body.h - inset);
+    }
+
+    /// Takes clicks on this body only.
+    pub fn region(&self, body: Shape) {
+        if let Some(window) = hwnd() {
+            let s = self.ui.window().scale_factor();
+            let px = |v: f32| (v * s).round() as i32;
+            crate::win::shape_region(window, ((px(WIDTH) - px(body.w)) / 2, px(body.w), px(body.h)), px(body.r));
+        }
+    }
+
+    /// Gives the focus back, but only when the panel still has it: a user who moved on keeps their window.
+    pub fn give_focus_back(&self) {
+        let before = HWND(BEFORE.replace(0) as *mut _);
+        // SAFETY: plain queries and a focus change.
+        unsafe {
+            if hwnd().is_some_and(|h| GetForegroundWindow() == h) && !before.is_invalid() && IsWindow(Some(before)).as_bool() {
+                let back = SetForegroundWindow(before).as_bool();
+                note!("focus back ok={back}");
+            }
+        }
+    }
+}
+
+impl Drop for Panel {
+    fn drop(&mut self) {
+        let _ = self.ui.hide();
+        HWND_NOW.set(0);
+    }
+}

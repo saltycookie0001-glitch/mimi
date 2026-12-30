@@ -1,0 +1,80 @@
+# Words of Today (global TodayWords). Format: see gen-words.ts.
+today.title
+today.all_title
+today.back_all
+today.hero
+today.due
+today.done
+today.focus
+today.later
+today.later10
+today.stop
+today.notyet
+today.edit
+today.del
+today.undo
+today.save
+today.cancel
+today.pin
+today.focus_on
+today.untick
+today.next split {n}
+today.more split {n}
+today.see_n split {n}
+today.see
+today.left split {n}
+today.g_today
+today.g_moved
+today.g_later
+today.g_done
+today.tomorrow_key
+today.moved
+today.ph
+today.add
+today.empty
+today.empty2
+today.all_done
+today.all_done2
+today.with_mimi split {n}
+today.ex1
+today.ex2
+today.ex3
+today.t_done
+today.t_end
+today.t_tom
+today.t_removed
+today.t_added
+today.t_added_for
+today.t_stop
+today.t_snooze
+today.t_focus
+today.t_moved
+today.t_edited
+today.t_full
+today.t_busy
+today.err_empty
+today.passed
+today.f_up
+today.f_ask
+today.f_star
+today.f_kiln split {n}
+today.w_newer
+today.w_unreadable
+today.w_failed
+today.w_damaged
+today.w_repaired
+today.w_restored
+today.open
+today.n_due.one as today.due_one
+today.n_due.few as today.due_few
+today.n_due.many as today.due_many
+today.n_many.one as today.away_one
+today.n_many.few as today.away_few
+today.n_many.many as today.away_many
+alarm.today
+alarm.tomorrow
+alarm.in
+alarm.in_lt_min
+alarm.u_d
+alarm.u_h
+alarm.u_min

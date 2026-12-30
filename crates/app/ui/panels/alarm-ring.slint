@@ -1,0 +1,231 @@
+// The ring (mimi-1.2 alarm-ring.ts, .css): red digits on a dark window, Stop and Snooze. No shake, no flashing.
+import { K, Nav, Trace } from "../shared/controls.slint";
+import { Fonts } from "../shared/fonts.slint";
+import { Icon } from "../shared/icons.slint";
+import { Reveal } from "../shared/reveal.slint";
+import { Depth } from "../shared/skin.slint";
+import { AlarmData } from "alarm-data.slint";
+import { AlarmWords } from "alarm.words.slint";
+import { Led, SaveWarning } from "alarm-parts.slint";
+import { MeetingData } from "meeting-data.slint";
+import { MeetingWords } from "meeting.words.slint";
+
+component BigKey inherits Rectangle {
+    in property <string> text;
+    in property <string> icon;
+    in property <bool> main;
+    /// (by the keyboard, the key repeats)
+    callback fire(bool, bool);
+    public function grab() {
+        keys.focus();
+    }
+    height: 48px;
+    border-radius: 24px;
+    background: touch.pressed ? K.txt : root.main ? K.jelly : touch.has-hover ? K.hover : K.raised;
+    drop-shadow-offset-y: touch.pressed ? 0px : 3px;
+    drop-shadow-blur: 0px;
+    drop-shadow-color: root.main ? K.jelly-lip : K.lip;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => { root.click(false, false); }
+    function click(by-key: bool, repeat: bool) {
+        Trace.clicked(root.text);
+        root.fire(by-key, repeat);
+    }
+    property <color> ink: touch.pressed ? K.ink : root.main ? K.on-accent : K.txt;
+    Depth { kind: touch.pressed ? 1 : root.main ? 2 : 0; radius: 24px; }
+    Rectangle {
+        x: -4px;
+        y: -4px;
+        width: parent.width + 8px;
+        height: parent.height + 8px;
+        border-radius: 28px;
+        border-width: keys.has-focus ? 2px : 0px;
+        border-color: K.txt;
+    }
+    keys := FocusScope {
+        key-pressed(event) => {
+            if event.text == " " || event.text == Key.Return {
+                root.click(true, event.repeat);
+                return accept;
+            }
+            reject
+        }
+    }
+    HorizontalLayout {
+        alignment: center;
+        spacing: 10px;
+        padding-left: 14px;
+        padding-right: 14px;
+        Rectangle {
+            width: 16px;
+            Icon {
+                y: (parent.height - self.height) / 2;
+                width: 16px;
+                height: 16px;
+                commands: root.icon;
+                stroke: root.ink;
+                stroke-width: 1.8px;
+            }
+        }
+        Text {
+            vertical-alignment: center;
+            text: root.text;
+            font-size: 15px;
+            font-weight: 700;
+            color: root.ink;
+            overflow: elide;
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.click(false, false); }
+        pointer-event(e) => { Trace.pointer("ring " + root.text, e.kind); }
+    }
+}
+
+export component AlarmRing inherits Rectangle {
+    // The Stop key has the focus; Enter or Space works after 0.8 s (alarm_form.rs). Not when the owner was typing as the
+    // ring began: the next Space of a sentence must not stop it.
+    Timer {
+        interval: 300ms;
+        running: true;
+        triggered => {
+            self.running = false;
+            if !Nav.was-typing {
+                stop.grab();
+            }
+        }
+    }
+    // "late by N min"
+    Timer {
+        interval: 5s;
+        running: true;
+        triggered => { AlarmData.tick(); }
+    }
+    Rectangle {
+        opacity: Reveal.at(0);
+        x: 16px;
+        y: 12px;
+        width: min(150px, chip.preferred-width + 44px);
+        height: 32px;
+        border-radius: 16px;
+        background: K.alarm-back;
+        Icon {
+            x: 11px;
+            y: 8px;
+            width: 16px;
+            height: 16px;
+            commands: "M 6 9 a 6 6 0 0 1 12 0 c 0 7 3 7 3 9 H 3 c 0 -2 3 -2 3 -9 M 10 21.5 h 4";
+            stroke: K.red;
+            stroke-width: 1.6px;
+        }
+        chip := Text {
+            x: 33px;
+            width: parent.width - 40px;
+            height: 100%;
+            vertical-alignment: center;
+            text: AlarmWords.ring-chip;
+            font-size: 13px;
+            font-weight: 800;
+            // White on the dark red, in every theme.
+            color: white;
+            overflow: elide;
+        }
+    }
+    Rectangle {
+        opacity: Reveal.at(1);
+        x: 16px;
+        y: 56px;
+        width: 438px;
+        height: 96px;
+        border-radius: 16px;
+        background: K.clay;
+        border-width: 2px;
+        border-color: K.red;
+        Depth { radius: 16px; }
+        led := Led {
+            x: 10px;
+            y: 10px;
+            width: AlarmData.ring-ampm == "" ? 184px : 172px;
+            height: 76px;
+            font-size: 52px;
+            well: K.alarm-back;
+            ink: K.red;
+            text: AlarmData.ring-time;
+        }
+        Text {
+            x: led.x + led.width + 4px;
+            y: 62px;
+            text: AlarmData.ring-ampm;
+            font-size: 12px;
+            font-weight: 700;
+            color: K.dim;
+        }
+        property <length> text-x: AlarmData.ring-ampm == "" ? 208px : 214px;
+        Text {
+            x: parent.text-x;
+            y: 14px;
+            width: parent.width - self.x - 12px;
+            height: 44px;
+            vertical-alignment: bottom;
+            text: AlarmData.ring-title;
+            font-family: Fonts.serif;
+            font-size: 24px;
+            font-weight: 800;
+            color: K.txt;
+            overflow: elide;
+        }
+        Text {
+            x: parent.text-x;
+            y: 62px;
+            width: parent.width - self.x - 12px;
+            height: 18px;
+            vertical-alignment: center;
+            text: AlarmData.ring-sub;
+            font-size: 13px;
+            font-weight: 600;
+            color: K.dim;
+            overflow: elide;
+        }
+    }
+    stop := BigKey {
+        opacity: Reveal.at(2);
+        x: 16px;
+        y: 168px;
+        width: MeetingData.ring-join ? 140px : 210px;
+        main: true;
+        text: AlarmWords.ring-stop;
+        icon: "M 8 6 h 8 a 2 2 0 0 1 2 2 v 8 a 2 2 0 0 1 -2 2 H 8 a 2 2 0 0 1 -2 -2 V 8 a 2 2 0 0 1 2 -2 Z M 9.5 9.5 h 5 v 5 h -5 Z";
+        fire(by-key, repeat) => { AlarmData.stop(by-key, repeat); }
+    }
+    BigKey {
+        opacity: Reveal.at(3);
+        x: MeetingData.ring-join ? 165px : 238px;
+        y: 168px;
+        width: MeetingData.ring-join ? 140px : 216px;
+        // The short word leaves the Join key its room.
+        text: MeetingData.ring-join ? MeetingWords.ring-snooze : AlarmWords.ring-snooze-5-min;
+        icon: "M 20 14.5 A 8 8 0 0 1 9.5 4 A 8 8 0 1 0 20 14.5 Z";
+        fire => { AlarmData.snooze(); }
+    }
+    // A calendar meeting whose link passes the core's rule.
+    if MeetingData.ring-join: BigKey {
+        opacity: Reveal.at(4);
+        x: 314px;
+        y: 168px;
+        width: 140px;
+        text: MeetingWords.ring-join;
+        icon: "M 4 7 H 14 V 17 H 4 Z M 14 11 L 20 7.5 V 16.5 L 14 13";
+        fire(by-key, repeat) => {
+            if !repeat {
+                MeetingData.join-ring();
+            }
+        }
+    }
+    if AlarmData.unsaved: SaveWarning {
+        x: 16px;
+        y: 228px;
+        width: 438px;
+    }
+}

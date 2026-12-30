@@ -1,0 +1,75 @@
+# Words of the Shelf and the phone link (global ShelfWords). Format: see gen-words.ts.
+home.shelf
+shelf.empty
+shelf.things.one
+shelf.things.other
+shelf.ocr_none
+shelf.ocr_chars.one
+shelf.ocr_chars.other
+shelf.saved
+shelf.copied
+shelf.copy_failed
+shelf.drag_hint
+shelf.empty_hint
+shelf.pdf_ready
+shelf.jpg_ready
+shelf.no_language
+shelf.chip_text
+shelf.chip_jpg
+shelf.chip_pdf
+shelf.chip_open
+shelf.copy
+shelf.delete_note
+shelf.unpin
+shelf.pin
+shelf.remove
+shelf.fix
+shelf.type_a_note_and_ph
+beam.to_phone
+beam.from_phone
+beam.scan
+beam.lan_only
+beam.stop
+beam.close
+beam.copy_link
+beam.link_copied
+beam.waiting
+beam.connected
+beam.sent
+beam.closed
+beam.received.one
+beam.received.other
+beam.sending
+beam.receiving
+beam.closes_in
+beam.no_wifi
+beam.pick
+beam.firewall
+beam.desk_note
+beam.desk_saved
+beam.desk_fail
+beam.drop
+# Russian plural forms of mimi-1.2 (only ru has these keys there).
+= things_few | {n} things | {n} элемента | {n} element
+= things_many | {n} things | {n} элементов | {n} element
+= ocr_few | Copied {n} characters | Скопировано {n} символа | {n} simvol kopyalandı
+= ocr_many | Copied {n} characters | Скопировано {n} символов | {n} simvol kopyalandı
+= received_few | {n} files received | Получено {n} файла | {n} fayl alındı
+= received_many | {n} files received | Получено {n} файлов | {n} fayl alındı
+# Only the native app has these.
+= save_failed | Not saved. Mimi tries again | Не сохранено. Mimi пробует снова | Saxlanmadı. Mimi yenidən cəhd edir
+= held | Shelf file is busy. Old items wait | Файл полки занят. Старое подождёт | Rəf faylı məşğuldur. Köhnələr gözləyir
+= file_gone | File is gone | Файл пропал | Fayl yoxdur
+# Error texts of the core (mimi-1.2: errors.ts, which gen-words cannot read).
+= err_item_gone | That item is gone. | Этот элемент уже удалён. | Bu element silinib.
+= err_file_gone | That file is gone. | Файл пропал. | Fayl yoxa çıxıb.
+= err_not_file | That is not a file. | Это не файл. | Bu, fayl deyil.
+= err_open | Nothing to open. | Нечего открывать. | Açılacaq heç nə yoxdur.
+= err_send | Nothing to send. | Нечего отправить. | Göndəriləcək heç nə yoxdur.
+= err_picture | Not a picture. | Это не картинка. | Bu, şəkil deyil.
+= err_type_first | Type something first. | Сначала что-нибудь напиши. | Əvvəlcə nəsə yazın.
+= err_long | That note is too long (300 characters at most). | Заметка слишком длинная (до 300 символов). | Qeyd çox uzundur (ən çox 300 simvol).
+= err_many | Too many notes. Delete one first. | Слишком много заметок. Сначала удали одну. | Həddindən çox qeyd var. Əvvəlcə birini silin.
+= err_clip | The clipboard is busy. | Буфер обмена занят. | Mübadilə buferi məşğuldur.
+= err_drop_first | Drop the file on Mimi first. | Сначала брось файл на Mimi. | Əvvəlcə faylı Mimi üzərinə buraxın.
+= err_other | That did not work. | Не получилось. | Alınmadı.

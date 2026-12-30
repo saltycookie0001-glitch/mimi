@@ -1,0 +1,11 @@
+home.system
+sys.cpu
+sys.memory
+sys.down
+sys.up
+sys.disk
+sys.gpu
+sys.kbs
+sys.mbs
+sys.gb
+sys.chart_aria

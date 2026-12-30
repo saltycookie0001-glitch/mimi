@@ -1,0 +1,70 @@
+// The data of the Shelf (src/panels/shelf.rs fills it) and the words that Rust puts numbers into.
+import { ShelfWords as W } from "shelf.words.slint";
+
+export struct ShelfPic {
+    id: string,
+    name: string,
+    thumb: image,
+    has-thumb: bool,
+    badge: string,
+    pinned: bool,
+    /// 0: Text, JPG, PDF. 1: Text, PDF. 2: Open.
+    chips: int,
+    busy: bool,
+    missing: bool,
+}
+
+export struct ShelfNote {
+    id: string,
+    text: string,
+}
+
+export global ShelfData {
+    in property <[ShelfPic]> pics;
+    in property <[ShelfNote]> notes;
+    /// The body height that goes with the data.
+    in property <length> body: 216px;
+    in property <string> status;
+    in property <bool> warn;
+    /// Windows has no text-reading language: a key opens its settings.
+    in property <bool> fix;
+    in property <bool> loading;
+    /// Files are dragged over the panel.
+    in property <bool> drop;
+    in-out property <string> draft;
+    // The phone link takes the place of the list.
+    in property <bool> beam;
+    in property <[string]> pick;
+    in property <bool> linked;
+    in property <image> qr;
+    in property <bool> over;
+    in property <string> what;
+    in property <string> state;
+    in property <string> desk;
+    in property <string> time;
+    in property <string> url;
+    in property <bool> firewall;
+    /// (action, id of the item or number of the network)
+    callback act(string, string);
+    callback add-note(string);
+    /// Ctrl+Alt+N: each new number puts the cursor into the note field.
+    in property <int> grab;
+    callback typed(string);
+    callback drag(string);
+    /// The window is up: the drop target can go on it.
+    callback shown();
+    callback hovered();
+    // The order of Word in shelf_text.rs.
+    out property <[string]> words: [
+        W.shelf-empty, W.shelf-things-one, W.things-few, W.things-many, W.shelf-things-other,
+        W.shelf-ocr-none, W.shelf-ocr-chars-one, W.ocr-few, W.ocr-many, W.shelf-ocr-chars-other,
+        W.shelf-saved, W.shelf-copied, W.shelf-copy-failed, W.shelf-drag-hint, W.shelf-pdf-ready, W.shelf-jpg-ready,
+        W.shelf-no-language, W.beam-link-copied, W.beam-no-wifi,
+        W.beam-waiting, W.beam-connected, W.beam-sent, W.beam-closed,
+        W.beam-received-one, W.received-few, W.received-many, W.beam-received-other,
+        W.beam-sending, W.beam-receiving, W.beam-closes-in, W.beam-desk-note, W.beam-desk-saved, W.beam-desk-fail,
+        W.save-failed, W.held,
+        W.err-item-gone, W.err-file-gone, W.err-not-file, W.err-open, W.err-send, W.err-picture, W.err-type-first,
+        W.err-long, W.err-many, W.err-clip, W.err-drop-first, W.err-other,
+    ];
+}

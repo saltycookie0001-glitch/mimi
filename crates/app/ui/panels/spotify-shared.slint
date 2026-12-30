@@ -1,0 +1,104 @@
+// What the music card and the Spotify player both use: the top keys, like, shuffle, repeat and the list.
+import { K, RoundKey, Chip } from "../shared/controls.slint";
+import { List } from "../shared/list.slint";
+import { Reveal } from "../shared/reveal.slint";
+import { SpotifyWords as W } from "spotify.words.slint";
+import { SpotifyData as D } from "spotify-data.slint";
+import { MusicIcons, MusicKey, ListRow } from "spotify-parts.slint";
+
+// The time under the pointer while dragging.
+export global MusicClock {
+    public pure function clock(secs: float) -> string {
+    return (secs < 600 ? "0" : "") + floor(secs / 60) + ":" + (mod(floor(secs), 60) < 10 ? "0" : "") + mod(floor(secs), 60);
+}
+}
+
+export component RoundTop inherits RoundKey {
+    y: 14px;
+    size: 28px;
+    opacity: Reveal.at(1);
+}
+
+/// Like, shuffle and repeat keys; on the card they stand around the player keys.
+export component Like inherits MusicKey {
+    size: 32px;
+    glyph: 16px;
+    toggle: true;
+    on: D.liked;
+    solid: D.liked;
+    label: W.like;
+    icon: MusicIcons.heart;
+    clicked => { D.like(); }
+}
+
+export component Shuffle inherits MusicKey {
+    toggle: true;
+    on: D.shuffle;
+    label: W.shuffle;
+    icon: MusicIcons.shuffle;
+    clicked => { D.shuffle-key(); }
+}
+
+export component Repeat inherits MusicKey {
+    toggle: true;
+    on: D.repeat != 0;
+    label: W.repeat;
+    icon: MusicIcons.repeat;
+    clicked => { D.repeat-key(); }
+    // Repeat of one song.
+    if D.repeat == 2: Text {
+        x: parent.width - 11px;
+        y: 2px;
+        text: "1";
+        font-size: 10px;
+        font-weight: 800;
+        color: K.am;
+        accessible-role: none;
+    }
+}
+
+export component ListPanel inherits Rectangle {
+    width: 470px;
+    height: 114px;
+    opacity: Reveal.at(5);
+    // A click beside a key or on a row that cannot play is not a click on an empty part: the panel stays.
+    TouchArea { }
+    for tab[i] in [W.up-next, W.playlists, W.devices]: Chip {
+        x: 16px + i * 148px;
+        y: 0px;
+        width: 142px;
+        text: tab;
+        selected: D.tab == i;
+        clicked => { D.pick-tab(i); }
+    }
+    if !D.loading && D.list-error == "" && D.rows.length > 0: List {
+        x: 16px;
+        y: 32px;
+        width: 434px;
+        height: 72px;
+        for row[i] in D.rows: ListRow {
+            title: row.title;
+            sub: row.sub;
+            thumb: row.thumb;
+            has-thumb: row.has-thumb;
+            active: row.active;
+            can: row.can;
+            icon: D.tab == 2 ? MusicIcons.speaker : MusicIcons.note;
+            picked => { D.pick-row(i); }
+        }
+    }
+    if D.loading || D.list-error != "" || D.rows.length == 0: Text {
+        x: 24px;
+        y: 32px;
+        width: 422px;
+        height: 72px;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        wrap: word-wrap;
+        overflow: elide;
+        text: D.loading ? W.loading : D.list-error != "" ? D.list-error : W.nothing;
+        font-size: 12px;
+        font-weight: 600;
+        color: D.list-error != "" ? K.am : K.dim;
+    }
+}

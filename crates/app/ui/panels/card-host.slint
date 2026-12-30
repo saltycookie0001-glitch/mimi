@@ -1,0 +1,104 @@
+// The card that opens by itself (src/notice.rs), and the blank page under it when Mimi was closed.
+import { K, Chip, RoundKey } from "../shared/controls.slint";
+import { Depth } from "../shared/skin.slint";
+import { CardHostWords } from "card-host.words.slint";
+
+export global CardHostData {
+    in property <bool> shown;
+    /// Where the card starts in the window.
+    in property <length> top: 56px;
+    /// Its left edge: further right beside the code of the phone link.
+    in property <length> left: 16px;
+    in property <string> id;
+    in property <string> text;
+    in property <string> more;
+    /// A picked colour, shown beside the words.
+    in property <bool> swatched;
+    in property <color> swatch;
+    in property <[string]> keys;
+    /// (the card's id, the key; -1: closed)
+    callback answer(string, int);
+}
+
+/// At x CardHostData.left, y CardHostData.top of the window, over the page.
+export component NoticeCard inherits Rectangle {
+    // A narrow card gives its words one line more.
+    property <length> words: CardHostData.left > 16px ? 68px : 48px;
+    width: 454px - CardHostData.left;
+    height: CardHostData.keys.length > 0 ? self.words + 36px : self.words;
+    border-radius: 16px;
+    background: K.clay;
+    drop-shadow-offset-y: 2px;
+    drop-shadow-blur: 0px;
+    drop-shadow-color: K.lip;
+    accessible-role: AccessibleRole.text;
+    accessible-label: CardHostData.text;
+    Depth { radius: 16px; }
+    // What is under the card takes no click through it.
+    TouchArea { }
+    if CardHostData.swatched: Rectangle {
+        x: 14px;
+        y: (root.words - self.height) / 2;
+        width: 22px;
+        height: 22px;
+        border-radius: 11px;
+        background: CardHostData.swatch;
+        border-width: 1px;
+        border-color: K.txt.with-alpha(0.4);
+    }
+    Text {
+        x: CardHostData.swatched ? 46px : 14px;
+        y: 0;
+        width: parent.width - self.x - 82px;
+        height: root.words;
+        vertical-alignment: center;
+        text: CardHostData.text;
+        font-size: 13px;
+        font-weight: 700;
+        color: K.txt;
+        wrap: word-wrap;
+        overflow: elide;
+        accessible-role: none;
+    }
+    Text {
+        x: parent.width - 76px;
+        y: 0;
+        width: 30px;
+        height: 48px;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        text: CardHostData.more;
+        font-size: 12px;
+        font-weight: 700;
+        color: K.dim;
+    }
+    RoundKey {
+        x: parent.width - 40px;
+        y: 10px;
+        size: 28px;
+        label: CardHostWords.close;
+        icon: "M 6 6 L 18 18 M 18 6 L 6 18";
+        clicked => { CardHostData.answer(CardHostData.id, -1); }
+    }
+    HorizontalLayout {
+        x: 14px;
+        y: root.words;
+        height: 28px;
+        width: parent.width - 28px;
+        alignment: start;
+        spacing: 8px;
+        for key[i] in CardHostData.keys: Chip {
+            height: 28px;
+            pad: 12px;
+            font-size: 12px;
+            main: i == 0;
+            text: key;
+            clicked => { CardHostData.answer(CardHostData.id, i); }
+        }
+    }
+}
+
+export component CardHost inherits Rectangle {
+    width: 470px;
+    height: 176px;
+}

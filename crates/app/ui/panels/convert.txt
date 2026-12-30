@@ -1,0 +1,61 @@
+home.convert
+conv.feed_me
+conv.drop_hint
+conv.yum
+conv.drop_it
+conv.what_become
+conv.cant_eat
+conv.need_tools
+conv.install
+conv.installing
+conv.starting
+conv.browse
+conv.more
+conv.failed
+ssu.open
+spot.folder
+spot.close_aria
+# Sentences with a name or a number: Rust fills them (ConvertData.words, in this order).
+conv.needs
+conv.free_once
+conv.setup_step
+conv.chewing
+conv.next_to
+conv.b
+conv.kb
+conv.mb
+= more-one | {n} other type | ещё {n} формат | daha {n} format
+= more-few | {n} other types | ещё {n} формата | daha {n} format
+= more-many | {n} other types | ещё {n} форматов | daha {n} format
+# What a format is for, in the order of convert_rules::WHY.
+conv.w_share
+conv.w_plain_text
+conv.w_notes
+conv.w_web_page
+conv.w_rich_text
+conv.w_ebook
+conv.w_plain_table
+conv.w_sharp
+conv.w_small_photo
+conv.w_web_tiny
+conv.w_document
+conv.w_smallest
+conv.w_icon
+conv.w_old_web
+conv.w_raw
+conv.w_print
+conv.w_video
+conv.w_anywhere
+conv.w_lossless_big
+conv.w_lossless
+conv.w_open
+conv.w_voice
+conv.w_animation
+conv.w_sound_only
+conv.w_web
+conv.w_keep_all
+conv.w_one_picture
+# Native only: 1.2 had no stop key, no elapsed time and no retry line.
+= conv-cancel | Cancel | Отмена | Ləğv et
+= conv-stopping | Stopping… | Останавливаю… | Dayandırılır…
+= conv-again | Another file | Другой файл | Başqa fayl

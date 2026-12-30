@@ -1,0 +1,14 @@
+// The alarm panel: list, edit form and ring, 470 px wide; the height follows the view (src/panels/alarm.rs).
+import { AlarmData } from "alarm-data.slint";
+import { AlarmList } from "alarm-list.slint";
+import { AlarmEdit } from "alarm-edit.slint";
+import { AlarmRing } from "alarm-ring.slint";
+export { AlarmData }
+
+export component Alarm inherits Rectangle {
+    width: 470px;
+    height: AlarmData.h * 1px;
+    if AlarmData.view == 0: AlarmList { width: 470px; height: parent.height; }
+    if AlarmData.view == 1: AlarmEdit { width: 470px; height: parent.height; }
+    if AlarmData.view == 2: AlarmRing { width: 470px; height: parent.height; }
+}

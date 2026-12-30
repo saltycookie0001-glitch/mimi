@@ -1,0 +1,84 @@
+// What the music panel gets and asks (src/panels/spotify.rs).
+import { SpotifyWords as W } from "spotify.words.slint";
+
+export struct MusicRow {
+    title: string,
+    sub: string,
+    thumb: image,
+    has-thumb: bool,
+    active: bool,
+    // A click starts it (a playlist, a device); a song of the queue is only read.
+    can: bool,
+}
+
+export global SpotifyData {
+    // 0 the music card, 1 the Spotify player, 2 the choice, 3 waiting, 4 the key setup.
+    in property <int> view;
+    in property <length> tall: 100px;
+    in property <bool> nap;
+    in property <bool> has-media;
+    in property <bool> media-playing;
+    in property <string> source;
+    in property <bool> source-spotify;
+    in property <string> queue-count;
+    in property <string> title;
+    in property <string> sub;
+    in property <string> message;
+    in property <image> cover;
+    in property <bool> has-cover;
+    in property <bool> playing;
+    in property <float> progress;
+    // Seconds; 0: unknown, no seek.
+    in property <float> duration;
+    in property <string> pos-text;
+    in property <string> end-text;
+    in property <int> track;
+    in property <bool> has-lyric;
+    in property <string> lyric;
+    // 0..100; below 0: not known, not shown.
+    in property <int> volume: -1;
+    in property <int> sleep-left;
+    in property <string> sleep-label;
+    // Spotify: like, shuffle, repeat and the list.
+    in property <bool> extras;
+    in property <bool> liked;
+    in property <bool> shuffle;
+    in property <int> repeat;
+    in property <bool> list-open;
+    in property <int> tab;
+    in property <bool> loading;
+    in property <string> list-error;
+    in property <[MusicRow]> rows;
+    in property <int> tick-ms;
+    in property <bool> busy;
+    // A test run: nothing goes to the clipboard.
+    in property <bool> fake;
+    // Words that Rust puts together; the order is the enum W of spotify_fill.rs.
+    out property <[string]> say: [
+        W.music, W.spotify, W.browser, W.media, W.queue-n, W.nothing-on, W.pick-device, W.no-like, W.liked-add, W.liked-del,
+        W.playing, W.moved, W.playlist, W.playing-here, W.dev-computer, W.dev-phone, W.dev-speaker, W.dev-tablet, W.dev-tv,
+        W.song-one, W.songs-few, W.songs-many, W.agree, W.copied, W.e-setup, W.e-timeout, W.e-client-id, W.e-login-open,
+        W.e-not-connected, W.e-expired, W.e-login-failed, W.e-browser, W.offline, W.sleep-off, W.sleep-in, W.e-denied, W.e-port, W.e-file,
+    ];
+
+    // -1 previous, 0 play or pause, 1 next.
+    callback transport(int);
+    callback seek(float);
+    callback seek-step(int);
+    callback volume-step(int);
+    callback sleep();
+    callback like();
+    callback shuffle-key();
+    callback repeat-key();
+    callback more();
+    callback pick-tab(int);
+    callback pick-row(int);
+    callback to-player();
+    callback to-card();
+    callback web();
+    callback use-key();
+    callback dashboard();
+    callback connect(string);
+    callback copied();
+    callback tick();
+}

@@ -1,0 +1,79 @@
+// The top of a panel: the back key and the title; and the chip that shows a short notice.
+import { Act } from "act.slint";
+import { Fonts } from "fonts.slint";
+import { Tr } from "i18n.slint";
+import { K, RoundKey } from "controls.slint";
+import { Reveal } from "reveal.slint";
+import { Depth } from "skin.slint";
+import { Icon, Icons } from "icons.slint";
+
+export component Header inherits Rectangle {
+    in property <string> title;
+    width: 470px;
+    height: 56px;
+    opacity: Reveal.at(0);
+    RoundKey {
+        x: 16px;
+        y: 12px;
+        label: Tr.common-back-menu;
+        clicked => { Act.back(); }
+    }
+    Text {
+        x: 56px;
+        y: 16px;
+        height: 24px;
+        vertical-alignment: center;
+        text: root.title;
+        font-family: Fonts.serif;
+        font-size: 20px;
+        font-weight: 800;
+        color: K.txt;
+    }
+}
+
+/// A chip with an icon and a line of text; say() shows another line for 2 s.
+export component Notice inherits Rectangle {
+    in property <string> text;
+    in property <string> icon: Icons.moon;
+    property <string> notice;
+    public function say(line: string) {
+        root.notice = line;
+        hide.restart();
+    }
+    hide := Timer {
+        interval: 2s;
+        running: false;
+        triggered => {
+            self.running = false;
+            root.notice = "";
+        }
+    }
+    width: min(173px, caption.preferred-width + 44px);
+    height: 32px;
+    border-radius: 16px;
+    background: K.clay;
+    drop-shadow-offset-y: 2px;
+    drop-shadow-blur: 0px;
+    drop-shadow-color: K.lip;
+    Depth { radius: 16px; }
+    Icon {
+        x: 11px;
+        y: 8px;
+        width: 16px;
+        height: 16px;
+        commands: root.icon;
+        stroke-width: 1.5px;
+        stroke: root.notice != "" ? K.am : K.txt;
+    }
+    caption := Text {
+        x: 33px;
+        width: parent.width - 42px;
+        height: 100%;
+        vertical-alignment: center;
+        text: root.notice != "" ? root.notice : root.text;
+        font-size: 13px;
+        font-weight: 600;
+        color: root.notice != "" ? K.am : K.txt;
+        overflow: elide;
+    }
+}

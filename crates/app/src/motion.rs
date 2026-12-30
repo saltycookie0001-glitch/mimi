@@ -1,0 +1,284 @@
+//! The size of the island over time: a damped spring per value. A new target keeps the place and the speed of the old
+//! move, so a click during a move turns it round without a jump. A value that grows overshoots a little; one that
+//! shrinks is quick and calm (no overshoot). Before the closed pet opens, it squashes a little. Logical px, seconds.
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Shape {
+    pub w: f32,
+    pub h: f32,
+    /// Radius of the bottom corners.
+    pub r: f32,
+    /// 0 = the closed face (62 x 30), 1 = the panel face (84 x 40).
+    pub face: f32,
+}
+
+/// consts.ts SIZE.
+pub const CLOSED: Shape = Shape { w: 132.0, h: 40.0, r: 20.0, face: 0.0 };
+
+/// The body of an open panel of this size (panels.list).
+pub const fn panel(w: f32, h: f32) -> Shape {
+    Shape { w, h, r: 32.0, face: 1.0 }
+}
+
+/// Tucked away to the screen edge: a thin line (consts.ts SIZE.tucked), a little bigger under the cursor.
+pub const TUCKED: Shape = Shape { w: 72.0, h: 7.0, r: 4.0, face: 0.0 };
+pub const TUCKED_HOVER: Shape = Shape { w: 96.0, h: 10.0, r: 4.0, face: 0.0 };
+
+/// The window of the closed pet: room for its shadow.
+pub const CLOSED_CANVAS: (f32, f32) = (160.0, 56.0);
+
+/// The window that holds a shape at rest, with room for the shadow.
+pub fn canvas(s: Shape) -> (f32, f32) {
+    // The tucked line lives in the window of the closed pet.
+    if s.w <= CLOSED.w && s.h <= CLOSED.h { CLOSED_CANVAS } else { (s.w + 50.0, (s.h * 1.09 + 12.0).ceil()) }
+}
+
+/// Spring strength (rad/s) and damping ratio.
+const GROW: (f64, f64) = (20.0, 0.74);
+const SHRINK: (f64, f64) = (20.0, 1.0);
+/// The squash before the pet opens: how long, and by how much (width, height).
+const SQUASH_SECS: f64 = 0.06;
+const SQUASH: (f32, f32) = (8.0, -5.0);
+
+/// One value on its way to `to`, from the distance `d` and the speed `v` at its start.
+#[derive(Clone, Copy)]
+struct Axis {
+    d: f64,
+    v: f64,
+    to: f64,
+    omega: f64,
+    zeta: f64,
+}
+
+impl Axis {
+    fn new(from: f64, v: f64, to: f64) -> Self {
+        let (omega, zeta) = if to >= from { GROW } else { SHRINK };
+        Self { d: from - to, v, to, omega, zeta }
+    }
+
+    /// Place and speed `t` s after the start.
+    fn at(&self, t: f64) -> (f64, f64) {
+        let (w, z) = (self.omega, self.zeta);
+        let decay = (-z * w * t).exp();
+        if z >= 1.0 {
+            let b = self.v + w * self.d;
+            (self.to + decay * (self.d + b * t), decay * (b - w * self.d - w * b * t))
+        } else {
+            let (a, wd) = (z * w, w * (1.0 - z * z).sqrt());
+            let b = (self.v + a * self.d) / wd;
+            let (sin, cos) = (wd * t).sin_cos();
+            (self.to + decay * (self.d * cos + b * sin), decay * ((wd * b - a * self.d) * cos - (a * b + wd * self.d) * sin))
+        }
+    }
+
+    /// The time after which the value stays within `near` of the target.
+    fn settles(&self, near: f64) -> f64 {
+        (0..200).rev().map(|i| f64::from(i) * 0.01).find(|&t| (self.at(t).0 - self.to).abs() > near).map_or(0.0, |t| t + 0.01)
+    }
+}
+
+#[derive(Clone, Copy)]
+pub struct Motion {
+    axes: [Axis; 4],
+    to: Shape,
+    /// When the springs start; before it the body squashes from `from`, or holds it.
+    start: f64,
+    from: Shape,
+    squash: bool,
+    began: f64,
+    /// When the move is over.
+    end: f64,
+    /// The window that holds every frame of the move.
+    room: (f32, f32),
+}
+
+fn values(s: Shape) -> [f64; 4] {
+    [s.w, s.h, s.r, s.face].map(f64::from)
+}
+
+impl Motion {
+    pub fn rest(at: Shape) -> Self {
+        let axes = values(at).map(|v| Axis::new(v, 0.0, v));
+        Self { axes, to: at, start: f64::NEG_INFINITY, from: at, squash: false, began: f64::NEG_INFINITY, end: f64::NEG_INFINITY, room: canvas(at) }
+    }
+
+    /// Place and speed of each value now.
+    fn state(&self, now: f64) -> [(f64, f64); 4] {
+        if now >= self.end {
+            return values(self.to).map(|v| (v, 0.0));
+        }
+        if now < self.start {
+            let mut out = values(self.from).map(|v| (v, 0.0));
+            if self.squash {
+                let k = std::f64::consts::FRAC_PI_2 / SQUASH_SECS;
+                let (sin, cos) = (k * (now - self.began)).sin_cos();
+                for (value, by) in out.iter_mut().zip([SQUASH.0, SQUASH.1]) {
+                    *value = (value.0 + f64::from(by) * sin, f64::from(by) * k * cos);
+                }
+            }
+            return out;
+        }
+        self.axes.map(|a| a.at(now - self.start))
+    }
+
+    /// Springs from the given states to `to`, after `wait` s in which the body is at `from`.
+    fn go(&mut self, states: [(f64, f64); 4], to: Shape, now: f64, wait: f64, squash: bool) {
+        let from = self.at(now);
+        let goal = values(to);
+        self.axes = std::array::from_fn(|i| Axis::new(states[i].0, states[i].1, goal[i]));
+        (self.from, self.to, self.squash, self.began, self.start) = (from, to, squash, now, now + wait);
+        let near = [0.3, 0.3, 0.3, 0.004];
+        self.end = self.start + self.axes.iter().zip(near).map(|(a, near)| a.settles(near)).fold(0.0, f64::max);
+        let (mut w, mut h) = canvas(to);
+        let steps = ((self.end - now) * 200.0).ceil().max(1.0) as u32;
+        for i in 0..=steps {
+            let s = self.at(now + f64::from(i) * 0.005);
+            (w, h) = (w.max((s.w + 14.0).ceil()), h.max((s.h + 10.0).ceil()));
+        }
+        self.room = (w, h);
+    }
+
+    /// Turns to a new target from where the body is, at the speed it has.
+    pub fn aim(&mut self, to: Shape, now: f64) {
+        self.go(self.state(now), to, now, 0.0, false);
+    }
+
+    /// Like `aim`; the closed pet at rest squashes first.
+    pub fn open(&mut self, to: Shape, now: f64) {
+        if self.moving(now) || self.to != CLOSED {
+            return self.aim(to, now);
+        }
+        let squashed = Shape { w: CLOSED.w + SQUASH.0, h: CLOSED.h + SQUASH.1, ..CLOSED };
+        self.go(values(squashed).map(|v| (v, 0.0)), to, now, SQUASH_SECS, true);
+    }
+
+    /// Reduced motion: no move; the body changes after `wait` s.
+    pub fn jump(&mut self, to: Shape, now: f64, wait: f64) {
+        let from = self.at(now);
+        *self = Self { from, start: now + wait, end: now + wait, began: now, room: canvas(to), ..Self::rest(to) };
+        let (a, b) = (canvas(from), canvas(to));
+        self.room = (a.0.max(b.0), a.1.max(b.1));
+    }
+
+    pub fn moving(&self, now: f64) -> bool {
+        now < self.end
+    }
+
+    pub fn target(&self) -> Shape {
+        self.to
+    }
+
+    pub fn at(&self, now: f64) -> Shape {
+        if now >= self.end {
+            return self.to;
+        }
+        if now < self.start && !self.squash {
+            return self.from;
+        }
+        let [w, h, r, face] = self.state(now).map(|s| s.0 as f32);
+        // A turn at full speed may pass an end by a little: never smaller than the squash (or than the ends of this
+        // move, for the tucked line), the face in its two sizes.
+        let least = |closed: f32, a: f32, b: f32| closed.min(a).min(b);
+        Shape {
+            w: w.max(least(CLOSED.w, self.from.w, self.to.w)),
+            h: h.max(least(CLOSED.h + SQUASH.1, self.from.h, self.to.h)),
+            r: r.clamp(least(CLOSED.r, self.from.r, self.to.r), 32.0),
+            face: face.clamp(0.0, 1.0),
+        }
+    }
+
+    /// The window that holds every frame of this move.
+    pub fn canvas(&self, now: f64) -> (f32, f32) {
+        if self.moving(now) { self.room } else { canvas(self.to) }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const HOME: Shape = panel(470.0, 224.0);
+    const SETTINGS: Shape = panel(470.0, 368.0);
+
+    fn frames(m: &Motion, from: f64) -> impl Iterator<Item = (f64, Shape)> {
+        (0..=1000).map(move |i| (from + f64::from(i) * 0.001, m.at(from + f64::from(i) * 0.001)))
+    }
+
+    #[test]
+    fn opening_overshoots_a_little_and_is_near_full_size_after_250_ms() {
+        let mut m = Motion::rest(CLOSED);
+        m.open(HOME, 0.0);
+        let peak = frames(&m, 0.0).map(|f| f.1.h).fold(0.0, f32::max);
+        assert!(peak > HOME.h * 1.01 && peak < HOME.h * 1.05, "{peak}");
+        assert!(m.at(0.25).h > HOME.h * 0.97 && m.at(0.25).w > HOME.w * 0.97, "{:?}", m.at(0.25));
+        assert!(m.at(0.05).h < CLOSED.h, "squash");
+        assert_eq!(m.at(1.0), HOME);
+        assert!(!m.moving(1.0));
+    }
+
+    #[test]
+    fn closing_is_calm_and_quick() {
+        let mut m = Motion::rest(HOME);
+        m.aim(CLOSED, 0.0);
+        let mut last = HOME.h;
+        for (_, s) in frames(&m, 0.0) {
+            assert!(s.h <= last + 0.001 && s.h >= CLOSED.h);
+            last = s.h;
+        }
+        assert!(m.at(0.25).h < CLOSED.h + 0.1 * (HOME.h - CLOSED.h));
+        assert!(!m.moving(0.6));
+    }
+
+    #[test]
+    fn a_turn_at_any_time_has_no_jump_and_every_frame_fits_its_window() {
+        for turn in [0.01, 0.05, 0.08, 0.12, 0.2, 0.3, 0.45] {
+            for (from, to, back) in [(CLOSED, HOME, CLOSED), (HOME, CLOSED, HOME), (HOME, SETTINGS, HOME), (SETTINGS, CLOSED, HOME), (CLOSED, SETTINGS, CLOSED)] {
+                let mut m = Motion::rest(from);
+                m.open(to, 0.0);
+                let (before, speed) = (m.at(turn), m.state(turn)[1].1);
+                m.aim(back, turn);
+                let after = m.at(turn);
+                assert!((after.h - before.h).abs() < 0.01 && (after.w - before.w).abs() < 0.01, "{before:?} {after:?}");
+                // The speed is kept (the squash has its own).
+                assert!((m.state(turn)[1].1 - speed).abs() < 1.0);
+                let (cw, ch) = m.canvas(turn);
+                for (t, s) in frames(&m, turn).filter(|f| m.moving(f.0)) {
+                    assert!(s.w + 12.0 <= cw && s.h + 8.0 <= ch, "{t} {s:?} in {cw}x{ch}");
+                }
+                assert_eq!(m.at(turn + 1.5), back);
+            }
+        }
+    }
+
+    #[test]
+    fn the_line_of_a_tucked_mimi_is_reached_smoothly_from_every_side() {
+        for (from, to) in [(CLOSED, TUCKED), (TUCKED, CLOSED), (TUCKED, TUCKED_HOVER), (TUCKED_HOVER, TUCKED), (TUCKED, HOME), (HOME, TUCKED), (SETTINGS, TUCKED)] {
+            let mut m = Motion::rest(from);
+            m.aim(to, 0.0);
+            let mut last = m.at(0.0);
+            for (t, s) in frames(&m, 0.0) {
+                assert!((s.h - last.h).abs() < 12.0 && (s.w - last.w).abs() < 14.0, "a jump {from:?} {to:?} at {t}: {last:?} {s:?}");
+                assert!(s.h >= TUCKED.h && s.w >= TUCKED.w && s.r >= TUCKED.r);
+                let (cw, ch) = m.canvas(t);
+                assert!(!m.moving(t) || s.w + 12.0 <= cw && s.h + 8.0 <= ch, "{t} {s:?} in {cw}x{ch}");
+                last = s;
+            }
+            assert_eq!(m.at(1.5), to);
+        }
+        assert_eq!(canvas(TUCKED), CLOSED_CANVAS);
+        // A turn in the middle of a tuck.
+        let mut m = Motion::rest(CLOSED);
+        m.aim(TUCKED, 0.0);
+        let before = m.at(0.08);
+        m.aim(CLOSED, 0.08);
+        assert!((m.at(0.08).h - before.h).abs() < 0.01);
+    }
+
+    #[test]
+    fn reduced_motion_changes_the_size_in_one_step() {
+        let mut m = Motion::rest(HOME);
+        m.jump(CLOSED, 0.0, 0.1);
+        assert_eq!((m.at(0.05), m.at(0.11)), (HOME, CLOSED));
+        assert!(m.moving(0.05) && !m.moving(0.11));
+    }
+}

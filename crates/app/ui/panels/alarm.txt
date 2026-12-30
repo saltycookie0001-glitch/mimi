@@ -1,0 +1,66 @@
+alarm.new
+alarm.next
+alarm.edit
+alarm.empty
+conv.more
+alarm.less
+alarm.armed
+alarm.toggle_aria
+alarm.today
+alarm.tomorrow
+alarm.every_day
+alarm.weekdays
+alarm.once
+alarm.daily
+alarm.repeat_on
+alarm.name_it_or_type_ph
+alarm.hour
+alarm.minute
+alarm.hour_back_aria
+alarm.hour_forward_aria
+alarm.minute_back_aria
+alarm.minute_forward_aria
+alarm.day_back_aria
+alarm.day_forward_aria
+alarm.5_min
+alarm.25_min
+alarm.1_h
+alarm.delete
+set.cancel
+set.save
+alarm.default_label
+alarm.u_d
+alarm.u_h
+alarm.u_min
+alarm.in
+alarm.in_lt_min
+alarm.rings_in
+alarm.rings_lt_min
+alarm.passed
+alarm.passed_dot
+alarm.cal_readonly
+alarm.calendar
+alarm.go_go
+alarm.snoozed
+alarm.soon
+alarm.near
+alarm.missed
+ring.chip
+ring.stop
+ring.snooze_5_min
+ring.late
+= new-title | New alarm | Новый будильник | Yeni zəngli saat
+= save-failed | Not saved. Mimi keeps trying. | Не сохранено. Mimi пробует снова. | Yadda saxlanmadı. Mimi təkrar cəhd edir.
+= gone | That alarm is gone. | Этот будильник удалён. | Bu zəng silinib.
+= refused | This alarm cannot be changed. | Этот будильник нельзя изменить. | Bu zəngi dəyişmək olmaz.
+= wd0 | Sun | вс | Baz
+= wd1 | Mon | пн | B.e
+= wd2 | Tue | вт | Ç.a
+= wd3 | Wed | ср | Çər
+= wd4 | Thu | чт | C.a
+= wd5 | Fri | пт | Cüm
+= wd6 | Sat | сб | Şən
+# alarms.json was damaged and put aside.
+= damaged | The alarms file was damaged | Файл будильников был повреждён | Zəng faylı zədələnmişdi
+= damaged-kept | The old file is kept as alarms.json.bak | Старый файл сохранён как alarms.json.bak | Köhnə fayl alarms.json.bak kimi saxlanılıb
+= damaged-card | The alarms file was damaged. It is kept as alarms.json.bak. | Файл будильников повреждён. Копия: alarms.json.bak. | Zəng faylı zədələnib. Surəti: alarms.json.bak.

@@ -1,0 +1,362 @@
+// The keys, the cover, the seek groove and the rows of the music panel.
+import { K, FocusBox, Trace } from "../shared/controls.slint";
+import { Depth } from "../shared/skin.slint";
+import { Reveal } from "../shared/reveal.slint";
+
+export global MusicIcons {
+    out property <string> prev: "M 6 5 h 2 v 14 H 6 Z M 20 5 v 14 L 9 12 Z";
+    out property <string> next: "M 16 5 h 2 v 14 h -2 Z M 4 5 v 14 l 11 -7 Z";
+    out property <string> play: "M 7 4 v 16 l 13 -8 Z";
+    out property <string> pause: "M 6 4 h 4 v 16 H 6 Z M 14 4 h 4 v 16 h -4 Z";
+    out property <string> heart: "M 12 20 C 12 20 5 15.600 5 10 A 4 4 0 0 1 12 7.400 A 4 4 0 0 1 19 10 C 19 15.600 12 20 12 20 Z";
+    out property <string> shuffle: "M 4 7 h 3 l 10 10 h 3 M 4 17 h 3 l 3 -3 M 14 10 l 3 -3 h 3 M 18 5 l 2 2 l -2 2 M 18 15 l 2 2 l -2 2";
+    out property <string> repeat: "M 5 11 V 9 a 2 2 0 0 1 2 -2 h 11 l -3 -3 M 19 13 v 2 a 2 2 0 0 1 -2 2 H 6 l 3 3";
+    out property <string> list: "M 4 6 h 16 M 4 12 h 16 M 4 18 h 10";
+    out property <string> moon: "M 20 14.5 A 8 8 0 0 1 9.5 4 A 8 8 0 1 0 20 14.5 Z";
+    out property <string> alarm: "M 4 13 a 8 8 0 1 0 16 0 a 8 8 0 1 0 -16 0 M 12 9 v 4 l 2.5 2 M 5 3 L 2 6 M 19 3 l 3 3";
+    out property <string> convert: "M 4 8 h 13 l -3 -3 M 20 16 H 7 l 3 3";
+    out property <string> note: "M 9 18 V 5 l 11 -2 v 13 M 3 18 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 M 14 16 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0";
+    out property <string> speaker: "M 4 9.5 v 5 h 4 l 5 4 v -13 l -5 4 Z M 16.5 9 a 4 4 0 0 1 0 6";
+    out property <string> disc: "M 3 12 a 9 9 0 1 0 18 0 a 9 9 0 1 0 -18 0 M 9.5 12 a 2.5 2.5 0 1 0 5 0 a 2.5 2.5 0 1 0 -5 0";
+    out property <string> player: "M 4 6 h 16 v 12 H 4 Z M 10 9.500 v 5 l 4.500 -2.500 Z";
+}
+
+export component Glyph inherits Path {
+    in property <color> tint: K.txt;
+    in property <bool> solid;
+    width: 16px;
+    height: 16px;
+    viewbox-width: 24;
+    viewbox-height: 24;
+    stroke: root.solid ? transparent : root.tint;
+    stroke-width: root.solid ? 0px : 1.5px;
+    fill: root.solid ? root.tint : transparent;
+}
+
+/// A round key: raised clay; main: the amber jelly; on: pressed in with an amber icon.
+export component MusicKey inherits Rectangle {
+    in property <string> label;
+    in property <string> icon;
+    in property <bool> solid;
+    in property <bool> main;
+    in property <bool> on;
+    in property <bool> toggle;
+    in property <length> size: 36px;
+    in property <length> glyph: 18px;
+    callback clicked();
+    width: root.size;
+    height: root.size;
+    border-radius: root.size / 2;
+    background: root.main ? K.jelly : touch.pressed ? K.txt : root.on ? K.groove : touch.has-hover ? K.hover : K.raised;
+    border-width: root.main && touch.has-hover && !touch.pressed ? 2px : 0px;
+    border-color: K.am-hi;
+    drop-shadow-offset-y: root.on || touch.pressed ? 0px : 2px;
+    drop-shadow-blur: 0px;
+    drop-shadow-color: root.main ? K.jelly-lip : K.lip;
+    function fire() {
+        Trace.clicked(root.label);
+        root.clicked();
+    }
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-checkable: root.toggle;
+    accessible-checked: root.on;
+    accessible-action-default => { root.fire(); }
+    Depth { kind: root.on || touch.pressed ? 1 : root.main ? 2 : 0; radius: root.size / 2; }
+    FocusBox {
+        name: root.label;
+        radius: root.size / 2;
+        activate => { root.fire(); }
+    }
+    Glyph {
+        x: (root.size - self.width) / 2;
+        y: (root.size - self.height) / 2 + (touch.pressed ? 1px : 0px);
+        width: root.glyph;
+        height: root.glyph;
+        commands: root.icon;
+        solid: root.solid;
+        tint: root.main ? K.on-accent : touch.pressed ? K.ink : root.on ? K.am : K.txt;
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.fire(); }
+        pointer-event(e) => { Trace.pointer("key " + root.label, e.kind); }
+    }
+}
+
+/// The cover on a clay plate, with a warm window when there is no picture.
+export component Cover inherits Rectangle {
+    in property <image> picture;
+    in property <bool> has-picture;
+    in property <length> inset: 6px;
+    border-radius: self.width / 4;
+    background: K.raised;
+    drop-shadow-offset-y: 2px;
+    drop-shadow-blur: 0px;
+    drop-shadow-color: K.lip;
+    accessible-role: none;
+    Depth { radius: root.width / 4; }
+    Rectangle {
+        x: root.inset;
+        y: root.inset;
+        width: root.width - 2 * root.inset;
+        height: self.width;
+        border-radius: self.width * 0.22;
+        background: @linear-gradient(180deg, K.am-hi 0%, K.am 100%);
+        if !root.has-picture: Glyph {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            width: parent.width / 3;
+            height: self.width;
+            commands: MusicIcons.disc;
+            tint: K.on-accent;
+        }
+        // The corners are cut in the picture itself (media/cover.rs).
+        if root.has-picture: Image {
+            width: parent.width;
+            height: parent.height;
+            source: root.picture;
+        }
+    }
+}
+
+/// The groove of the song: click or drag to a time; arrows move 5 s.
+export component SeekBar inherits Rectangle {
+    in property <float> progress;
+    in property <bool> can;
+    in property <string> label;
+    in property <string> value;
+    in property <int> track;
+    callback seek(float);
+    callback step(int);
+    // The part under the pointer while dragging, else -1.
+    out property <float> drag: -1;
+    property <float> shown: root.drag >= 0 ? root.drag : root.progress;
+    property <int> song: root.track;
+    // Never seek the new song to a time of the old one.
+    changed song => { root.drag = -1; }
+    height: 20px;
+    accessible-role: slider;
+    accessible-label: root.label;
+    accessible-value: root.value;
+    accessible-value-minimum: 0;
+    accessible-value-maximum: 100;
+    accessible-action-increment => { root.step(1); }
+    accessible-action-decrement => { root.step(-1); }
+    Rectangle {
+        y: 4px;
+        height: 12px;
+        border-radius: 6px;
+        background: K.groove;
+        Depth { kind: 1; radius: 6px; }
+    }
+    Rectangle {
+        x: 2px;
+        y: 6px;
+        height: 8px;
+        width: root.can ? max(8px, root.shown * (root.width - 4px)) : 0px;
+        border-radius: 4px;
+        background: K.am;
+    }
+    if root.can: FocusBox {
+        name: root.label;
+        radius: 8px;
+        arrow(d) => {
+            root.step(d);
+            true
+        }
+    }
+    if root.can: Rectangle {
+        x: clamp(root.shown * root.width - 12px, -4px, root.width - 20px);
+        y: -2px;
+        width: 24px;
+        height: 24px;
+        border-radius: 12px;
+        background: K.vknob;
+        border-width: touch.pressed ? 4px : touch.has-hover ? 2px : 0px;
+        border-color: K.am;
+        drop-shadow-offset-y: 2px;
+        drop-shadow-blur: 3px;
+        drop-shadow-color: K.lip;
+        Depth { radius: 12px; }
+    }
+    touch := TouchArea {
+        enabled: root.can;
+        mouse-cursor: pointer;
+        function at() -> float { return clamp(self.mouse-x / self.width, 0, 1); }
+        moved => { if self.pressed && root.drag >= 0 { root.drag = self.at(); } }
+        pointer-event(e) => {
+            Trace.pointer("seek", e.kind);
+            if e.kind == PointerEventKind.down && e.button == PointerEventButton.left {
+                root.drag = self.at();
+            } else if e.kind == PointerEventKind.up && root.drag >= 0 {
+                Trace.clicked("seek");
+                root.seek(root.drag);
+                root.drag = -1;
+            } else if e.kind == PointerEventKind.cancel {
+                root.drag = -1;
+            }
+        }
+    }
+}
+
+/// A row of Up next, Playlists or Devices: 36 px.
+export component ListRow inherits Rectangle {
+    in property <string> title;
+    in property <string> sub;
+    in property <image> thumb;
+    in property <bool> has-thumb;
+    in property <bool> active;
+    in property <bool> can;
+    in property <string> icon;
+    callback picked();
+    height: 36px;
+    border-radius: 10px;
+    background: !root.can ? transparent : touch.pressed ? K.tile-press : touch.has-hover ? K.hover : transparent;
+    function fire() {
+        Trace.clicked(root.title);
+        root.picked();
+    }
+    accessible-role: button;
+    accessible-enabled: root.can;
+    accessible-label: root.title + ", " + root.sub;
+    accessible-action-default => { if root.can { root.fire(); } }
+    if root.can: FocusBox {
+        width: parent.width - 8px;
+        height: parent.height - 8px;
+        x: 4px;
+        y: 4px;
+        name: root.title;
+        radius: 8px;
+        activate => { root.fire(); }
+    }
+    Rectangle {
+        x: 4px;
+        y: 4px;
+        width: 28px;
+        height: 28px;
+        border-radius: 8px;
+        background: K.groove;
+        Depth { kind: 1; radius: 8px; }
+        if !root.has-thumb: Glyph {
+            x: 7px;
+            y: 7px;
+            width: 14px;
+            height: 14px;
+            commands: root.icon;
+            tint: root.active ? K.am : K.dim;
+        }
+        if root.has-thumb: Image {
+            width: 28px;
+            height: 28px;
+            source: root.thumb;
+        }
+    }
+    Text {
+        x: 40px;
+        y: 2px;
+        width: root.width - 48px;
+        height: 17px;
+        text: root.title;
+        font-size: 13px;
+        font-weight: 700;
+        color: root.active ? K.am : K.txt;
+        overflow: elide;
+        accessible-role: none;
+    }
+    Text {
+        x: 40px;
+        y: 19px;
+        width: root.width - 48px;
+        height: 14px;
+        text: root.sub;
+        font-size: 11px;
+        font-weight: 500;
+        color: K.dim;
+        overflow: elide;
+        accessible-role: none;
+    }
+    touch := TouchArea {
+        // It takes the click even when the row cannot play: that click must not close the panel.
+        mouse-cursor: root.can ? pointer : default;
+        clicked => {
+            if root.can {
+                root.fire();
+            }
+        }
+        pointer-event(e) => { Trace.pointer("row " + root.title, e.kind); }
+    }
+}
+
+/// A pill with the logo or a note: the source of the music; a key when it is Spotify.
+export component SourceChip inherits Rectangle {
+    in property <string> text;
+    in property <bool> spotify;
+    in property <bool> can;
+    callback clicked();
+    width: min(130px, caption.preferred-width + 40px);
+    height: 28px;
+    border-radius: 14px;
+    background: root.can && touch.pressed ? K.tile-press : root.can && touch.has-hover ? K.hover : K.clay;
+    drop-shadow-offset-y: root.can && touch.pressed ? 0px : 2px;
+    drop-shadow-blur: 0px;
+    drop-shadow-color: K.lip;
+    opacity: Reveal.at(0);
+    function fire() {
+        Trace.clicked("source");
+        root.clicked();
+    }
+    accessible-role: button;
+    accessible-enabled: root.can;
+    accessible-label: root.text;
+    accessible-action-default => { if root.can { root.fire(); } }
+    Depth { radius: 14px; }
+    if root.can: FocusBox {
+        name: root.text;
+        radius: 14px;
+        activate => { root.fire(); }
+    }
+    if root.spotify: Rectangle {
+        x: 7px;
+        y: 6px;
+        width: 16px;
+        height: 16px;
+        border-radius: 8px;
+        background: K.spotify;
+        Path {
+            width: 16px;
+            height: 16px;
+            viewbox-width: 24;
+            viewbox-height: 24;
+            commands: "M 7 9.6 c 3.4 -1 7 -0.7 10 1 M 7.6 12.8 c 2.9 -0.8 5.7 -0.5 8.2 0.9 M 8.2 15.8 c 2.3 -0.6 4.5 -0.4 6.4 0.7";
+            stroke: K.spotify-ink;
+            stroke-width: 1.3px;
+            fill: transparent;
+        }
+    }
+    if !root.spotify: Glyph {
+        x: 8px;
+        y: 7px;
+        width: 14px;
+        height: 14px;
+        commands: MusicIcons.note;
+    }
+    caption := Text {
+        x: 29px;
+        width: parent.width - 36px;
+        height: 100%;
+        vertical-alignment: center;
+        text: root.text;
+        font-size: 12px;
+        font-weight: 700;
+        color: K.txt;
+        overflow: elide;
+        accessible-role: none;
+    }
+    touch := TouchArea {
+        enabled: root.can;
+        mouse-cursor: pointer;
+        clicked => { root.fire(); }
+        pointer-event(e) => { Trace.pointer("source", e.kind); }
+    }
+}

@@ -1,0 +1,18 @@
+// The meeting panel (mimi-1.2: gcal.ts, meetings.ts, callink.ts), 470 px wide; the height follows the view
+// (src/panels/meeting.rs).
+import { MeetingData } from "meeting-data.slint";
+import { MeetingForm } from "meeting-form.slint";
+import { MeetingList } from "meeting-list.slint";
+import { MeetingSetup } from "meeting-setup.slint";
+import { MeetingPick, MeetingSteps } from "meeting-link.slint";
+export { MeetingData }
+
+export component Meeting inherits Rectangle {
+    width: 470px;
+    height: MeetingData.h * 1px;
+    if MeetingData.view == 0: MeetingForm { width: 470px; height: parent.height; }
+    if MeetingData.view == 1: MeetingList { width: 470px; height: parent.height; }
+    if MeetingData.view == 2: MeetingSetup { width: 470px; height: parent.height; }
+    if MeetingData.view == 3: MeetingPick { width: 470px; height: parent.height; }
+    if MeetingData.view == 4: MeetingSteps { width: 470px; height: parent.height; }
+}

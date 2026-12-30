@@ -1,0 +1,80 @@
+// The music panel: one page at a time (SpotifyData.view). The wheel over it moves the Windows volume.
+import { Act } from "../shared/act.slint";
+import { RoundKey } from "../shared/controls.slint";
+import { Tr } from "../shared/i18n.slint";
+import { Reveal } from "../shared/reveal.slint";
+import { SpotifyData } from "spotify-data.slint";
+import { Card } from "spotify-card.slint";
+import { Player } from "spotify-player.slint";
+import { Choice, Wait, Setup } from "spotify-setup.slint";
+
+export { SpotifyData }
+
+export component Spotify inherits Rectangle {
+    width: 470px;
+    height: SpotifyData.tall;
+    property <int> view: SpotifyData.view;
+    // The focused control went with its page: keep the keys.
+    changed view => { sink.focus(); }
+    sink := FocusScope {
+        width: 0px;
+        height: 0px;
+        focus-on-tab-navigation: false;
+    }
+    // Only while something moves and the panel is there.
+    Timer {
+        interval: max(100, SpotifyData.tick-ms) * 1ms;
+        running: SpotifyData.tick-ms > 0 && Reveal.fade >= 1;
+        triggered => { SpotifyData.tick(); }
+    }
+    TouchArea {
+        clicked => { Act.empty-click(); }
+        scroll-event(e) => {
+            if e.delta-y != 0 && SpotifyData.view <= 1 {
+                SpotifyData.volume-step(e.delta-y > 0 ? 1 : -1);
+                return accept;
+            }
+            reject
+        }
+        // Mimi's face is drawn under this window: a click on it pets her, not "an empty part".
+        TouchArea {
+            x: 193px;
+            y: 8px;
+            width: 84px;
+            height: 40px;
+            clicked => { Act.face-click(); }
+        }
+        RoundKey {
+            x: 16px;
+            y: 12px;
+            label: Tr.common-back-menu;
+            opacity: Reveal.at(0);
+            clicked => { Act.back(); }
+        }
+        if SpotifyData.view == 0: Card {
+            x: 0px;
+            y: 0px;
+            height: parent.height;
+        }
+        if SpotifyData.view == 1: Player {
+            x: 0px;
+            y: 0px;
+            height: parent.height;
+        }
+        if SpotifyData.view == 2: Choice {
+            x: 0px;
+            y: 0px;
+            height: parent.height;
+        }
+        if SpotifyData.view == 3: Wait {
+            x: 0px;
+            y: 0px;
+            height: parent.height;
+        }
+        if SpotifyData.view == 4: Setup {
+            x: 0px;
+            y: 0px;
+            height: parent.height;
+        }
+    }
+}

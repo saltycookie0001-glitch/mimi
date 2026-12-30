@@ -1,0 +1,275 @@
+// What the meeting views, the calendar rows of Settings and Alarm show and ask for. src/panels/meeting*.rs fills it.
+import { MeetingWords } from "meeting.words.slint";
+
+export struct MeetingRow {
+    id: string,
+    time: string,
+    title: string,
+    day: string,
+    join: bool,
+}
+
+export struct CalendarRow {
+    id: string,
+    name: string,
+    sub: string,
+}
+
+export global MeetingData {
+    /// 0 new event, 1 meetings, 2 Google setup, 3 pick a service, 4 link steps.
+    in property <int> view;
+    /// The height of the body, logical px.
+    in property <int> h: 232;
+    // New event.
+    in-out property <string> title;
+    in property <string> day;
+    in property <string> hour;
+    in property <string> minute;
+    in property <int> length: 30;
+    in property <bool> meet: true;
+    in property <string> msg;
+    in property <bool> msg-bad;
+    in property <bool> saving;
+    in property <bool> done;
+    in property <string> done-text;
+    in property <bool> has-meet-link;
+    // Meetings.
+    in property <[MeetingRow]> rows;
+    in property <string> list-msg;
+    /// Why the list may be old: offline, expired login, a held file.
+    in property <string> list-state;
+    in property <bool> connected;
+    // Google setup.
+    in-out property <string> client-id;
+    in-out property <string> client-secret;
+    in property <string> setup-msg;
+    in property <bool> setup-bad;
+    in property <bool> setup-busy;
+    in property <bool> expired;
+    // Connect a calendar by its link.
+    in property <string> provider;
+    in property <[string]> steps;
+    in property <string> note;
+    in property <bool> can-open;
+    in-out property <string> link-text;
+    in property <string> link-msg;
+    in property <bool> link-bad;
+    in property <string> yes-text;
+    in property <bool> show-yes;
+    in property <bool> show-no;
+    in property <bool> show-paste;
+    in property <bool> paused;
+    // Settings.
+    in property <string> cal-state;
+    in property <string> cal-button;
+    in property <[CalendarRow]> calendars;
+    in property <string> google-state;
+    in property <string> google-button;
+    // Alarm.
+    in property <string> alarm-cal-state;
+    in property <string> alarm-cal-button;
+    in property <bool> gc-on;
+    in property <bool> gc-enabled;
+    in property <string> gc-hint;
+    in property <bool> ring-join;
+
+    callback show-list();
+    /// (0 day, 1 hour, 2 five minutes; -1 or 1)
+    callback step(int, int);
+    callback pick-length(int);
+    callback set-meet(bool);
+    callback save();
+    callback open-event();
+    callback copy-meet();
+    callback new-event();
+    callback join(string);
+    callback tick();
+    callback open-setup-page(int);
+    callback google-connect();
+    callback pick-provider(int);
+    callback open-provider();
+    callback paste();
+    callback link-typed();
+    callback link-yes();
+    callback link-no();
+    callback look-again();
+    /// ("settings" or "alarm": where Back returns)
+    callback connect-link(string);
+    callback remove(string);
+    callback google-row();
+    /// The login expired: the client stays saved until "Disconnect".
+    in property <bool> google-expired;
+    callback google-forget();
+    callback id-typed(string);
+    callback alarm-gc(bool);
+    callback join-ring();
+
+    out property <[string]> words: [
+        MeetingWords.alarm-today,
+        MeetingWords.alarm-tomorrow,
+        MeetingWords.wd0,
+        MeetingWords.wd1,
+        MeetingWords.wd2,
+        MeetingWords.wd3,
+        MeetingWords.wd4,
+        MeetingWords.wd5,
+        MeetingWords.wd6,
+        MeetingWords.gc-need-title,
+        MeetingWords.gc-need-login,
+        MeetingWords.gc-need-fields,
+        MeetingWords.gc-continue,
+        MeetingWords.gc-note-testing,
+        MeetingWords.gc-saving,
+        MeetingWords.gc-saved,
+        MeetingWords.gc-saved-no-meet,
+        MeetingWords.ask-copied,
+        MeetingWords.ask-copy-failed,
+        MeetingWords.pref-failed,
+        MeetingWords.other-error,
+        MeetingWords.cl-title,
+        MeetingWords.cl-p-outlook-work,
+        MeetingWords.cl-p-other,
+        MeetingWords.cl-google-1,
+        MeetingWords.cl-google-2,
+        MeetingWords.cl-google-3,
+        MeetingWords.cl-outlook-1,
+        MeetingWords.cl-outlook-2,
+        MeetingWords.cl-outlook-3,
+        MeetingWords.cl-icloud-1,
+        MeetingWords.cl-icloud-2,
+        MeetingWords.cl-icloud-3,
+        MeetingWords.cl-fastmail-1,
+        MeetingWords.cl-fastmail-2,
+        MeetingWords.cl-fastmail-3,
+        MeetingWords.cl-proton-1,
+        MeetingWords.cl-proton-2,
+        MeetingWords.cl-proton-3,
+        MeetingWords.cl-other-1,
+        MeetingWords.cl-other-2,
+        MeetingWords.cl-other-3,
+        MeetingWords.cl-note-outlook,
+        MeetingWords.cl-note-work,
+        MeetingWords.cl-note-icloud,
+        MeetingWords.cl-note-proton,
+        MeetingWords.cl-waiting,
+        MeetingWords.cl-idle,
+        MeetingWords.cl-found,
+        MeetingWords.cl-checking,
+        MeetingWords.cl-done-one,
+        MeetingWords.cl-done-few,
+        MeetingWords.cl-done-many,
+        MeetingWords.cl-done-other,
+        MeetingWords.cl-done-none,
+        MeetingWords.cl-cleared,
+        MeetingWords.cl-history,
+        MeetingWords.cl-paused,
+        MeetingWords.cl-timeout,
+        MeetingWords.cl-done-btn,
+        MeetingWords.cl-failed,
+        MeetingWords.cl-never,
+        MeetingWords.cl-now,
+        MeetingWords.cl-min-one,
+        MeetingWords.cl-min-few,
+        MeetingWords.cl-min-many,
+        MeetingWords.cl-min-other,
+        MeetingWords.cl-hour-one,
+        MeetingWords.cl-hour-few,
+        MeetingWords.cl-hour-many,
+        MeetingWords.cl-hour-other,
+        MeetingWords.alarm-connect,
+        MeetingWords.gc-log-in-again,
+        MeetingWords.set-connected,
+        MeetingWords.set-not-connected,
+        MeetingWords.set-disconnect,
+        MeetingWords.set-finish-browser,
+        MeetingWords.set-add,
+        MeetingWords.set-cal-n-one,
+        MeetingWords.set-cal-n-few,
+        MeetingWords.set-cal-n-many,
+        MeetingWords.set-cal-n-other,
+        MeetingWords.set-cal-api-one,
+        MeetingWords.set-cal-api-few,
+        MeetingWords.set-cal-api-many,
+        MeetingWords.set-cal-api-other,
+        MeetingWords.set-cal-soon-one,
+        MeetingWords.set-cal-soon-few,
+        MeetingWords.set-cal-soon-many,
+        MeetingWords.set-cal-soon-other,
+        MeetingWords.alarm-cal-link,
+        MeetingWords.alarm-cal-offline,
+        MeetingWords.alarm-cal-ok-one,
+        MeetingWords.alarm-cal-ok-few,
+        MeetingWords.alarm-cal-ok-many,
+        MeetingWords.alarm-cal-ok-other,
+        MeetingWords.alarm-gcal-need,
+        MeetingWords.alarm-gcal-expired,
+        MeetingWords.alarm-gcal-fail,
+        MeetingWords.join-soon,
+        MeetingWords.join-opening,
+        MeetingWords.join-meeting,
+        MeetingWords.gc-join,
+        MeetingWords.ring-join,
+    ];
+    out property <[string]> errors: [
+        MeetingWords.err0,
+        MeetingWords.err1,
+        MeetingWords.err2,
+        MeetingWords.err3,
+        MeetingWords.err4,
+        MeetingWords.err5,
+        MeetingWords.err6,
+        MeetingWords.err7,
+        MeetingWords.err8,
+        MeetingWords.err9,
+        MeetingWords.err10,
+        MeetingWords.err11,
+        MeetingWords.err12,
+        MeetingWords.err13,
+        MeetingWords.err14,
+        MeetingWords.err15,
+        MeetingWords.err16,
+        MeetingWords.err17,
+        MeetingWords.err18,
+        MeetingWords.err19,
+        MeetingWords.err20,
+        MeetingWords.err21,
+        MeetingWords.err22,
+        MeetingWords.err23,
+        MeetingWords.err24,
+        MeetingWords.err25,
+        MeetingWords.err26,
+        MeetingWords.err27,
+        MeetingWords.err28,
+        MeetingWords.err29,
+        MeetingWords.err30,
+        MeetingWords.err31,
+        MeetingWords.err32,
+        MeetingWords.err33,
+        MeetingWords.err34,
+        MeetingWords.err35,
+        MeetingWords.err36,
+        MeetingWords.err37,
+        MeetingWords.err38,
+        MeetingWords.err39,
+        MeetingWords.err40,
+        MeetingWords.err41,
+        MeetingWords.err42,
+        MeetingWords.err43,
+        MeetingWords.err44,
+        MeetingWords.err45,
+        MeetingWords.err46,
+        MeetingWords.err47,
+        MeetingWords.err48,
+        MeetingWords.err49,
+        MeetingWords.err50,
+        MeetingWords.err51,
+        MeetingWords.err52,
+        MeetingWords.err53,
+        MeetingWords.err54,
+        MeetingWords.err55,
+        MeetingWords.err56,
+        MeetingWords.err57,
+        MeetingWords.err58,
+        MeetingWords.err59,
+    ];
+}

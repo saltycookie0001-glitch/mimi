@@ -1,0 +1,81 @@
+# The music panel (mimi-1.2: #card, #spot, #sp-setup). Format: see gen-words.ts.
+common.back_menu as back
+common.previous as previous
+common.play_pause as play_pause
+common.next as next
+home.music as music
+home.spotify as spotify
+card.alarms_aria as alarms
+card.convert_a_file_aria as convert
+card.sleep_timer_aria as sleep
+card.like_aria as like
+card.shuffle_aria as shuffle
+card.repeat_aria as repeat
+card.up_next_playlists_and_aria as more
+card.up_next as up_next
+card.playlists as playlists
+card.devices as devices
+card.empty_text as empty
+card.open_player as open_player
+card.connect_spotify as connect_spotify
+card.queue_n as queue_n
+media.browser as browser
+media.media as media
+sleep.off_tip as sleep_off
+sleep.pauses_in as sleep_in
+spot.back_to_the_music_aria as to_card
+sp.no_like as no_like
+sp.liked_add as liked_add
+sp.liked_del as liked_del
+sp.playing as playing
+sp.moved as moved
+sp.playlist as playlist
+sp.playing_here as playing_here
+sp.loading as loading
+sp.nothing as nothing
+sp.dev_computer as dev_computer
+sp.dev_phone as dev_phone
+sp.dev_speaker as dev_speaker
+sp.dev_tablet as dev_tablet
+sp.dev_tv as dev_tv
+sp.nothing_on as nothing_on
+sp.pick_device as pick_device
+ssu.needs_premium as needs_premium
+ssu.agree as agree
+ssu.copied as copied
+ssu.make_a_free_app as make_app
+ssu.open as open
+ssu.redirect_uri as redirect_uri
+ssu.copy as copy
+ssu.tick_web_api_save as tick_api
+ssu.paste_client_id_ph as paste_id
+alarm.connect as connect
+ssu.web as web
+ssu.web_sub as web_sub
+ssu.key as key
+ssu.key_sub as key_sub
+ssu.to_player as to_player
+ssu.to_player_sub as to_player_sub
+ssu.wait as wait
+ssu.again as again
+# Plural forms (mimi-1.2 sp.songs.*).
+= song_one | {n} song | {n} песня | {n} mahnı
+= songs_few | {n} songs | {n} песни | {n} mahnı
+= songs_many | {n} songs | {n} песен | {n} mahnı
+# Errors of the core (mimi-1.2 errors.ts).
+= e_setup | Set up Spotify in Mimi first. | Сначала настрой Spotify в Mimi. | Əvvəlcə Spotify parametrlərini tənzimləyin.
+= e_timeout | Spotify login timed out. | Время входа в Spotify вышло. | Spotify girişinin vaxtı bitdi.
+= e_client_id | A Client ID has 32 letters and numbers. Copy it again from the Spotify app page. | Client ID — это 32 буквы и цифры. Скопируй его ещё раз со страницы приложения Spotify. | Client ID 32 hərf və rəqəmdən ibarətdir. Onu Spotify tətbiq səhifəsindən yenidən kopyalayın.
+= e_login_open | Login is already open in your browser. | Вход уже открыт в браузере. | Giriş artıq brauzerinizdə açıqdır.
+= e_not_connected | Spotify is not connected. | Spotify не подключён. | Spotify qoşulmayıb.
+= e_expired | Spotify login expired. Connect again. | Вход в Spotify истёк. Подключись снова. | Spotify girişinin müddəti bitib. Yenidən qoşulun.
+= e_login_failed | Spotify login failed. | Не удалось войти в Spotify. | Spotify girişi alınmadı.
+= e_browser | Could not open the browser. | Не удалось открыть браузер. | Brauzeri açmaq mümkün olmadı.
+= e_denied | Spotify login was not allowed ({x}). | Spotify не разрешил вход ({x}). | Spotify girişə icazə vermədi ({x}).
+= e_port | Could not open a local port for the login. | Не удалось открыть локальный порт для входа. | Giriş üçün yerli port açmaq mümkün olmadı.
+= e_file | The Spotify settings file could not be read. Try again. | Не удалось прочитать файл настроек Spotify. Попробуй ещё раз. | Spotify parametrləri faylı oxunmadı. Yenidən cəhd edin.
+# Only in the native app.
+= offline | No connection to Spotify. Check the internet. | Нет связи со Spotify. Проверь интернет. | Spotify ilə əlaqə yoxdur. İnterneti yoxlayın.
+= volume | Volume | Громкость | Səs
+= seek | Position in the song | Позиция в песне | Mahnıda mövqe
+= song_ready | A song is ready. | Песня готова. | Mahnı hazırdır.

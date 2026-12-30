@@ -1,0 +1,10 @@
+// What every panel may tell the island. A panel's own callbacks are in its own global.
+export global Act {
+    /// To the parent panel, or close.
+    callback back();
+    /// Show the panel of this name (panels.list).
+    callback open(string) -> bool;
+    callback empty-click();
+    callback face-click();
+    callback esc();
+}

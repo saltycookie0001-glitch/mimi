@@ -1,0 +1,120 @@
+// A tile: icon on a disc, title and one line under it.
+import { K, FocusBox, Trace } from "controls.slint";
+import { Icon } from "icons.slint";
+import { Reveal } from "reveal.slint";
+import { Depth } from "skin.slint";
+
+export component Tile inherits Rectangle {
+    in property <string> title;
+    in property <string> sub;
+    in property <string> icon;
+    in property <color> tint: K.txt;
+    in property <bool> lamp;
+    in property <bool> drop-slot;
+    /// Its step in the sequence of the panel's content.
+    in property <int> order;
+    /// The smaller tile of three rows (mimi-1.2 home.css [data-rows="3"]): 64 px high, 140.67 wide.
+    in property <bool> compact;
+    callback clicked();
+    opacity: Reveal.at(root.order);
+    width: 103.5px;
+    height: 72px;
+    border-radius: 16px;
+    background: touch.pressed ? (root.drop-slot ? K.slot-press : K.tile-press) : touch.has-hover ? K.tile-hover : root.drop-slot ? K.groove : K.clay;
+    drop-shadow-offset-y: root.drop-slot || touch.pressed ? 0px : 2px;
+    drop-shadow-blur: 0px;
+    drop-shadow-color: K.lip;
+    accessible-role: button;
+    accessible-label: root.title + ", " + root.sub;
+    accessible-action-default => { root.fire(); }
+    function fire() {
+        Trace.clicked(root.title);
+        root.clicked();
+    }
+    Depth { kind: root.drop-slot || touch.pressed ? 1 : 0; radius: 16px; }
+    if root.drop-slot && !root.compact: Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 103.5;
+        viewbox-height: 72;
+        commands: "M 16.00 0.75 L 20.00 0.75 M 23.00 0.75 L 27.00 0.75 M 30.00 0.75 L 34.00 0.75 M 37.00 0.75 L 41.00 0.75 M 44.00 0.75 L 48.00 0.75 M 51.00 0.75 L 55.00 0.75 M 58.00 0.75 L 62.00 0.75 M 65.00 0.75 L 69.00 0.75 M 72.00 0.75 L 76.00 0.75 M 79.00 0.75 L 83.00 0.75 M 86.00 0.75 L 87.50 0.75 M 88.83 0.81 A 15.25 15.25 0 0 1 95.13 2.79 M 98.28 5.22 A 15.25 15.25 0 0 1 101.83 10.78 M 102.75 16.00 L 102.75 20.00 M 102.75 23.00 L 102.75 27.00 M 102.75 30.00 L 102.75 34.00 M 102.75 37.00 L 102.75 41.00 M 102.75 44.00 L 102.75 48.00 M 102.75 51.00 L 102.75 55.00 M 102.69 57.33 A 15.25 15.25 0 0 1 100.71 63.63 M 98.28 66.78 A 15.25 15.25 0 0 1 92.72 70.33 M 87.50 71.25 L 83.50 71.25 M 80.50 71.25 L 76.50 71.25 M 73.50 71.25 L 69.50 71.25 M 66.50 71.25 L 62.50 71.25 M 59.50 71.25 L 55.50 71.25 M 52.50 71.25 L 48.50 71.25 M 45.50 71.25 L 41.50 71.25 M 38.50 71.25 L 34.50 71.25 M 31.50 71.25 L 27.50 71.25 M 24.50 71.25 L 20.50 71.25 M 17.50 71.25 L 16.00 71.25 M 14.67 71.19 A 15.25 15.25 0 0 1 8.38 69.21 M 5.22 66.78 A 15.25 15.25 0 0 1 1.67 61.22 M 0.75 56.00 L 0.75 52.00 M 0.75 49.00 L 0.75 45.00 M 0.75 42.00 L 0.75 38.00 M 0.75 35.00 L 0.75 31.00 M 0.75 28.00 L 0.75 24.00 M 0.75 21.00 L 0.75 17.00 M 0.81 14.67 A 15.25 15.25 0 0 1 2.79 8.37 M 5.22 5.22 A 15.25 15.25 0 0 1 10.78 1.67";
+        stroke: K.slot-dash;
+        stroke-width: 1.5px;
+        fill: transparent;
+    }
+    if root.drop-slot && root.compact: Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 140.67;
+        viewbox-height: 64;
+        commands: "M 16.00 0.75 L 17.00 0.75 L 18.00 0.75 L 18.99 0.75 L 19.99 0.75 M 22.98 0.75 L 23.98 0.75 L 24.98 0.75 L 25.98 0.75 L 26.98 0.75 M 29.97 0.75 L 30.97 0.75 L 31.96 0.75 L 32.96 0.75 L 33.96 0.75 M 36.95 0.75 L 37.95 0.75 L 38.95 0.75 L 39.95 0.75 L 40.94 0.75 M 43.94 0.75 L 44.94 0.75 L 45.93 0.75 L 46.93 0.75 L 47.93 0.75 M 50.92 0.75 L 51.92 0.75 L 52.92 0.75 L 53.92 0.75 L 54.91 0.75 M 57.91 0.75 L 58.90 0.75 L 59.90 0.75 L 60.90 0.75 L 61.90 0.75 M 64.89 0.75 L 65.89 0.75 L 66.89 0.75 L 67.88 0.75 L 68.88 0.75 M 71.88 0.75 L 72.87 0.75 L 73.87 0.75 L 74.87 0.75 L 75.87 0.75 M 78.86 0.75 L 79.86 0.75 L 80.86 0.75 L 81.85 0.75 L 82.85 0.75 M 85.84 0.75 L 86.84 0.75 L 87.84 0.75 L 88.84 0.75 L 89.84 0.75 M 92.83 0.75 L 93.83 0.75 L 94.82 0.75 L 95.82 0.75 L 96.82 0.75 M 99.81 0.75 L 100.81 0.75 L 101.81 0.75 L 102.81 0.75 L 103.80 0.75 M 106.80 0.75 L 107.80 0.75 L 108.79 0.75 L 109.79 0.75 L 110.79 0.75 M 113.78 0.75 L 114.78 0.75 L 115.78 0.75 L 116.78 0.75 L 117.77 0.75 M 120.77 0.75 L 121.76 0.75 L 122.76 0.75 L 123.76 0.75 L 124.76 0.75 M 127.73 1.06 L 128.70 1.29 L 129.65 1.59 L 130.58 1.94 L 131.49 2.36 M 134.02 3.95 L 134.79 4.59 L 135.51 5.28 L 136.19 6.01 L 136.82 6.78 M 138.38 9.33 L 138.79 10.24 L 139.14 11.17 L 139.42 12.13 L 139.64 13.10 M 139.92 16.08 L 139.92 17.08 L 139.92 18.07 L 139.92 19.07 L 139.92 20.07 M 139.92 23.06 L 139.92 24.06 L 139.92 25.06 L 139.92 26.06 L 139.92 27.05 M 139.92 30.05 L 139.92 31.05 L 139.92 32.04 L 139.92 33.04 L 139.92 34.04 M 139.92 37.03 L 139.92 38.03 L 139.92 39.03 L 139.92 40.03 L 139.92 41.02 M 139.92 44.02 L 139.92 45.01 L 139.92 46.01 L 139.92 47.01 L 139.92 48.01 M 139.63 50.98 L 139.40 51.95 L 139.11 52.91 L 138.76 53.84 L 138.34 54.75 M 136.77 57.29 L 136.13 58.06 L 135.45 58.79 L 134.72 59.47 L 133.95 60.10 M 131.41 61.68 L 130.50 62.09 L 129.57 62.44 L 128.62 62.73 L 127.64 62.96 M 124.67 63.25 L 123.67 63.25 L 122.67 63.25 L 121.68 63.25 L 120.68 63.25 M 117.69 63.25 L 116.69 63.25 L 115.69 63.25 L 114.69 63.25 L 113.69 63.25 M 110.70 63.25 L 109.70 63.25 L 108.71 63.25 L 107.71 63.25 L 106.71 63.25 M 103.72 63.25 L 102.72 63.25 L 101.72 63.25 L 100.72 63.25 L 99.73 63.25 M 96.73 63.25 L 95.73 63.25 L 94.74 63.25 L 93.74 63.25 L 92.74 63.25 M 89.75 63.25 L 88.75 63.25 L 87.75 63.25 L 86.75 63.25 L 85.76 63.25 M 82.76 63.25 L 81.77 63.25 L 80.77 63.25 L 79.77 63.25 L 78.77 63.25 M 75.78 63.25 L 74.78 63.25 L 73.78 63.25 L 72.79 63.25 L 71.79 63.25 M 68.79 63.25 L 67.80 63.25 L 66.80 63.25 L 65.80 63.25 L 64.80 63.25 M 61.81 63.25 L 60.81 63.25 L 59.81 63.25 L 58.82 63.25 L 57.82 63.25 M 54.83 63.25 L 53.83 63.25 L 52.83 63.25 L 51.83 63.25 L 50.83 63.25 M 47.84 63.25 L 46.84 63.25 L 45.85 63.25 L 44.85 63.25 L 43.85 63.25 M 40.86 63.25 L 39.86 63.25 L 38.86 63.25 L 37.86 63.25 L 36.87 63.25 M 33.87 63.25 L 32.87 63.25 L 31.88 63.25 L 30.88 63.25 L 29.88 63.25 M 26.89 63.25 L 25.89 63.25 L 24.89 63.25 L 23.89 63.25 L 22.90 63.25 M 19.90 63.25 L 18.91 63.25 L 17.91 63.25 L 16.91 63.25 L 15.91 63.25 M 12.94 62.94 L 11.97 62.71 L 11.02 62.41 L 10.09 62.06 L 9.18 61.64 M 6.65 60.05 L 5.88 59.41 L 5.16 58.72 L 4.48 57.99 L 3.85 57.22 M 2.29 54.67 L 1.88 53.76 L 1.53 52.83 L 1.25 51.87 L 1.03 50.90 M 0.75 47.92 L 0.75 46.92 L 0.75 45.93 L 0.75 44.93 L 0.75 43.93 M 0.75 40.94 L 0.75 39.94 L 0.75 38.94 L 0.75 37.94 L 0.75 36.95 M 0.75 33.95 L 0.75 32.95 L 0.75 31.96 L 0.75 30.96 L 0.75 29.96 M 0.75 26.97 L 0.75 25.97 L 0.75 24.97 L 0.75 23.97 L 0.75 22.98 M 0.75 19.98 L 0.75 18.99 L 0.75 17.99 L 0.75 16.99 L 0.75 15.99 M 1.04 13.02 L 1.27 12.05 L 1.56 11.09 L 1.91 10.16 L 2.33 9.25 M 3.90 6.71 L 4.54 5.94 L 5.22 5.21 L 5.95 4.53 L 6.72 3.90 M 9.26 2.32 L 10.17 1.91 L 11.10 1.56 L 12.05 1.27 L 13.03 1.04";
+        stroke: K.slot-dash;
+        stroke-width: 1.5px;
+        fill: transparent;
+    }
+    FocusBox {
+        name: root.title;
+        radius: 16px;
+        activate => { root.fire(); }
+    }
+    Rectangle {
+        // The pressed look: the content sinks.
+        y: touch.pressed ? 1.5px : 0px;
+        Rectangle {
+            x: 14px;
+            y: root.compact ? 6px : 8px;
+            width: root.compact ? 22px : 24px;
+            height: self.width;
+            border-radius: self.width / 2;
+            background: root.drop-slot ? transparent : K.groove;
+            if !root.drop-slot: Depth { kind: 1; radius: parent.width / 2; }
+            Icon {
+                x: (parent.width - self.width) / 2;
+                y: self.x;
+                width: 14px;
+                height: 14px;
+                commands: root.icon;
+                stroke: root.tint;
+            }
+        }
+        Text {
+            x: 14px;
+            y: root.compact ? 30px : 36px;
+            width: parent.width - 22px;
+            height: 16px;
+            vertical-alignment: center;
+            text: root.title;
+            font-size: 13px;
+            font-weight: 700;
+            color: K.txt;
+            overflow: elide;
+            accessible-role: none;
+        }
+        Text {
+            x: 14px;
+            y: root.compact ? 46px : 52px;
+            width: parent.width - 22px;
+            height: 14px;
+            vertical-alignment: center;
+            text: root.sub;
+            font-size: 12px;
+            font-weight: 500;
+            color: K.dim;
+            overflow: elide;
+            accessible-role: none;
+        }
+        // The amber lamp of a live tile.
+        if root.lamp: Depth {
+            kind: 3;
+            x: parent.width - 28px;
+            y: 10px;
+            width: 20px;
+            height: 20px;
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.fire(); }
+        pointer-event(e) => { Trace.pointer("tile " + root.title, e.kind); }
+    }
+}

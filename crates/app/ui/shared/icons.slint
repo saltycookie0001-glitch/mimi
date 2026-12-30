@@ -1,0 +1,26 @@
+// Line icons on a 24 px grid, and the one component that draws them.
+import { K } from "base.slint";
+
+export component Icon inherits Path {
+    viewbox-width: 24;
+    viewbox-height: 24;
+    stroke: K.txt;
+    stroke-width: 1.3px;
+    fill: transparent;
+}
+
+export global Icons {
+    out property <string> moon: "M 20 14.5 A 8 8 0 0 1 9.5 4 A 8 8 0 1 0 20 14.5 Z";
+    out property <string> back: "M 15 5 L 8 12 L 15 19";
+    // weather-util.ts: sun, moon, partly, cloud, fog, rain, snow, thunder.
+    out property <[string]> sky: [
+        "M 8 12 a 4 4 0 1 0 8 0 a 4 4 0 1 0 -8 0 M 12 2.5 v 2 M 12 19.5 v 2 M 2.5 12 h 2 M 19.5 12 h 2 M 5.3 5.3 l 1.4 1.4 M 17.3 17.3 l 1.4 1.4 M 5.3 18.7 l 1.4 -1.4 M 17.3 6.7 l 1.4 -1.4",
+        "M 20 14.5 A 8 8 0 0 1 9.5 4 A 8 8 0 1 0 20 14.5 Z",
+        "M 5.4 8 a 2.6 2.6 0 1 0 5.2 0 a 2.6 2.6 0 1 0 -5.2 0 M 8 2.6 v 1 M 2.6 8 h 1 M 4.2 4.2 l 0.7 0.7 M 11.8 4.2 l -0.7 0.7 M 9 20.5 a 3.5 3.5 0 0 1 0.5 -6.9 a 4.8 4.8 0 0 1 9 1.4 a 3 3 0 0 1 -0.5 5.5 Z",
+        "M 7 19 a 4 4 0 0 1 0.6 -7.95 A 5.5 5.5 0 0 1 18 13 a 3.3 3.3 0 0 1 -0.4 6 Z",
+        "M 4 9 h 16 M 6 13 h 14 M 4 17 h 12",
+        "M 7 15 a 4 4 0 0 1 0.6 -7.95 A 5.5 5.5 0 0 1 18 9 a 3.3 3.3 0 0 1 -0.4 6 Z M 8 18.5 l -1 2.5 M 12.5 18.5 l -1 2.5 M 17 18.5 l -1 2.5",
+        "M 7 15 a 4 4 0 0 1 0.6 -7.95 A 5.5 5.5 0 0 1 18 9 a 3.3 3.3 0 0 1 -0.4 6 Z M 8 19 h 0.01 M 12 20.5 h 0.01 M 16 19 h 0.01",
+        "M 7 15 a 4 4 0 0 1 0.6 -7.95 A 5.5 5.5 0 0 1 18 9 a 3.3 3.3 0 0 1 -0.4 6 Z M 12.5 15.5 l -2 3 h 3 l -1.5 3",
+    ];
+}

@@ -1,0 +1,234 @@
+// The keys of the Kiln: a slot of the shelf, a cell of Pieces, a tile of the mirror.
+import { K, FocusBox, Trace } from "../shared/controls.slint";
+import { Depth } from "../shared/skin.slint";
+import { Reveal } from "../shared/reveal.slint";
+import { KilnData, KilnPiece } from "kiln-data.slint";
+export { KilnData, KilnPiece }
+
+component Key inherits Rectangle {
+    in property <string> label;
+    in property <string> note;
+    in property <bool> on;
+    out property <bool> pressed: touch.pressed;
+    out property <bool> hover: touch.has-hover;
+    callback clicked();
+    function fire() {
+        Trace.clicked(root.note);
+        root.clicked();
+    }
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-checkable: true;
+    accessible-checked: root.on;
+    accessible-action-default => { root.fire(); }
+    @children
+    FocusBox {
+        name: root.label;
+        radius: root.border-radius;
+        activate => { root.fire(); }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.fire(); }
+        pointer-event(e) => { Trace.pointer(root.note, e.kind); }
+    }
+}
+
+/// The amber dot of a worn piece.
+component Dot inherits Rectangle {
+    width: 11px;
+    height: 11px;
+    border-radius: 5.5px;
+    background: K.am;
+    border-width: 2px;
+    border-color: #000000b0;
+}
+
+export component RackSlot inherits Key {
+    in property <KilnPiece> piece;
+    in property <int> index;
+    in property <bool> is-new;
+    width: 54px;
+    // Ends above the rounded foot of the body: the focus ring stays closed.
+    height: 77px;
+    border-radius: 14px;
+    label: root.piece.label;
+    note: "slot " + root.index;
+    on: root.piece.worn;
+    // On the brown shelf in every theme.
+    background: root.pressed ? Colors.white.with-alpha(0.3) : root.hover ? Colors.white.with-alpha(0.18) : transparent;
+    border-width: root.hover ? 1.5px : 0px;
+    border-color: K.am;
+    clicked => { KilnData.act("shelf", root.index); }
+    Image {
+        x: 2px;
+        y: (root.pressed ? 18px : root.hover ? 15px : 17px);
+        width: 50px;
+        height: 50px;
+        source: root.is-new ? KilnData.new-raw : root.piece.rack;
+        opacity: root.is-new ? 1 - KilnData.frame.slot : 1;
+        accessible-role: none;
+    }
+    // The new piece turns from raw clay into its colours, with a ring.
+    if root.is-new: Image {
+        x: 2px;
+        y: 17px;
+        width: 50px;
+        height: 50px;
+        source: root.piece.rack;
+        opacity: KilnData.frame.slot;
+        accessible-role: none;
+    }
+    if root.is-new && KilnData.frame.ring > 0: Rectangle {
+        width: 54px;
+        height: 54px;
+        x: 0;
+        y: 15px;
+        border-radius: 27px;
+        border-width: 2px;
+        border-color: K.am;
+        opacity: KilnData.frame.ring;
+    }
+    if root.piece.worn: Dot { x: 39px; y: 20px; }
+    // On the brown shelf in every theme.
+    Text {
+        y: 61px;
+        width: 100%;
+        height: 16px;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        text: root.piece.at;
+        font-size: 11px;
+        font-weight: 800;
+        color: Colors.white.with-alpha(root.piece.owned ? 0.96 : 0.72);
+        accessible-role: none;
+    }
+}
+
+export component Cell inherits Key {
+    in property <KilnPiece> piece;
+    in property <int> index;
+    width: 106px;
+    height: 104px;
+    border-radius: 16px;
+    label: root.piece.label;
+    note: "cell " + root.index;
+    on: KilnData.sel == root.index;
+    clicked => { KilnData.act("sel", root.index); }
+    Rectangle {
+        border-radius: 16px;
+        background: root.pressed ? K.tile-press : KilnData.sel == root.index ? K.clay : root.hover ? K.hover : transparent;
+        border-width: KilnData.sel == root.index ? 2px : root.hover ? 1.5px : 0px;
+        border-color: KilnData.sel == root.index ? K.am : K.am.with-alpha(0.7);
+        if KilnData.sel == root.index && !root.pressed: Depth { radius: 16px; }
+    }
+    // The shelf under the piece.
+    Image {
+        x: 4px;
+        y: 56px;
+        width: 98px;
+        height: 11px;
+        source: KilnData.ledge-art;
+        accessible-role: none;
+    }
+    Image {
+        x: 23px;
+        y: (root.pressed ? 4px : root.hover ? 1px : 3px);
+        width: 60px;
+        height: 60px;
+        source: root.piece.art;
+        accessible-role: none;
+    }
+    if root.piece.worn: Dot { x: 82px; y: 8px; }
+    Text {
+        x: 4px;
+        y: 68px;
+        width: 98px;
+        height: 16px;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        overflow: elide;
+        text: root.piece.name;
+        font-size: 12px;
+        font-weight: 700;
+        color: root.piece.owned ? K.txt : K.dim;
+        accessible-role: none;
+    }
+    if root.piece.fresh: Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: 85px;
+        width: min(98px, tag.preferred-width + 14px);
+        height: 16px;
+        border-radius: 8px;
+        background: K.jelly;
+        tag := Text {
+            width: 100%;
+            height: 100%;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            text: root.piece.sub;
+            font-size: 11px;
+            font-weight: 800;
+            color: K.on-accent;
+            accessible-role: none;
+        }
+    }
+    if !root.piece.fresh: Text {
+        x: 4px;
+        y: 85px;
+        width: 98px;
+        height: 16px;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        overflow: elide;
+        text: root.piece.sub;
+        font-size: 11px;
+        font-weight: 600;
+        color: K.dim;
+        accessible-role: none;
+    }
+}
+
+export component MirrorTile inherits Key {
+    in property <KilnPiece> piece;
+    in property <int> index;
+    width: 117px;
+    height: 48px;
+    border-radius: 16px;
+    label: root.piece.label;
+    note: "tile " + root.index;
+    on: root.piece.worn;
+    background: root.pressed ? K.tile-press : !root.piece.owned ? K.groove : root.hover ? K.tile-hover : K.clay;
+    drop-shadow-offset-y: root.piece.owned && !root.pressed ? 2px : 0px;
+    drop-shadow-blur: 0px;
+    drop-shadow-color: K.lip;
+    clicked => { KilnData.act("wear", root.index); }
+    Depth { kind: !root.piece.owned || root.pressed ? 1 : 0; radius: 16px; }
+    if root.piece.worn || KilnData.pick == root.index: Rectangle {
+        border-radius: 16px;
+        border-width: 2px;
+        border-color: K.am;
+    }
+    Image {
+        x: 4px;
+        y: 8px;
+        width: 32px;
+        height: 32px;
+        source: root.piece.mini;
+        accessible-role: none;
+    }
+    Text {
+        x: 40px;
+        y: 4px;
+        width: 72px;
+        height: 40px;
+        vertical-alignment: center;
+        wrap: word-wrap;
+        overflow: elide;
+        text: root.piece.name;
+        font-size: 11px;
+        font-weight: 700;
+        color: root.piece.owned ? K.txt : K.dim;
+        accessible-role: none;
+    }
+}

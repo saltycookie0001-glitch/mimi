@@ -1,0 +1,259 @@
+// See all (mimi-1.2: today-view.ts all): today, from yesterday, tomorrow and later, done today. Back goes to Today.
+import { Header } from "../shared/header.slint";
+import { TodayData, TodayWords, K, Nav, Trace, Reveal, Fonts, FocusBox, Paths, Glyph, TaskLine, Bar, FlyTag, Act, SaveMark } from "today-parts.slint";
+import { Tr } from "../shared/i18n.slint";
+
+export global TodayAllData {}
+
+export component TodayAll inherits Rectangle {
+    width: 470px;
+    height: 330px;
+    property <int> want: -1;
+    property <length> from-x;
+    property <length> from-y;
+    property <string> flying;
+    function launch(x: length, y: length, title: string) {
+        if !Reveal.calm {
+            root.from-x = x;
+            root.from-y = y;
+            root.flying = title;
+            land.restart();
+        }
+    }
+    land := Timer {
+        interval: 350ms;
+        running: false;
+        triggered => {
+            self.running = false;
+            root.flying = "";
+            Act.face-click();
+        }
+    }
+    function scroll-to(y: length) {
+        flick.content-y = clamp(y, min(0px, flick.height - flick.content-height), 0px);
+    }
+    // A focused row that is off screen comes into the list.
+    property <int> moved: Nav.moved;
+    changed moved => {
+        if Nav.focused != Tr.common-back-menu && Nav.y < 274px && Nav.y > -1000px {
+            if Nav.y - 4px < flick.absolute-position.y {
+                root.scroll-to(flick.content-y + flick.absolute-position.y - Nav.y + 4px);
+            } else if Nav.y + Nav.h + 4px > flick.absolute-position.y + flick.height {
+                root.scroll-to(flick.content-y - (Nav.y + Nav.h + 4px - flick.absolute-position.y - flick.height));
+            }
+        }
+    }
+    init => { TodayData.opened(); }
+    property <int> left-at: -1;
+    property <bool> typing: Nav.in-field;
+    changed typing => {
+        if !root.typing {
+            root.left-at = Nav.moved;
+            take.running = true;
+        }
+    }
+    property <int> edits: TodayData.refocus;
+    changed edits => {
+        Nav.in-field = false;
+        root.left-at = -1;
+        take.running = true;
+    }
+    TouchArea {
+        y: 56px;
+        height: parent.height - 56px;
+    }
+    scope := FocusScope {
+        focus-on-tab-navigation: false;
+        focus-on-click: false;
+        key-pressed(e) => {
+            if e.modifiers.control && (e.text == "z" || e.text == "Z" || e.text == "я") {
+                TodayData.act("undo", "");
+                return accept;
+            }
+            if e.text == "/" {
+                bar.grab();
+                return accept;
+            }
+            if e.text == Key.DownArrow {
+                root.want = -1;
+                root.want = 1;
+                return accept;
+            }
+            reject
+        }
+        // The keys of the panel work once something in it has the focus: at the start, after an edit, and when a
+        // field was left.
+        take := Timer {
+            interval: 60ms;
+            running: true;
+            triggered => {
+                self.running = false;
+                if !Nav.in-field && (root.left-at < 0 || Nav.moved == root.left-at) {
+                    scope.focus();
+                }
+            }
+        }
+        Header { x: 0; y: 0; title: TodayWords.today-all-title; }
+        if TodayData.open > 0: Text {
+            x: 454px - self.width;
+            y: 16px;
+            height: 24px;
+            opacity: Reveal.at(1);
+            vertical-alignment: center;
+            text: TodayWords.today-left-pre + TodayData.open + TodayWords.today-left-post;
+            font-size: 12px;
+            font-weight: 700;
+            color: K.dim;
+        }
+        // Right of her face: the title is too long in some languages to have it at its side.
+        if TodayData.save-failed: SaveMark {
+            x: 298px;
+            y: 14px;
+        }
+        flick := Flickable {
+            x: 16px;
+            y: 56px;
+            width: 438px;
+            height: 216px;
+            // A press reaches the control at once; the wheel and the keys scroll.
+            mouse-drag-pan-enabled: false;
+            content-width: self.width;
+            content-height: lines.preferred-height;
+            lines := VerticalLayout {
+                width: flick.width;
+                opacity: Reveal.at(2);
+                alignment: start;
+                if TodayData.entries.length == 0: Text {
+                    height: 60px;
+                    vertical-alignment: center;
+                    horizontal-alignment: center;
+                    text: TodayData.why != "" ? TodayData.why : TodayWords.today-empty;
+                    wrap: word-wrap;
+                    font-size: 12px;
+                    font-weight: 600;
+                    color: TodayData.why != "" ? K.bad : K.dim;
+                }
+                for entry[i] in TodayData.entries: Rectangle {
+                    height: entry.header >= 0 ? 32px : 40px;
+                    if entry.header >= 0: Rectangle {
+                        // Done today folds.
+                        property <bool> fold: entry.header == 3;
+                        // A header that the foot of the list would cut is not shown ("+N more" says that more is below).
+                        opacity: !fold && parent.y + 32px + flick.content-y > flick.height - 24px ? 0 : 1;
+                        border-radius: 10px;
+                        background: fold && head.pressed ? K.groove : fold && head.has-hover ? K.fill : transparent;
+                        accessible-role: text;
+                        accessible-label: entry.title + " " + entry.count;
+                        Rectangle {
+                            x: 4px;
+                            y: 8px;
+                            width: 12px;
+                            height: 16px;
+                            border-radius: 5px;
+                            background: entry.header == 0 ? K.am : entry.header == 1 ? K.jelly-hi : entry.header == 2 ? K.sw-ring : K.raised;
+                        }
+                        HorizontalLayout {
+                            x: 24px;
+                            width: parent.width - 54px;
+                            spacing: 8px;
+                            alignment: start;
+                            Text {
+                                text: entry.title;
+                                vertical-alignment: center;
+                                font-family: Fonts.serif;
+                                font-size: 15px;
+                                font-weight: 800;
+                                color: K.txt;
+                            }
+                            Text {
+                                text: entry.count;
+                                vertical-alignment: center;
+                                font-family: Fonts.led;
+                                font-size: 12px;
+                                font-weight: 900;
+                                color: K.dim;
+                            }
+                        }
+                        if fold: Rectangle {
+                            accessible-role: button;
+                            accessible-label: entry.title + " " + entry.count;
+                            accessible-action-default => { TodayData.act("showdone", ""); }
+                        }
+                        if fold: FocusBox {
+                            x: 4px;
+                            width: parent.width - 8px;
+                            name: "done today";
+                            radius: 10px;
+                            activate => { TodayData.act("showdone", ""); }
+                        }
+                        if fold: Glyph {
+                            x: parent.width - 26px;
+                            y: 8.5px;
+                            commands: entry.open ? Paths.down : Paths.chevron;
+                            tint: K.dim;
+                        }
+                        head := TouchArea {
+                            enabled: fold;
+                            clicked => {
+                                Trace.clicked("done today");
+                                TodayData.act("showdone", "");
+                            }
+                            pointer-event(e) => { Trace.pointer("done today", e.kind); }
+                        }
+                    }
+                    if entry.header < 0: TaskLine {
+                        task: entry.row;
+                        all: true;
+                        at: i;
+                        want: root.want;
+                        move(to) => {
+                            root.want = -1;
+                            // A header is between: one step further.
+                            if to >= 0 && to < TodayData.entries.length {
+                                root.want = TodayData.entries[to].header < 0 ? to : to + (to > i ? 1 : -1);
+                            }
+                        }
+                        fly(x, y, t) => { root.launch(x, y, t); }
+                    }
+                }
+            }
+        }
+        // More below: a soft sign at the foot of the list.
+        property <int> below: TodayData.below(flick.height - flick.content-y - 24px, TodayData.entries.length, TodayData.open);
+        if scope.below > 0: Rectangle {
+            x: (470px - self.width) / 2;
+            y: 252px;
+            width: more.preferred-width + 20px;
+            height: 20px;
+            border-radius: 10px;
+            background: K.raised;
+            opacity: Reveal.at(3);
+            more := Text {
+                width: 100%;
+                height: 100%;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                text: TodayWords.today-more-pre + scope.below + TodayWords.today-more-post;
+                font-size: 11px;
+                font-weight: 700;
+                color: K.am;
+            }
+        }
+        if flick.content-height > flick.height: Rectangle {
+            x: 458px;
+            y: 56px + (-flick.content-y / flick.content-height) * flick.height;
+            width: 4px;
+            height: flick.height / flick.content-height * flick.height;
+            border-radius: 2px;
+            background: K.hair;
+        }
+        bar := Bar {
+            y: 274px;
+        }
+        if root.flying != "": FlyTag {
+            from-x: root.from-x;
+            from-y: root.from-y;
+            title: root.flying;
+        }
+    }
+}

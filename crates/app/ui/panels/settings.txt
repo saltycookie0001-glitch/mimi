@@ -1,0 +1,86 @@
+common.settings
+set.volume
+set.windows_sound
+set.greeting_voice
+set.mimi_says_hello_when
+set.start_with_windows
+set.mimi_opens_when_you
+set.language
+set.language_sub
+set.language_chosen {name=English/Русский/Azərbaycan dili}
+set.lang_auto
+set.screenshot_shelf
+set.keeps_snips_from_win
+set.pc_moods
+set.tired_when_the_pc
+set.daily_hello_and_music
+set.stays_on_this_pc
+set.small_sounds
+set.soft_clicks_and_chirps
+set.wake_up_yawn
+set.mimi_yawns_when_you
+set.weather_effects
+set.rain_and_snow_drift
+set.eyes_notice_new_windows
+set.she_glances_at_a
+set.seasonal_looks
+set.a_tiny_hat_flower
+set.birthday
+set.party_hat_and_confetti
+set.month_back_aria
+set.month_forward_aria
+alarm.day_back_aria
+alarm.day_forward_aria
+set.focus_length
+set.start_it_from_the
+focus.len_chip as focus.len_15 {n=15}
+focus.len_chip as focus.len_25 {n=25}
+focus.len_chip as focus.len_45 {n=45}
+set.focus_streak
+set.reset
+= set-not-saved | Choice not saved | Выбор не сохранён | Seçim saxlanmadı
+= set-mimi-colour | Mimi colour | Цвет Мими | Mimi rəngi
+= set-mimi-colour-sub | Changes all of Mimi | Меняет всю Мими | Mimini bütünlüklə dəyişir
+set.break_reminder
+set.every_20_min_look
+home.spotify
+set.not_connected
+ssu.web
+set.sp_key
+set.sp_key_sub
+set.sp_key_btn
+set.calendars
+set.add
+set.advanced
+set.advanced_sub
+set.hide
+set.show
+set.google_account
+alarm.connect
+set.weather
+wx.off
+ask.close
+set.set_up
+wx.change
+set.city_name_ph
+set.search
+set.save
+set.off
+set.only_the_place_you
+set.ask_mimi
+set.address_for_example_https_ph
+set.model_name_ph
+set.api_key_optional_for_ph
+ask.consent {host=api.example.com}
+set.remove_key
+set.the_key_stays_in
+set.tour
+set.three_quick_tips
+set.show_again
+set.updates
+set.up_auto
+set.check
+= set-connected | Connected | Подключено | Qoşulub
+= set-open | Open | Открыть | Aç
+= set-na | Not available yet | Пока недоступно | Hələ əlçatan deyil
+= set-installed-only | Only an installed Mimi can change this | Это меняет только установленная Mimi | Bunu yalnız quraşdırılmış Mimi dəyişir

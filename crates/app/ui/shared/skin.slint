@@ -1,0 +1,20 @@
+// The depth of a face, as an image from the app (src/skin.rs), made once for its size. Lay one over a flat colour:
+// Depth { radius: parent.border-radius; } for a raised face, kind: 1 for a sunk one, 2 for an amber key, 3 the lamp.
+export global Skin {
+    /// Counts the colour and scale changes: the faces are made again.
+    in property <int> generation;
+    pure callback face(int, length, length, length, int) -> image;
+}
+
+export component Depth inherits Image {
+    in property <int> kind;
+    in property <length> radius;
+    // With a place of its own the parent does not take its size from this.
+    x: 0;
+    y: 0;
+    width: 100%;
+    height: 100%;
+    source: self.width > 0 && self.height > 0 ? Skin.face(root.kind, self.width, self.height, root.radius, Skin.generation) : self.source-none;
+    accessible-role: none;
+    property <image> source-none;
+}

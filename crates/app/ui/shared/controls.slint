@@ -1,0 +1,381 @@
+// Kiln Soft controls on FocusScope, TouchArea and TextInput. The software renderer has no inset shadows,
+// so pressed and puffed looks are faked with a second rectangle.
+import { K, Nav, Trace } from "base.slint";
+import { Reveal } from "reveal.slint";
+import { Depth } from "skin.slint";
+export { K, Nav, Trace }
+
+export component FocusBox inherits FocusScope {
+    in property <string> name;
+    in property <length> radius: 12px;
+    callback activate();
+    callback arrow(int) -> bool;
+    Rectangle {
+        x: -4px;
+        y: -4px;
+        width: parent.width + 8px;
+        height: parent.height + 8px;
+        border-radius: root.radius + 4px;
+        border-width: root.has-focus ? 2px : 0px;
+        border-color: K.am;
+    }
+    changed has-focus => {
+        if self.has-focus {
+            Nav.focused = self.name;
+            Nav.y = self.absolute-position.y;
+            Nav.h = self.height;
+            Nav.moved += 1;
+        }
+    }
+    key-pressed(event) => {
+        if event.text == " " || event.text == Key.Return {
+            // A held key acts once: it must not delete row after row or pass a second "sure?".
+            if !event.repeat { self.activate(); }
+            return accept;
+        }
+        if (event.text == Key.LeftArrow || event.text == Key.DownArrow) && self.arrow(-1) {
+            return accept;
+        }
+        if (event.text == Key.RightArrow || event.text == Key.UpArrow) && self.arrow(1) {
+            return accept;
+        }
+        reject
+    }
+}
+
+export component Switch inherits Rectangle {
+    in-out property <bool> checked;
+    in property <string> label;
+    /// The app owns `checked`: a flip only asks (toggled), so a refused change keeps the true state.
+    in property <bool> controlled;
+    /// False: not available; it takes no click and no focus.
+    in property <bool> enabled: true;
+    opacity: root.enabled ? 1 : 0.35;
+    callback toggled(bool);
+    width: 40px;
+    height: 24px;
+    border-radius: 12px;
+    background: root.checked ? K.jelly : K.switch-off;
+    border-width: touch.pressed ? 2px : root.checked ? 0px : 1.5px;
+    border-color: touch.pressed ? K.txt : K.sw-ring;
+    // ponytail: checkbox, not switch: slint 1.19.1 gives a switch no UIA focus action (backend-winit accesskit.rs).
+    accessible-role: checkbox;
+    accessible-label: root.label;
+    accessible-checkable: true;
+    accessible-checked: root.checked;
+    function flip() {
+        if !root.enabled {
+            return;
+        }
+        Trace.clicked(root.label);
+        if root.controlled {
+            root.toggled(!root.checked);
+        } else {
+            root.checked = !root.checked;
+            root.toggled(root.checked);
+        }
+    }
+    accessible-action-default => { root.flip(); }
+    Depth { kind: root.checked ? 2 : 1; radius: 12px; }
+    accessible-enabled: root.enabled;
+    FocusBox {
+        enabled: root.enabled;
+        name: root.label;
+        activate => { root.flip(); }
+    }
+    Rectangle {
+        x: root.checked ? 19px : 3px;
+        y: 3px;
+        width: 18px;
+        height: 18px;
+        border-radius: 9px;
+        background: root.checked ? K.knob-on : K.knob-off;
+        drop-shadow-offset-y: 1.5px;
+        drop-shadow-blur: 0px;
+        drop-shadow-color: root.checked ? K.jelly-lip.with-alpha(0.55) : #00000073;
+        animate x { duration: Reveal.calm ? 0ms : 150ms; }
+        Depth { radius: 9px; }
+    }
+    touch := TouchArea {
+        // Also while off: a click on it does nothing, it does not fall through and close the panel.
+        mouse-cursor: root.enabled ? pointer : MouseCursor.default;
+        clicked => { root.flip(); }
+        pointer-event(e) => { Trace.pointer("switch " + root.label, e.kind); }
+    }
+}
+
+export component Chip inherits Rectangle {
+    in property <string> text;
+    in property <string> label: root.text;
+    in property <bool> selected;
+    in property <bool> main;
+    in property <bool> enabled: true;
+    in property <length> font-size: 11px;
+    in property <length> pad: 10px;
+    callback clicked();
+    callback arrow(int) -> bool;
+    public function grab() {
+        box.focus();
+    }
+    function fire() {
+        Trace.clicked(root.label);
+        root.clicked();
+    }
+    height: 24px;
+    width: max(24px, caption.preferred-width + 2 * root.pad);
+    border-radius: self.height / 2;
+    background: (touch.pressed && root.enabled) ? K.txt : root.selected ? K.sel : root.main ? ((touch.has-hover && root.enabled) ? K.jelly-hi : K.jelly) : (touch.has-hover && root.enabled) ? K.hover : K.raised;
+    opacity: root.enabled ? 1 : 0.35;
+    drop-shadow-offset-y: root.selected || (touch.pressed && root.enabled) ? 0px : 2px;
+    drop-shadow-blur: 0px;
+    drop-shadow-color: root.main ? K.jelly-lip : root.selected ? transparent : K.lip;
+    // The amber key only gets lighter under the pointer: the ring says it in every theme.
+    border-width: root.main && (touch.has-hover && root.enabled) && !(touch.pressed && root.enabled) ? 1.5px : 0px;
+    border-color: K.txt;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-enabled: root.enabled;
+    accessible-checkable: root.selected;
+    accessible-checked: root.selected;
+    accessible-action-default => { if root.enabled { root.fire(); } }
+    Depth { kind: root.selected || (touch.pressed && root.enabled) ? 1 : root.main ? 2 : 0; radius: root.height / 2; }
+    box := FocusBox {
+        enabled: root.enabled;
+        name: root.label;
+        radius: root.height / 2;
+        activate => { root.fire(); }
+        arrow(d) => { root.arrow(d) }
+    }
+    caption := Text {
+        width: 100%;
+        height: 100%;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        text: root.text;
+        font-size: root.font-size;
+        font-weight: 700;
+        color: (touch.pressed && root.enabled) ? K.ink : root.selected || root.main ? K.on-accent : K.txt;
+        accessible-role: none;
+    }
+    touch := TouchArea {
+        // Also while off: a click on it does nothing, it does not fall through and close the panel.
+        mouse-cursor: root.enabled ? pointer : MouseCursor.default;
+        clicked => { if root.enabled { root.fire(); } }
+        pointer-event(e) => { Trace.pointer("chip " + root.label, e.kind); }
+    }
+}
+
+export component RoundKey inherits Rectangle {
+    /// Amber: what the key opens is running.
+    in property <bool> on;
+    in property <string> label;
+    in property <string> icon: "M 15 5 L 8 12 L 15 19";
+    in property <length> size: 32px;
+    callback clicked();
+    width: root.size;
+    height: root.size;
+    border-radius: root.size / 2;
+    background: touch.pressed || root.on ? K.am : touch.has-hover ? K.hover : K.raised;
+    drop-shadow-offset-y: touch.pressed ? 0px : 2px;
+    drop-shadow-blur: 0px;
+    drop-shadow-color: K.lip;
+    function fire() {
+        Trace.clicked(root.label);
+        root.clicked();
+    }
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.fire(); }
+    Depth { kind: touch.pressed ? 2 : 0; radius: root.size / 2; }
+    FocusBox {
+        name: root.label;
+        radius: root.size / 2;
+        activate => { root.fire(); }
+    }
+    Path {
+        x: (root.size - 16px) / 2;
+        y: (root.size - 16px) / 2;
+        width: 16px;
+        height: 16px;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        commands: root.icon;
+        stroke: touch.pressed || root.on ? K.on-accent : K.txt;
+        // mimi-1.2: 2.2 on the 24 px grid, drawn at 16 px.
+        stroke-width: 1.5px;
+        fill: transparent;
+    }
+    touch := TouchArea {
+        clicked => { root.fire(); }
+        pointer-event(e) => { Trace.pointer("key " + root.label, e.kind); }
+    }
+}
+
+export component Slider inherits Rectangle {
+    in-out property <float> value: 42;
+    in property <string> label;
+    /// The owner changed the value and let go.
+    callback released();
+    width: 140px;
+    height: 24px;
+    accessible-role: slider;
+    accessible-label: root.label;
+    accessible-value: round(root.value);
+    accessible-value-minimum: 0;
+    accessible-value-maximum: 100;
+    accessible-value-step: 5;
+    accessible-action-increment => { root.step(1); }
+    accessible-action-decrement => { root.step(-1); }
+    accessible-action-set-value(v) => { if v.is-float() { root.value = clamp(v.to-float(), 0, 100); root.released(); } }
+    function step(d: int) {
+        root.value = clamp(root.value + d * 5, 0, 100);
+        root.released();
+    }
+    Rectangle {
+        y: 6px;
+        height: 12px;
+        border-radius: 6px;
+        background: K.groove;
+        Depth { kind: 1; radius: 6px; }
+    }
+    Rectangle {
+        x: 2px;
+        y: 8px;
+        height: 8px;
+        width: root.value / 100 * (root.width - 24px) + 10px;
+        border-radius: 4px;
+        background: K.jelly;
+    }
+    FocusBox {
+        name: root.label;
+        arrow(d) => {
+            root.step(d);
+            true
+        }
+    }
+    Rectangle {
+        x: root.value / 100 * (root.width - 24px);
+        width: 24px;
+        height: 24px;
+        border-radius: 12px;
+        background: K.vknob;
+        border-width: touch.pressed ? 4px : 0px;
+        border-color: K.am;
+        drop-shadow-offset-y: 2px;
+        drop-shadow-blur: 3px;
+        drop-shadow-color: K.lip;
+        Depth { radius: 12px; }
+    }
+    touch := TouchArea {
+        function drag() {
+            root.value = clamp((self.mouse-x - 12px) / (root.width - 24px) * 100, 0, 100);
+        }
+        moved => { if self.pressed { self.drag(); } }
+        pointer-event(e) => {
+            if e.kind == PointerEventKind.down { self.drag(); }
+            if e.kind == PointerEventKind.up { Trace.clicked(root.label + " " + round(root.value)); root.released(); }
+            Trace.pointer("slider " + root.label, e.kind);
+        }
+    }
+}
+
+/// A colour to pick: a disc with a ring around the chosen one.
+export component Swatch inherits Rectangle {
+    in property <color> tint;
+    in property <string> label;
+    in property <bool> selected;
+    callback picked();
+    width: 18px;
+    height: 18px;
+    border-radius: 9px;
+    background: root.tint;
+    // On light clay a pale disc needs an edge, and its own colour would not show as the ring.
+    border-width: K.light && !root.selected ? 1px : 0px;
+    border-color: K.sw-ring;
+    function fire() {
+        Trace.clicked(root.label);
+        root.picked();
+    }
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-checkable: true;
+    accessible-checked: root.selected;
+    accessible-action-default => { root.fire(); }
+    Rectangle {
+        x: -4px;
+        y: -4px;
+        width: 26px;
+        height: 26px;
+        border-radius: 13px;
+        border-width: root.selected ? 2px : 0px;
+        border-color: K.light ? K.txt : root.tint;
+    }
+    FocusBox {
+        name: root.label;
+        radius: 9px;
+        activate => { root.fire(); }
+    }
+    Rectangle {
+        border-radius: 9px;
+        border-width: dot.pressed ? 4px : 0px;
+        border-color: K.txt;
+    }
+    dot := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.fire(); }
+        pointer-event(e) => { Trace.pointer("colour " + root.label, e.kind); }
+    }
+}
+
+export component Field inherits Rectangle {
+    in-out property <string> text <=> input.text;
+    in property <string> placeholder;
+    in property <bool> secret;
+    /// Enter in the field.
+    callback accepted();
+    height: 32px;
+    border-radius: 12px;
+    background: K.fill;
+    border-width: input.has-focus ? 2px : 0px;
+    border-color: K.am;
+    forward-focus: input;
+    accessible-role: text-input;
+    accessible-label: root.placeholder;
+    accessible-value: root.secret ? "" : input.text;
+    accessible-action-set-value(v) => { input.text = v; }
+    Depth { kind: 1; radius: 12px; }
+    if input.text == "" && input.preedit-text == "": Text {
+        x: 12px;
+        width: parent.width - 24px;
+        height: 100%;
+        vertical-alignment: center;
+        overflow: elide;
+        text: root.placeholder;
+        font-size: 12px;
+        color: K.dim;
+        accessible-role: none;
+    }
+    input := TextInput {
+        x: 12px;
+        width: parent.width - 24px;
+        height: 100%;
+        vertical-alignment: center;
+        single-line: true;
+        accepted => { root.accepted(); }
+        input-type: root.secret ? InputType.password : InputType.text;
+        font-size: 12px;
+        font-weight: 700;
+        color: K.txt;
+        accessible-role: none;
+        changed has-focus => {
+            Nav.in-field = self.has-focus;
+            if self.has-focus {
+                Trace.note("focused field " + root.placeholder);
+                Nav.focused = root.placeholder;
+                Nav.y = self.absolute-position.y;
+                Nav.h = self.height;
+                Nav.moved += 1;
+            }
+        }
+    }
+}

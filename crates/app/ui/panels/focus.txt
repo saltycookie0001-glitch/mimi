@@ -1,0 +1,31 @@
+# The focus timer (mimi-1.2: the chip on the menu and the two Settings rows).
+strip.focus
+focus.len_chip as focus.len_15 {n=15}
+focus.len_chip as focus.len_25 {n=25}
+focus.len_chip as focus.len_45 {n=45}
+set.focus_length
+set.focus_streak
+focus.reset
+focus.sure
+grow.start
+grow.stop
+grow.break
+home.stop_focus_aria
+focus.best_suffix
+focus.nostreak_best
+focus.nostreak
+focus.streak.one
+focus.streak.few
+focus.streak.many
+focus.streak.other
+grow.stars.one
+grow.stars.few
+grow.stars.many
+grow.stars.other
+# The answers on the break card of a round that was for a task.
+today.done
+today.notyet
+= focus-save-failed | Not saved yet. Trying again. | Пока не сохранено. Пробую снова. | Hələ saxlanmayıb. Yenidən cəhd edilir.
+= focus-crown | 7 days in a row: a crown | 7 дней подряд: корона | 7 gün ardıcıl: tac
+= focus-running | Focus time. Keep going! | Фокус. Так держать! | Fokus vaxtıdır. Davam edin!
+= focus-ready | Pick a length and start | Выбери длину и начни | Müddəti seçin və başlayın

@@ -1,0 +1,74 @@
+// The globals: the theme, the input trace and the focus.
+
+// The theme, filled by the app from src/theme.rs (token names of mimi-1.2 tokens.css). No colour is written elsewhere,
+// except pure black or white shading with alpha.
+export global K {
+    /// Light clay with dark text.
+    in property <bool> light;
+    in property <color> ink;
+    in property <color> clay;
+    in property <color> raised;
+    in property <color> groove;
+    in property <color> lip;
+    in property <color> txt;
+    in property <color> dim;
+    in property <color> am;
+    in property <color> win;
+    in property <color> jelly-hi;
+    in property <color> jelly-lo;
+    in property <color> jelly-lip;
+    in property <color> sel-hi;
+    in property <color> am-hi;
+    in property <color> clay-hi;
+    in property <color> tile-hi;
+    in property <color> tile-hover;
+    in property <color> tile-press;
+    in property <color> slot-press;
+    in property <color> hover;
+    in property <color> switch-off;
+    in property <color> knob-off;
+    in property <color> red;
+    in property <color> bad;
+    in property <color> spotify;
+    in property <color> spotify-ink;
+    in property <color> led;
+    in property <color> knob-on;
+    in property <color> vknob;
+    in property <color> sw-ring;
+    /// Text and icons on the jelly accent.
+    in property <color> on-accent;
+    in property <color> fill;
+    in property <color> fill-hi;
+    in property <color> hair;
+    in property <color> hair-soft;
+    in property <color> slot-dash;
+    /// The dark panel behind the alarm red.
+    in property <color> alarm-back;
+    out property <brush> jelly: @linear-gradient(180deg, jelly-hi 0%, jelly-lo 100%);
+    out property <brush> sel: @linear-gradient(180deg, sel-hi 0%, jelly-hi 100%);
+}
+
+// What the pointer did to which control, for --log-input.
+export global Trace {
+    callback note(string);
+    public function clicked(name: string) {
+        root.note("clicked " + name);
+    }
+    public function pointer(name: string, kind: PointerEventKind) {
+        if kind == PointerEventKind.down { root.note("down " + name); }
+        else if kind == PointerEventKind.up { root.note("up " + name); }
+        else if kind == PointerEventKind.cancel { root.note("cancel " + name); }
+    }
+}
+
+// Which control has the focus, and where it is, so the list can scroll to it.
+export global Nav {
+    in-out property <string> focused;
+    in-out property <length> y;
+    in-out property <length> h;
+    in-out property <int> moved;
+    // A text field has the focus: Esc leaves it first.
+    in-out property <bool> in-field;
+    // The owner was typing when a ring took the panel: its Stop key must not take the keys (Space in a sentence).
+    in-out property <bool> was-typing;
+}

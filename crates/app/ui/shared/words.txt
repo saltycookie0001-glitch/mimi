@@ -1,0 +1,3 @@
+# Words that the shared parts and many panels use (global Tr). Format: see gen-words.ts.
+common.back_menu
+= not-ported | Not ported yet | Ещё не перенесено | Hələ köçürülməyib

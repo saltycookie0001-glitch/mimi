@@ -1,0 +1,443 @@
+// The Shelf of mimi-1.2 (shelf.ts, beam.ts): a note field, the pictures and files in a row, the notes under them,
+// and the phone link in their place. Logical px; the body height follows the data (ShelfData.body).
+import { Act } from "../shared/act.slint";
+import { K, Nav, Chip, Field } from "../shared/controls.slint";
+import { Header } from "../shared/header.slint";
+import { Reveal } from "../shared/reveal.slint";
+import { Depth } from "../shared/skin.slint";
+import { List } from "../shared/list.slint";
+import { Icon } from "../shared/icons.slint";
+import { ShelfData } from "shelf-data.slint";
+import { CardHostData } from "card-host.slint";
+import { PicCard, PicBar, NoteRow, Mini } from "shelf-parts.slint";
+import { ShelfWords } from "shelf.words.slint";
+export { ShelfData }
+
+/// A round key at an edge of the row: there are more pictures that way. Keys use Left and Right instead.
+component Edge inherits Rectangle {
+    in property <string> icon;
+    callback clicked();
+    width: 26px;
+    height: 26px;
+    border-radius: 13px;
+    background: touch.pressed ? K.am : touch.has-hover ? K.hover : K.raised;
+    drop-shadow-offset-y: 2px;
+    drop-shadow-blur: 3px;
+    drop-shadow-color: #00000070;
+    Depth { radius: 13px; }
+    Path {
+        x: 6px;
+        y: 6px;
+        width: 14px;
+        height: 14px;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        commands: root.icon;
+        stroke: touch.pressed ? K.on-accent : K.txt;
+        stroke-width: 1.8px;
+        fill: transparent;
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+/// The pictures side by side and, under them, the actions of the one that is picked. Three show whole and a part of
+/// the next. The wheel, the edge keys and the arrow keys move the row.
+component Gallery inherits Rectangle {
+    property <string> picked;
+    property <int> want: -1;
+    property <length> shift;
+    property <length> full: ShelfData.pics.length * 136px - 8px;
+    property <length> room: self.width - 8px;
+    property <length> least: min(0px, root.room - root.full);
+    // A removed card must not leave the row scrolled past its end.
+    property <length> at: clamp(root.shift, root.least, 0px);
+    // Nothing picked yet: the strip under the row is never empty, it has the actions of the first whole card.
+    property <int> first: clamp(ceil(-root.at / 136px - 0.1), 0, max(0, ShelfData.pics.length - 1));
+    function move-to(to: length) {
+        root.shift = clamp(to, root.least, 0px);
+    }
+    function show(i: int) {
+        root.shift = root.at;
+        if i * 136px + root.shift < 0 {
+            root.shift = -i * 136px;
+        } else if i * 136px + 128px + root.shift > root.room {
+            root.shift = root.room - 128px - i * 136px;
+        }
+    }
+    height: 134px;
+    Rectangle {
+        y: 0;
+        height: 96px;
+        clip: true;
+        TouchArea {
+            scroll-event(e) => {
+                root.move-to(root.at + e.delta-y + e.delta-x);
+                accept
+            }
+            clicked => { Act.empty-click(); }
+            for pic[i] in ShelfData.pics: PicCard {
+                x: 4px + i * 136px + root.at;
+                y: 4px;
+                pic: pic;
+                at: i + 1;
+                selected: (root.picked == "" ? i == root.first : root.picked == pic.id);
+                tab-stop: root.picked == pic.id || i == 0;
+                wanted: root.want == i;
+                pick => { root.picked = pic.id; }
+                removed => { root.picked = ""; }
+                reveal => { root.show(i); }
+                move(d) => {
+                    root.want = -1;
+                    root.want = clamp(i + d, 0, ShelfData.pics.length - 1);
+                }
+            }
+        }
+    }
+    if root.at < -1px: Edge {
+        x: 0;
+        y: 35px;
+        icon: "M 15 5 L 8 12 L 15 19";
+        clicked => { root.picked = ""; root.move-to(root.at + 272px); }
+    }
+    if root.at > root.least + 1px: Edge {
+        x: root.width - self.width;
+        y: 35px;
+        icon: "M 9 5 L 16 12 L 9 19";
+        clicked => { root.picked = ""; root.move-to(root.at - 272px); }
+    }
+    for pic[i] in ShelfData.pics: Rectangle {
+        x: 4px;
+        y: 96px;
+        width: root.room;
+        height: 38px;
+        if (root.picked == "" ? i == root.first : root.picked == pic.id): PicBar {
+            x: 0;
+            y: 0;
+            pic: pic;
+            at: i + 1;
+            aim: i * 136px + 64px + root.at;
+            room: root.room;
+            removed => { root.picked = ""; }
+        }
+    }
+}
+
+export component Shelf inherits Rectangle {
+    width: 470px;
+    height: 372px;
+    property <bool> pics: ShelfData.pics.length > 0;
+    property <bool> notes: ShelfData.notes.length > 0;
+    // A notice card lies where the pictures are (or, with none, the first notes): what it would cut is hidden whole. Hidden,
+    // not removed: the row keeps its place, and a hidden control takes no click, key or focus.
+    property <bool> covered: CardHostData.shown;
+    // With no pictures, the first y that the card and its fade (app.slint) leave clear.
+    property <length> clear: 118px + (CardHostData.keys.length > 0 ? 84px : 48px) + 40px;
+    // Slint takes the focus from a hidden control, and then no key reaches the window, also not Esc.
+    park := FocusScope {
+        // Under the face: inside the cut also while the body grows.
+        x: 235px;
+        y: 1px;
+        width: 1px;
+        height: 1px;
+        focus-on-click: false;
+        focus-on-tab-navigation: false;
+    }
+    changed covered => {
+        if self.covered && !ShelfData.beam && !Nav.in-field { park.focus(); }
+    }
+    Timer {
+        interval: 200ms;
+        running: true;
+        triggered => {
+            self.running = false;
+            ShelfData.shown();
+        }
+    }
+    Header { x: 0; y: 0; title: ShelfWords.home-shelf; }
+    if !ShelfData.beam: Chip {
+        opacity: Reveal.at(1);
+        x: 454px - self.width;
+        y: 14px;
+        height: 28px;
+        font-size: 12px;
+        pad: 12px;
+        text: ShelfWords.beam-from-phone;
+        clicked => { ShelfData.act("from-phone", ""); }
+    }
+    if !ShelfData.beam: Rectangle {
+        width: 100%;
+        height: 100%;
+        property <int> grabs: ShelfData.grab;
+        changed grabs => { note-field.focus(); }
+        note-field := Field {
+            opacity: Reveal.at(1);
+            x: 16px;
+            y: 56px;
+            width: 438px;
+            placeholder: ShelfWords.shelf-type-a-note-and-ph;
+            text <=> ShelfData.draft;
+            accepted => { ShelfData.add-note(self.text); }
+            property <string> typed: self.text;
+            changed typed => { ShelfData.typed(self.typed); }
+        }
+        Text {
+            opacity: Reveal.at(2);
+            x: 20px;
+            y: 92px;
+            width: (ShelfData.fix ? fix.x - 8px : 450px) - self.x;
+            height: 20px;
+            vertical-alignment: center;
+            text: ShelfData.status;
+            overflow: elide;
+            font-size: 11px;
+            font-weight: ShelfData.warn ? 800 : 600;
+            color: ShelfData.warn ? K.bad : K.dim;
+            accessible-role: text;
+            accessible-label: self.text;
+        }
+        fix := Mini {
+            visible: ShelfData.fix;
+            enabled: ShelfData.fix;
+            x: 454px - self.width;
+            y: 89px;
+            height: 24px;
+            text: ShelfWords.shelf-fix;
+            clicked => { ShelfData.act("fix", ""); }
+        }
+        if root.pics: Gallery {
+            visible: !root.covered;
+            opacity: Reveal.at(2);
+            x: 12px;
+            y: 112px;
+            width: 446px;
+        }
+        if !root.pics && !root.notes && !ShelfData.loading: Rectangle {
+            visible: !root.covered;
+            opacity: Reveal.at(2);
+            x: 16px;
+            y: 116px;
+            width: 438px;
+            height: 86px;
+            border-radius: 18px;
+            background: K.groove;
+            border-width: 1.5px;
+            border-color: K.slot-dash;
+            Depth { kind: 1; radius: 18px; }
+            Icon {
+                x: (parent.width - self.width) / 2;
+                y: 16px;
+                width: 28px;
+                height: 28px;
+                commands: "M 5 4 h 14 a 2 2 0 0 1 2 2 v 10 a 2 2 0 0 1 -2 2 H 5 a 2 2 0 0 1 -2 -2 V 6 a 2 2 0 0 1 2 -2 Z M 8 9.5 a 1.5 1.5 0 1 0 0.1 0 M 4 16 l 5 -4 l 4 3 l 3 -2 l 4 3 M 3 21 h 18";
+                stroke: K.am;
+            }
+            Text {
+                x: 12px;
+                y: 52px;
+                width: parent.width - 24px;
+                height: 24px;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                text: ShelfWords.shelf-empty-hint;
+                overflow: elide;
+                font-size: 12px;
+                font-weight: 700;
+                color: K.txt;
+            }
+        }
+        if root.notes: List {
+            opacity: Reveal.at(3);
+            x: 16px;
+            y: root.pics ? 250px : 116px;
+            width: 438px;
+            height: max(0px, ShelfData.body - self.y - 6px);
+            for note[i] in ShelfData.notes: NoteRow {
+                // Under the pictures the card does not reach the list. Whole rows only; none moves.
+                property <bool> under: root.covered && !root.pics && self.absolute-position.y < root.clear;
+                visible: !self.under;
+                // The wheel, or a taller card, can hide the row that has the focus: as below, Esc must go on.
+                changed under => { if self.under && !Nav.in-field { park.focus(); } }
+                note: note;
+                at: i + 1;
+            }
+        }
+    }
+    // ---- the phone link ----
+    if ShelfData.beam: Rectangle {
+        // At the top: a child with its own height is centred by default.
+        y: 0;
+        width: 100%;
+        height: 262px;
+        if ShelfData.pick.length > 0: VerticalLayout {
+            x: 16px;
+            y: 62px;
+            width: 438px;
+            height: self.preferred-height;
+            spacing: 8px;
+            Text {
+                text: ShelfWords.beam-pick;
+                font-size: 13px;
+                font-weight: 700;
+                color: K.txt;
+                wrap: word-wrap;
+            }
+            for name[i] in ShelfData.pick: HorizontalLayout {
+                alignment: start;
+                Chip {
+                    height: 30px;
+                    font-size: 12px;
+                    pad: 14px;
+                    text: name;
+                    clicked => { ShelfData.act("adapter", i); }
+                }
+            }
+            HorizontalLayout {
+                alignment: start;
+                Chip {
+                    height: 26px;
+                    text: ShelfWords.beam-close;
+                    clicked => { ShelfData.act("beam-stop", ""); }
+                }
+            }
+        }
+        if ShelfData.linked: Rectangle {
+            // White paper for the code, so that a phone camera reads it in every colour.
+            Rectangle {
+                x: 16px;
+                y: 58px;
+                width: 172px;
+                height: 172px;
+                border-radius: 14px;
+                background: white;
+                drop-shadow-offset-y: 3px;
+                drop-shadow-blur: 0px;
+                drop-shadow-color: K.lip;
+                Image {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    width: ShelfData.qr.width * 1px;
+                    height: ShelfData.qr.height * 1px;
+                    source: ShelfData.qr;
+                    image-rendering: pixelated;
+                    opacity: ShelfData.over ? 0.15 : 1;
+                    accessible-role: image;
+                    accessible-label: ShelfWords.beam-scan;
+                }
+            }
+            VerticalLayout {
+                x: 204px;
+                y: 56px;
+                width: 250px;
+                height: 146px;
+                spacing: 3px;
+                alignment: start;
+                Text {
+                    text: ShelfWords.beam-scan;
+                    font-size: 13px;
+                    font-weight: 800;
+                    color: K.txt;
+                    wrap: word-wrap;
+                }
+                Text {
+                    text: ShelfData.what;
+                    font-size: 11px;
+                    color: K.dim;
+                    overflow: elide;
+                }
+                Text {
+                    text: ShelfData.state;
+                    font-size: 14px;
+                    font-weight: 800;
+                    color: K.am;
+                    wrap: word-wrap;
+                    accessible-role: text;
+                    accessible-label: self.text;
+                }
+                if ShelfData.desk != "" && !ShelfData.firewall: Text {
+                    text: ShelfData.desk;
+                    font-size: 11px;
+                    color: K.dim;
+                    wrap: word-wrap;
+                }
+                if ShelfData.time != "": Text {
+                    text: ShelfData.time;
+                    font-size: 11px;
+                    font-weight: 700;
+                    color: K.txt;
+                }
+                if ShelfData.firewall: Text {
+                    text: ShelfWords.beam-firewall;
+                    font-size: 11px;
+                    font-weight: 700;
+                    color: K.am;
+                    wrap: word-wrap;
+                }
+                if ShelfData.url != "" && !ShelfData.firewall: Text {
+                    text: ShelfData.url;
+                    font-size: 10px;
+                    color: K.dim;
+                    wrap: char-wrap;
+                }
+            }
+            HorizontalLayout {
+                x: 204px;
+                y: 204px;
+                width: 250px;
+                height: 28px;
+                spacing: 8px;
+                alignment: start;
+                if !ShelfData.over: Chip {
+                    height: 28px;
+                    font-size: 12px;
+                    text: ShelfWords.beam-copy-link;
+                    clicked => { ShelfData.act("beam-copy", ""); }
+                }
+                Chip {
+                    height: 28px;
+                    font-size: 12px;
+                    pad: 14px;
+                    main: true;
+                    text: ShelfData.over ? ShelfWords.beam-close : ShelfWords.beam-stop;
+                    clicked => { ShelfData.act("beam-stop", ""); }
+                }
+            }
+        }
+        Text {
+            x: 20px;
+            y: 238px;
+            width: 430px;
+            height: 16px;
+            vertical-alignment: center;
+            // A short message (link copied, no network) takes the place of the standing note.
+            text: ShelfData.status != "" ? ShelfData.status : ShelfWords.beam-lan-only;
+            overflow: elide;
+            font-size: 11px;
+            color: ShelfData.warn ? K.bad : K.dim;
+        }
+    }
+    if ShelfData.drop && !ShelfData.beam: Rectangle {
+        x: 12px;
+        y: 52px;
+        width: 446px;
+        height: ShelfData.body - 60px;
+        border-radius: 20px;
+        border-width: 2px;
+        border-color: K.am;
+        background: K.win;
+        Text {
+            x: 16px;
+            width: parent.width - 32px;
+            height: 100%;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            text: ShelfWords.beam-drop;
+            wrap: word-wrap;
+            font-size: 14px;
+            font-weight: 800;
+            color: Colors.white.with-alpha(0.85);
+        }
+    }
+}

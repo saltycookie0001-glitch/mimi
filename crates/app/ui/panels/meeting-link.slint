@@ -1,0 +1,201 @@
+// Connect a calendar by its link (mimi-1.2 callink.ts): pick the service, three steps, the link.
+import { K, Chip, Field, Trace, RoundKey } from "../shared/controls.slint";
+import { Act } from "../shared/act.slint";
+import { Fonts } from "../shared/fonts.slint";
+import { Tr } from "../shared/i18n.slint";
+import { Header } from "../shared/header.slint";
+import { Reveal } from "../shared/reveal.slint";
+import { MeetingData } from "meeting-data.slint";
+import { MeetingWords } from "meeting.words.slint";
+
+/// A numbered line; a long one wraps.
+export component NumberLine inherits HorizontalLayout {
+    in property <int> number;
+    in property <string> text;
+    spacing: 10px;
+    VerticalLayout {
+        alignment: center;
+        Rectangle {
+            width: 22px;
+            height: 22px;
+            border-radius: 11px;
+            background: K.fill-hi;
+            Text {
+                width: 100%;
+                height: 100%;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                text: root.number;
+                font-size: 11px;
+                font-weight: 800;
+                color: K.am;
+            }
+        }
+    }
+    Text {
+        horizontal-stretch: 1;
+        min-width: 0px;
+        min-height: 34px;
+        vertical-alignment: center;
+        text: root.text;
+        font-size: 12px;
+        font-weight: 600;
+        color: K.txt;
+        wrap: word-wrap;
+    }
+    @children
+}
+
+export component MeetingPick inherits Rectangle {
+    property <[string]> names: ["Google", "Outlook", MeetingWords.cl-p-outlook-work, "iCloud", "Fastmail", "Proton", MeetingWords.cl-p-other];
+    Header {
+        x: 0;
+        y: 0;
+        title: MeetingWords.set-calendars;
+    }
+    for name[i] in root.names: Chip {
+        opacity: Reveal.at(2);
+        x: 16px + mod(i, 3) * 148px;
+        y: 60px + floor(i / 3) * 40px;
+        width: 142px;
+        height: 32px;
+        pad: 4px;
+        font-size: 13px;
+        text: name;
+        clicked => { MeetingData.pick-provider(i); }
+    }
+    Text {
+        opacity: Reveal.at(3);
+        x: 16px;
+        y: 180px;
+        width: 438px;
+        height: 34px;
+        vertical-alignment: center;
+        text: MeetingWords.cl-pick-hint;
+        font-size: 11px;
+        font-weight: 600;
+        color: K.dim;
+        wrap: word-wrap;
+        overflow: elide;
+    }
+}
+
+export component MeetingSteps inherits Rectangle {
+    // "Mimi stopped watching" shows after 3 minutes.
+    Timer {
+        interval: 10s;
+        running: true;
+        triggered => { MeetingData.tick(); }
+    }
+    // A service name can be long ("Outlook (work)"): it stays left of Mimi's head.
+    RoundKey {
+        opacity: Reveal.at(0);
+        x: 16px;
+        y: 12px;
+        label: Tr.common-back-menu;
+        clicked => { Act.back(); }
+    }
+    Text {
+        opacity: Reveal.at(0);
+        x: 56px;
+        y: 12px;
+        width: 132px;
+        height: 32px;
+        vertical-alignment: center;
+        text: MeetingData.provider;
+        font-family: Fonts.serif;
+        font-size: MeetingData.provider.character-count > 10 ? 14px : 20px;
+        font-weight: 800;
+        color: K.txt;
+        wrap: word-wrap;
+        overflow: elide;
+    }
+    VerticalLayout {
+        x: 16px;
+        y: 56px;
+        width: 438px;
+        height: 252px;
+        alignment: start;
+        spacing: 6px;
+        for word[i] in MeetingData.steps: NumberLine {
+            number: i + 1;
+            text: word;
+        }
+        HorizontalLayout {
+            spacing: 10px;
+            if MeetingData.can-open: VerticalLayout {
+                alignment: center;
+                Chip { height: 28px; pad: 14px; font-size: 12px; main: true; text: MeetingWords.cl-open; clicked => { MeetingData.open-provider(); } }
+            }
+            Text {
+                horizontal-stretch: 1;
+                min-width: 0px;
+                min-height: 30px;
+                vertical-alignment: center;
+                text: MeetingData.note;
+                font-size: 11px;
+                color: K.dim;
+                wrap: word-wrap;
+            }
+        }
+        if MeetingData.show-paste: Field {
+            placeholder: MeetingWords.cl-paste-ph;
+            text <=> MeetingData.link-text;
+            accepted => { MeetingData.paste(); }
+            changed text => { MeetingData.link-typed(); }
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            Rectangle {
+                horizontal-stretch: 1;
+                min-width: 0px;
+                // "Connected" with the clipboard lines is longer, and no paste field is above it then.
+                height: MeetingData.show-paste ? 44px : 72px;
+                Text {
+                    width: 100%;
+                    height: 100%;
+                    vertical-alignment: center;
+                    text: MeetingData.link-msg;
+                    font-size: 11px;
+                    font-weight: 700;
+                    color: MeetingData.link-bad ? K.bad : MeetingData.paused ? K.am : K.txt;
+                    wrap: word-wrap;
+                    overflow: elide;
+                }
+                // "Paused. Click here to look again."
+                if MeetingData.paused: again := FocusScope {
+                    accessible-role: button;
+                    accessible-label: MeetingData.link-msg;
+                    accessible-action-default => { MeetingData.look-again(); }
+                    key-pressed(event) => {
+                        if event.text == " " || event.text == Key.Return {
+                            MeetingData.look-again();
+                            return accept;
+                        }
+                        reject
+                    }
+                    Rectangle {
+                        border-radius: 8px;
+                        border-width: again.has-focus ? 2px : 0px;
+                        border-color: K.am;
+                    }
+                    TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            Trace.clicked("look again");
+                            MeetingData.look-again();
+                        }
+                    }
+                }
+            }
+            if MeetingData.show-no: VerticalLayout {
+                alignment: center;
+                Chip { height: 28px; pad: 12px; font-size: 12px; text: MeetingWords.cl-no; clicked => { MeetingData.link-no(); } }
+            }
+            if MeetingData.show-yes: VerticalLayout {
+                alignment: center;
+                Chip { height: 28px; pad: 16px; font-size: 12px; main: true; text: MeetingData.yes-text; clicked => { MeetingData.link-yes(); } }
+            }
+        }
+    }
+}

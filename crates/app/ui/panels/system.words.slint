@@ -1,0 +1,15 @@
+// Made by gen-words.ts from system.txt. Do not edit.
+import { Tr } from "../shared/i18n.slint";
+export global SystemWords {
+    out property <string> home-system: Tr.lang == 1 ? "Система" : Tr.lang == 2 ? "Sistem" : "System";
+    out property <string> sys-cpu: Tr.lang == 1 ? "ЦП" : Tr.lang == 2 ? "CPU" : "CPU";
+    out property <string> sys-memory: Tr.lang == 1 ? "Память" : Tr.lang == 2 ? "Yaddaş" : "Memory";
+    out property <string> sys-down: Tr.lang == 1 ? "Загрузка" : Tr.lang == 2 ? "Endirmə" : "Download";
+    out property <string> sys-up: Tr.lang == 1 ? "Отдача" : Tr.lang == 2 ? "Yükləmə" : "Upload";
+    out property <string> sys-disk: Tr.lang == 1 ? "Диск" : Tr.lang == 2 ? "Disk" : "Disk";
+    out property <string> sys-gpu: Tr.lang == 1 ? "Видеокарта" : Tr.lang == 2 ? "GPU" : "GPU";
+    out property <string> sys-kbs: Tr.lang == 1 ? "КБ/с" : Tr.lang == 2 ? "KB/san" : "KB/s";
+    out property <string> sys-mbs: Tr.lang == 1 ? "МБ/с" : Tr.lang == 2 ? "MB/san" : "MB/s";
+    out property <string> sys-gb: Tr.lang == 1 ? "ГБ" : Tr.lang == 2 ? "GB" : "GB";
+    out property <string> sys-chart-aria: Tr.lang == 1 ? "Нагрузка ЦП за последние 60 секунд" : Tr.lang == 2 ? "Son 60 saniyədə CPU yükü" : "CPU load, last 60 seconds";
+}

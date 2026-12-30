@@ -1,0 +1,33 @@
+[package]
+name = "mimi-core"
+# Kept equal to the Tauri app: the User-Agent carries it.
+version = "1.1.0"
+edition = "2024"
+publish = false
+
+[features]
+# Keeps the MIMI_* environment test hooks in a release build. Never ship with it.
+testhooks = []
+# Credentials in memory instead of Windows Credential Manager, for the tests of a host (mimi-app dev-dependency).
+fake-creds = []
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] } # event payloads keep the field order, as the app's emit does
+sha2 = "0.11.3"
+getrandom = "0.4.4"
+reqwest = { version = "0.13.5", default-features = false, features = ["json", "form", "native-tls", "blocking"] }
+chrono = { version = "0.4.46", default-features = false, features = ["clock", "std"] }
+chrono-tz = "0.10.4"
+regex = "1" # the task parser of todo_parse.rs. Cargo.lock had it only for build scripts (bindgen, skia-bindings): in the shipped exe it is new
+url = "2" # already in the tree through reqwest; calendar.rs checks the host type
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp", "tiff", "ico", "avif"] }
+pdf-writer = "0.16"
+miniz_oxide = "0.8" # already in the tree through png; packs the picture inside a PDF
+qrcode = { version = "0.14", default-features = false, features = ["svg"] }
+tokio = { version = "1", features = ["rt-multi-thread", "sync"] }
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.101", features = ["Media_Control", "Foundation", "Storage_Streams", "Win32_System_WinRT", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_Variant", "Win32_Media_Audio", "Win32_Media_Audio_Endpoints", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "Win32_Graphics_Gdi", "Win32_Devices_DeviceAndDriverInstallation", "Win32_Devices_Properties", "Networking_Connectivity", "Media_Ocr", "Devices_Geolocation", "Graphics_Imaging", "Globalization", "Foundation_Collections"] }
+w62 = { package = "windows", version = "0.62", features = ["Win32_Foundation", "Win32_System_Com", "Win32_System_Ole", "Win32_System_Registry", "Win32_System_SystemServices", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "Win32_System_DataExchange", "Win32_System_Memory", "Win32_Storage_FileSystem", "Win32_System_Threading", "Win32_UI_Input_KeyboardAndMouse", "Win32_System_SystemInformation", "Win32_Security_Credentials", "Win32_UI_Accessibility", "Win32_Graphics_Dwm", "Win32_Globalization", "Win32_NetworkManagement_IpHelper", "Win32_NetworkManagement_Ndis", "Win32_Networking_WinSock", "Win32_System_Performance"] }
+windows-core = "0.62"
