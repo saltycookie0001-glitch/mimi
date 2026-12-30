@@ -81,6 +81,8 @@ fn made_up() -> Option<State> {
         "available" => Stage::Idle,
         "checking" => Stage::Checking,
         "latest" => Stage::Latest,
+        "saving" => Stage::Saving,
+        "fail-check" => Stage::NoAnswer(Fault::Network),
         "down" => Stage::Downloading(62),
         "unknown" => Stage::Downloading(-1),
         "inst" => Stage::Installing,
