@@ -71,9 +71,12 @@ fn test_signal(n: usize, (x, y): (i32, i32)) -> Option<Sig> {
 const CLASS: PCWSTR = w!("MimiNativeDevBody");
 const HIT_CLASS: PCWSTR = w!("MimiNativeDevHit");
 
+/// The screen point, the y in the window and the time of a press.
+type Press = ((i32, i32), i32, Instant);
+
 thread_local! {
-    /// Where the left button went down on the hit window (client px) and when.
-    static PRESS: Cell<Option<(i32, i32, Instant)>> = const { Cell::new(None) };
+    /// Where the left button went down (screen px, and the y in the hit window) and when.
+    static PRESS: Cell<Option<Press>> = const { Cell::new(None) };
     /// The cursor is on the hit window (only followed while tucked).
     static OVER: Cell<bool> = const { Cell::new(false) };
 }
@@ -241,15 +244,20 @@ pub fn monitor() -> Result<(i32, i32, i32, f32)> {
 /// Where a canvas of this logical size goes: the top edge of the primary monitor, its centre `offset` logical px
 /// right of the screen centre.
 pub fn place(offset: f32, canvas: (f32, f32)) -> Result<Layout> {
-    let (left, top, width, scale) = monitor()?;
+    let mut layout = placed(monitor()?, offset, canvas);
+    if OFF_SCREEN.load(Relaxed) {
+        layout.x += 20_000;
+    }
+    Ok(layout)
+}
+
+/// `place` on a given monitor.
+pub fn placed((left, top, width, scale): (i32, i32, i32, f32), offset: f32, canvas: (f32, f32)) -> Layout {
     let px = |v: f32| (v * scale).round() as i32;
     let (w, h) = (px(canvas.0), px(canvas.1));
     let centre = left + width / 2 + px(offset);
-    let mut x = (centre - w / 2).clamp(left, (left + width - w).max(left));
-    if OFF_SCREEN.load(Relaxed) {
-        x += 20_000;
-    }
-    Ok(Layout { x, y: top, w, h, scale, canvas_w: canvas.0 })
+    let x = (centre - w / 2).clamp(left, (left + width - w).max(left));
+    Layout { x, y: top, w, h, scale, canvas_w: canvas.0 }
 }
 
 /// The Windows setting "Animation effects".
@@ -295,6 +303,14 @@ fn button_down(lparam: LPARAM) -> bool {
     }
 }
 
+/// A point of this window in screen px.
+fn on_screen(hwnd: HWND, (x, y): (i32, i32)) -> (i32, i32) {
+    let mut p = POINT { x, y };
+    // SAFETY: a valid point of our own window.
+    let _ = unsafe { ClientToScreen(hwnd, &mut p) };
+    (p.x, p.y)
+}
+
 unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     // SAFETY (all calls below): our own window, on its thread.
     match msg {
@@ -302,7 +318,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
         // As in gesture.ts: a click is a release less than 10 px from the press.
         WM_LBUTTONDOWN => {
             let (x, y) = point(lparam);
-            PRESS.set(Some((x, y, Instant::now())));
+            PRESS.set(Some((on_screen(hwnd, (x, y)), y, Instant::now())));
             unsafe { SetCapture(hwnd) };
             note!("pet down {:?}", point(lparam));
             return LRESULT(0);
@@ -311,10 +327,12 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
             // Take the press first: ReleaseCapture sends WM_CAPTURECHANGED at once.
             let press = PRESS.take();
             let _ = unsafe { ReleaseCapture() };
-            if let Some((x0, y0, at)) = press {
+            if let Some(((x0, y1), y0, at)) = press {
                 let (x, y) = point(lparam);
                 let limit = 10.0 * unsafe { GetDpiForWindow(hwnd) } as f64 / 96.0;
-                let moved = f64::from(x - x0).hypot(f64::from(y - y0));
+                // Screen points: a strip that comes or goes under a still mouse moves the window, not the mouse.
+                let (sx, sy) = on_screen(hwnd, (x, y));
+                let moved = f64::from(sx - x0).hypot(f64::from(sy - y1));
                 note!("pet up moved={moved:.1}");
                 // A click on the tucked line does nothing (gesture.ts).
                 if TUCKED.load(Relaxed) {
