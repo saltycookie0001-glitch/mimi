@@ -51,6 +51,9 @@ ring.snooze_5_min
 ring.late
 = new-title | New alarm | Новый будильник | Yeni zəngli saat
 = save-failed | Not saved. Mimi keeps trying. | Не сохранено. Mimi пробует снова. | Yadda saxlanmadı. Mimi təkrar cəhd edir.
+# The cards of the two stores that lose the most: they say which one.
+= save-alarm | Alarms are not saved. Mimi keeps trying. | Будильники не сохранены. Mimi пробует снова. | Zənglər yadda saxlanmadı. Mimi təkrar cəhd edir.
+= save-shelf | The shelf is not saved. Mimi keeps trying. | Полка не сохранена. Mimi пробует снова. | Rəf yadda saxlanmadı. Mimi təkrar cəhd edir.
 = gone | That alarm is gone. | Этот будильник удалён. | Bu zəng silinib.
 = refused | This alarm cannot be changed. | Этот будильник нельзя изменить. | Bu zəngi dəyişmək olmaz.
 = wd0 | Sun | вс | Baz

@@ -270,18 +270,28 @@ pub fn event(name: &str, value: &Value) {
         }
         // A save that failed while Mimi was closed (a ring ended, a held file) is said too. So are the other stores
         // of the core, which have no panel of their own to say it.
-        "alarm-save" | "focus-save" | "grow-save" | "stats-save" | "spotify-save" | "todo-save" => STATE.with_borrow_mut(|s| {
+        "alarm-save" | "focus-save" | "grow-save" | "stats-save" | "spotify-save" | "todo-save" | "shelf-save" => STATE.with_borrow_mut(|s| {
             // The alarm list may be saved again before its event arrives here.
             let ok = value["ok"] != false || (name == "alarm-save" && !alarms::unsaved());
-            if note_save(&mut s.failing, name, ok) {
-                post(s, "unsaved".to_owned(), Notice { kind: Kind::Unsaved, label: String::new(), at: 0 });
-            } else {
-                drop_card(s, "unsaved");
+            let id = format!("unsaved:{name}");
+            match save_card(&mut s.failing, name, ok) {
+                // The label is the store: the card words it and lives while that store fails.
+                Some(true) => post(s, id, Notice { kind: Kind::Unsaved, label: name.to_owned(), at: 0 }),
+                Some(false) => drop_card(s, &id),
+                None => {}
             }
         }),
         "alarm-damaged" => STATE.with_borrow_mut(|s| post(s, "damaged".to_owned(), Notice { kind: Kind::Damaged, label: String::new(), at: 0 })),
         _ => {}
     }
+}
+
+/// What a save event does to that store's card. Some(true): show it. Some(false): take it away.
+pub fn save_card(failing: &mut Vec<String>, store: &str, ok: bool) -> Option<bool> {
+    let new = !failing.iter().any(|f| f == store);
+    note_save(failing, store, ok);
+    // A store that still cannot save was said already: each try that fails must not bring the card back.
+    if ok { Some(false) } else { new.then_some(true) }
 }
 
 /// Keeps which stores could not save; true while one of them still cannot.

@@ -49,6 +49,16 @@ fn an_old_stopped_card_is_dropped_and_a_missed_one_is_not() {
 }
 
 #[test]
+fn a_save_problem_is_said_once_and_each_store_has_its_own_card() {
+    let mut failing = Vec::new();
+    assert_eq!(alarm_actions::save_card(&mut failing, "alarm-save", false), Some(true));
+    assert_eq!(alarm_actions::save_card(&mut failing, "alarm-save", false), None, "a change that fails again is not a new problem");
+    assert_eq!(alarm_actions::save_card(&mut failing, "shelf-save", false), Some(true), "another store is");
+    assert_eq!(alarm_actions::save_card(&mut failing, "alarm-save", true), Some(false), "its card goes, the shelf's stays");
+    assert_eq!(alarm_actions::save_card(&mut failing, "alarm-save", false), Some(true), "a new problem");
+}
+
+#[test]
 fn one_store_that_saves_again_does_not_hide_another_that_cannot() {
     let mut failing = Vec::new();
     assert!(alarm_actions::note_save(&mut failing, "focus-save", false));
