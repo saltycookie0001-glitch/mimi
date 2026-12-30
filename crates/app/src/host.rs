@@ -98,8 +98,15 @@ fn desktop() -> String {
 
 /// The tray picture of mimi-1.2 (its 32 px icon).
 fn icon() -> Result<Icon, String> {
-    let picture = image::load_from_memory(include_bytes!("../assets/tray.png")).map_err(|e| e.to_string())?.to_rgba8();
-    Ok(Icon { width: picture.width(), height: picture.height(), rgba: picture.into_raw() })
+    let mut picture = image::load_from_memory(include_bytes!("../assets/tray.png")).map_err(|e| e.to_string())?.to_rgba8();
+    // The trial's mark, so that its icon is not taken for that of the installed Mimi: an orange corner.
+    let (w, h) = picture.dimensions();
+    for y in h * 9 / 16..h {
+        for x in w * 9 / 16..w {
+            picture.put_pixel(x, y, image::Rgba([255, 120, 0, 255]));
+        }
+    }
+    Ok(Icon { width: w, height: h, rgba: picture.into_raw() })
 }
 
 fn tray(model: Model) -> Result<Tray, String> {
@@ -139,7 +146,7 @@ fn hotkeys() -> Option<Arc<Hotkeys>> {
     // Each on its own: a key that the installed Mimi holds is logged once and left to it.
     for key in hotkey::MAIN {
         if !keys.register(key) {
-            note!("hotkey {key:?} is not available: another program holds it");
+            crate::log::keep!("hotkey {key:?} is not available: another program holds it");
         }
     }
     Some(Arc::new(keys))
@@ -153,7 +160,7 @@ pub fn keys() -> Option<Arc<dyn hotkey::Keys>> {
 /// On the UI thread, after the pet's window exists. `window` is that window.
 pub fn start(window: usize, glance: bool, model: Model) {
     note!("host parts fake={}", fake());
-    let tray = tray(model).inspect_err(|e| note!("no tray icon: {e}")).ok();
+    let tray = tray(model).inspect_err(|_| crate::log::keep!("no tray icon")).ok();
     let keys = hotkeys();
     let watch = fullscreen::watch(window as isize, |cover| {
         // A look that was under way when a test took over must not undo its cover.

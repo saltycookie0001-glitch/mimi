@@ -17,7 +17,8 @@ const WM_TRAY: u32 = WM_APP + 1;
 /// Tries to add the icon again after a failed add (Explorer is busy at sign-in).
 const RETRY: usize = 1;
 const RETRY_MS: u32 = 2000;
-const TIP: &str = "Mimi";
+/// The trial runs beside the installed Mimi, whose tip is "Mimi". The release says "Mimi" again.
+const TIP: &str = "Mimi Rust trial";
 
 /// The Shell_NotifyIconW call, so that tests never add a real icon.
 pub type Notify = Arc<dyn Fn(NOTIFY_ICON_MESSAGE, &NOTIFYICONDATAW) -> bool + Send + Sync>;
@@ -255,7 +256,7 @@ mod tests {
         unsafe { SendMessageW(HWND(tray.hwnd as *mut _), RegisterWindowMessageW(w!("TaskbarCreated")), None, None) };
         drop(tray);
         let log = log.lock().unwrap();
-        assert_eq!(*log, [(NIM_ADD, "Mimi".to_string()), (NIM_ADD, "Mimi".to_string()), (NIM_DELETE, "Mimi".to_string())]);
+        assert_eq!(*log, [(NIM_ADD, TIP.to_string()), (NIM_ADD, TIP.to_string()), (NIM_DELETE, TIP.to_string())]);
     }
 
     #[test]

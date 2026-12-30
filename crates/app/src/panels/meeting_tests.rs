@@ -249,7 +249,7 @@ fn the_time_zone_of_the_pc_has_an_iana_name() {
 #[test]
 fn the_dev_build_keeps_its_own_calendar_logins() {
     use crate::backend::{CALENDAR_SPACE, FOLDER};
-    assert_eq!(CALENDAR_SPACE, if FOLDER.ends_with("native-dev") { "mimi-dev." } else { "" });
+    assert_eq!(CALENDAR_SPACE, if FOLDER.ends_with("rust-trial") { "mimi-trial." } else { "" });
     assert!(!CALENDAR_SPACE.starts_with("mimi."));
 }
 

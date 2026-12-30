@@ -56,9 +56,16 @@ fn main() {
         eprintln!("mimi-native runs already");
         std::process::exit(2);
     }
+    if let Some(data) = std::env::var_os("APPDATA") {
+        log::keep_in(&std::path::Path::new(&data).join(backend::FOLDER));
+        log::keep_panics();
+    }
+    log::keep!("start {}", backend::VERSION);
     if let Err(e) = run(args) {
         eprintln!("mimi-native: {e}");
         log::line(format_args!("error: {e}"));
+        // The text of an error may name a file: the run log gets the fact only.
+        log::keep!("stopped by an error");
         std::process::exit(3);
     }
 }
@@ -99,7 +106,7 @@ fn run(args: args::Args) -> Result<(), Box<dyn std::error::Error>> {
     )?;
     let _drivers = drivers(&args);
     slint::run_event_loop_until_quit()?;
-    log::line(format_args!("quit"));
+    log::keep!("quit");
     island::shutdown();
     Ok(())
 }

@@ -1,4 +1,4 @@
-//! The seam to mimi-core, in the native-dev data folder only (never the installed Mimi's). Language, weather and the
+//! The seam to mimi-core, in the trial's own data folders only (never the installed Mimi's). Language, weather and the
 //! to-do list are connected here; alarms and audio by their panel, calendars by the meeting panel. Core events come
 //! on its dispatcher thread and are queued to the UI thread.
 
@@ -18,10 +18,10 @@ use windows::Win32::System::Threading::{GetCurrentProcess, TerminateProcess};
 const EXIT_LIMIT: Duration = Duration::from_millis(4500);
 /// The same when Windows shuts down: it gives about 5 s, then ends the process.
 const SESSION_LIMIT: Duration = Duration::from_millis(3500);
-pub(crate) const FOLDER: &str = "com.mimi.island.native-dev";
+pub(crate) const FOLDER: &str = "com.mimi.island.rust-trial";
 /// The prefix of this build's calendar logins in Credential Manager. The dev build keeps its own, so that it never
 /// reads or removes those of the installed Mimi ("mimi.google.*", "mimi.calendar.*"). The release sets "".
-pub(crate) const CALENDAR_SPACE: &str = "mimi-dev.";
+pub(crate) const CALENDAR_SPACE: &str = "mimi-trial.";
 /// The updater is on in a release that sets this to its product version (x.y.z, above the last Tauri release).
 /// None: Mimi never asks GitHub and never installs. A debug build and a copy that is not installed stay off anyway.
 pub(crate) const UPDATES: Option<&str> = None;
@@ -45,13 +45,22 @@ pub struct Glance {
 pub struct Backend {
     /// The data folder and the event sink: what the core's functions take.
     pub dir: PathBuf,
+    pub local: PathBuf,
     pub emit: Emit,
     /// One bit for each setting whose last save failed (Pref).
     failed: Cell<u8>,
 }
 
+/// The data folder (roaming) and the folder for bulky files (local), as mimi-1.2 has them: its shelf pictures are in
+/// the local one. Without LOCALAPPDATA both are the first.
+fn folders(roaming: Option<std::ffi::OsString>, local: Option<std::ffi::OsString>) -> Option<(PathBuf, PathBuf)> {
+    let dir = PathBuf::from(roaming?).join(FOLDER);
+    let local = local.map_or_else(|| dir.clone(), |l| PathBuf::from(l).join(FOLDER));
+    Some((dir, local))
+}
+
 /// The settings that are written to disk.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub enum Pref {
     Theme,
     Lang,
@@ -65,7 +74,7 @@ pub enum Pref {
 impl Backend {
     /// `window` is Mimi's own window (the core asks whether another one is full screen).
     pub fn start(window: usize) -> Result<Self, Box<dyn std::error::Error>> {
-        let dir = PathBuf::from(std::env::var_os("APPDATA").ok_or("APPDATA is not set")?).join(FOLDER);
+        let (dir, local) = folders(std::env::var_os("APPDATA"), std::env::var_os("LOCALAPPDATA")).ok_or("APPDATA is not set")?;
         std::fs::create_dir_all(&dir)?;
         // Before anything of the core can look for a login. A made-up run gets names that hold nothing.
         mimi_core::ask::cred::set_calendar_space(if crate::panels::meeting::is_fake() { "mimi-test." } else { CALENDAR_SPACE });
@@ -84,7 +93,7 @@ impl Backend {
         system::set_window(window);
         todo::spawn(&dir, &emit);
         weather::spawn(&dir, &emit);
-        Ok(Self { dir, emit, failed: Cell::new(0) })
+        Ok(Self { dir, local, emit, failed: Cell::new(0) })
     }
 
     /// The saved language choice: 0 auto, 1 EN, 2 RU, 3 AZ.
@@ -100,6 +109,9 @@ impl Backend {
 
     /// Remembers how the last save of this setting went; Settings says when one failed.
     pub fn saved(&self, pref: Pref, ok: bool) {
+        if !ok {
+            crate::log::keep!("save failed: {pref:?}");
+        }
         let bit = 1 << pref as u8;
         self.failed.set(if ok { self.failed.get() & !bit } else { self.failed.get() | bit });
     }
@@ -211,6 +223,7 @@ fn once(done: &AtomicBool, work: impl FnOnce()) {
 /// volume, then the end. Called from the window procedure on the UI thread; it takes nothing from the island.
 pub fn end_session() {
     once(&STOPPED, || {
+        crate::log::keep!("Windows ends the session");
         let until = Instant::now() + SESSION_LIMIT;
         save_all(until);
         quiet(until);
@@ -335,7 +348,7 @@ mod tests {
         for name in ["theme", "lang"] {
             std::fs::create_dir_all(dir.join(name)).unwrap();
         }
-        let b = Backend { dir: dir.clone(), emit: Arc::new(|_, _| {}), failed: Cell::new(0) };
+        let b = Backend { dir: dir.clone(), local: dir.clone(), emit: Arc::new(|_, _| {}), failed: Cell::new(0) };
         assert!(!b.unsaved());
         b.save_theme("mint");
         assert!(b.unsaved(), "theme");
@@ -355,7 +368,7 @@ mod tests {
     fn the_break_switch_is_off_until_it_is_saved_on() {
         let dir = std::env::temp_dir().join(format!("mimi-breaks-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let b = Backend { dir: dir.clone(), emit: Arc::new(|_, _| {}), failed: Cell::new(0) };
+        let b = Backend { dir: dir.clone(), local: dir.clone(), emit: Arc::new(|_, _| {}), failed: Cell::new(0) };
         assert!(!b.saved_breaks());
         b.save_breaks(true);
         assert!(b.saved_breaks() && !b.unsaved());
@@ -379,5 +392,13 @@ mod tests {
         let day: Vec<i32> = [0, 2, 3, 45, 61, 80, 75, 86, 95].iter().map(|c| icon(*c, true)).collect();
         assert_eq!(day, [0, 2, 3, 4, 5, 5, 6, 6, 7]);
         assert_eq!(icon(0, false), 1);
+    }
+
+    #[test]
+    fn the_trial_has_its_own_folders_and_the_shelf_the_local_one() {
+        let (dir, local) = folders(Some("roaming".into()), Some("local".into())).unwrap();
+        assert_eq!((dir, local), (PathBuf::from("roaming").join(FOLDER), PathBuf::from("local").join(FOLDER)));
+        assert!(FOLDER.ends_with("rust-trial") && CALENDAR_SPACE == "mimi-trial.");
+        assert_eq!(folders(None, None), None);
     }
 }

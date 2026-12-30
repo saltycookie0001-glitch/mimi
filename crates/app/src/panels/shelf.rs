@@ -96,8 +96,8 @@ fn with<R>(work: impl FnOnce(&mut State) -> R) -> R {
 fn start(backend: &Backend) {
     let env = std::env::var("MIMI_SHELF_WATCH").is_ok_and(|v| v == "1");
     let watch = wanted(work::testing(), backend.saved_shelf_watch(), env);
-    // ponytail: the pictures stay in the dev data folder. A release build takes the local app folder, as 1.2 did.
-    work::start(backend.dir.clone(), backend.dir.clone(), backend.emit.clone(), watch);
+    // The pictures are bulky: the local app folder, as 1.2 had them.
+    work::start(backend.dir.clone(), backend.local.clone(), backend.emit.clone(), watch);
 }
 
 /// Whether the watchers run. Never in a test run. Off until the owner switches it on: the installed Mimi adopts snips
