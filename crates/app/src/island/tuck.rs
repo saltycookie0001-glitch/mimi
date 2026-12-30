@@ -6,7 +6,7 @@ use super::{Island, alarm_on};
 use crate::events::{self, Ev};
 use crate::host::{self, Sig};
 use crate::log::note;
-use crate::motion::{CLOSED_CANVAS, Shape, TUCKED, TUCKED_HOVER};
+use crate::motion::{Shape, TUCKED, TUCKED_HOVER, canvas};
 use crate::panels as table;
 use crate::{notice, win};
 use slint::{Timer, TimerMode};
@@ -17,6 +17,12 @@ use std::time::Duration;
 const LEAVE: Duration = Duration::from_millis(450);
 /// The cursor takes the line this far around it, logical px (main.ts checkHover).
 const CATCH: f32 = 8.0;
+
+/// The window that the click window is centred in: that of the picture at rest. Near a screen edge a narrower one
+/// would be clamped to another place.
+fn hit_canvas(rest: Shape) -> (f32, f32) {
+    canvas(rest)
+}
 
 #[derive(Default)]
 pub(super) struct Tuck {
@@ -43,8 +49,8 @@ impl Island {
         if self.tuck.on {
             (body.w, body.h) = (body.w + 2.0 * CATCH, body.h + CATCH);
         }
-        match win::place(self.offset, CLOSED_CANVAS) {
-            Ok(closed) => self.windows.show_hit(closed, body),
+        match win::place(self.offset, hit_canvas(self.rest_shape())) {
+            Ok(picture) => self.windows.show_hit(picture, body),
             Err(e) => note!("place failed: {e}"),
         }
     }
@@ -133,6 +139,27 @@ impl Island {
     pub(super) fn unhover(&mut self) {
         if std::mem::take(&mut self.tuck.hover) {
             self.settle();
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::motion::{CLOSED, STRIP};
+
+    #[test]
+    fn the_click_window_lies_over_the_body_also_at_the_screen_edges() {
+        for scale in [1.0f32, 1.25, 1.5, 2.0] {
+            for offset in [-2000.0, -900.0, -500.0, 0.0, 500.0, 900.0, 2000.0] {
+                for rest in [CLOSED, STRIP, TUCKED, TUCKED_HOVER] {
+                    let at = |c| {
+                        let l = win::placed((0, 0, 1920, scale), offset, c);
+                        l.x + (l.w - (rest.w * scale).round() as i32) / 2
+                    };
+                    assert_eq!(at(hit_canvas(rest)), at(canvas(rest)), "{scale} {offset} {}", rest.w);
+                }
+            }
         }
     }
 }
