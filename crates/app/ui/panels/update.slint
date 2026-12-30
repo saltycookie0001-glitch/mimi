@@ -1,0 +1,259 @@
+// The update panel (mimi-1.2: update-view.ts, update.css): Mimi holds a bowl of glaze that fills as the download
+// goes. Under the face: the bowl, one title, one line, the keys. 470 x 318 logical px. All words come from update.rs.
+import { Act } from "../shared/act.slint";
+import { Fonts } from "../shared/fonts.slint";
+import { Tr } from "../shared/i18n.slint";
+import { K, Chip, RoundKey } from "../shared/controls.slint";
+import { Depth } from "../shared/skin.slint";
+import { Reveal } from "../shared/reveal.slint";
+import { UpdateWords } from "update.words.slint";
+
+export global UpdateData {
+    /// "Mimi 1.3.0"; the new version when one is found.
+    in property <string> chip;
+    /// The chip names a newer version: it carries the arrow.
+    in property <bool> fresh;
+    in property <image> bowl;
+    /// Where the glaze stands in the bowl, from its top (the image is 160 px).
+    in property <length> surface;
+    /// 0 percent, 1 arrow, 2 box, 3 check, 4 bang, 5 dots.
+    in property <int> sign;
+    in property <string> percent;
+    in property <bool> red;
+    in property <string> title;
+    in property <string> sub;
+    /// The sub line is a fault.
+    in property <bool> bad;
+    /// The keys, the main one first: names for act() and their words.
+    in property <[string]> keys;
+    in property <[string]> captions;
+    in property <string> pct-aria;
+    callback act(string);
+
+    out property <string> w-updates: UpdateWords.set-updates;
+    out property <string> w-up-auto: UpdateWords.set-up-auto;
+    out property <string> w-checking: UpdateWords.set-checking;
+    out property <string> w-up-to-date: UpdateWords.set-up-to-date;
+    out property <string> w-up-ready: UpdateWords.set-up-ready;
+    out property <string> w-up-failed: UpdateWords.set-up-failed;
+    out property <string> w-install: UpdateWords.set-install;
+    out property <string> w-check: UpdateWords.set-check;
+    out property <string> w-show: UpdateWords.set-show;
+    out property <string> w-title-down: UpdateWords.upd-title-down;
+    out property <string> w-title-inst: UpdateWords.upd-title-inst;
+    out property <string> w-title-done: UpdateWords.upd-title-done;
+    out property <string> w-title-fail: UpdateWords.upd-title-fail;
+    out property <string> w-sub-down: UpdateWords.upd-sub-down;
+    out property <string> w-sub-inst: UpdateWords.upd-sub-inst;
+    out property <string> w-sub-done: UpdateWords.upd-sub-done;
+    out property <string> w-sub-start: UpdateWords.upd-sub-start;
+    out property <string> w-f-network: UpdateWords.upd-f-network;
+    out property <string> w-f-unavailable: UpdateWords.upd-f-unavailable;
+    out property <string> w-f-signature: UpdateWords.upd-f-signature;
+    out property <string> w-f-installer: UpdateWords.upd-f-installer;
+    out property <string> w-f-open: UpdateWords.upd-f-open;
+    out property <string> w-f-other: UpdateWords.upd-f-other;
+    out property <string> w-f-save: UpdateWords.upd-f-save;
+    out property <string> w-retry: UpdateWords.upd-retry-key;
+    out property <string> w-download: UpdateWords.upd-download-key;
+    out property <string> w-ok: UpdateWords.upd-ok-key;
+    out property <string> w-restart: UpdateWords.upd-restart-key;
+    out property <string> w-later: UpdateWords.upd-later-key;
+    out property <string> w-pct-aria: UpdateWords.upd-pct-aria;
+    out property <string> w-card-ready: UpdateWords.upd-card-ready;
+    out property <string> w-card-fail: UpdateWords.upd-card-fail;
+    out property <string> w-gear-avail: UpdateWords.upd-gear-avail;
+    out property <string> w-gear-down: UpdateWords.upd-gear-down;
+    out property <string> w-gear-fail: UpdateWords.upd-gear-fail;
+    out property <string> w-only-installed: UpdateWords.upd-only-installed;
+    out property <string> w-block-ring: UpdateWords.upd-block-ring;
+    out property <string> w-block-focus: UpdateWords.upd-block-focus;
+    out property <string> w-block-typed: UpdateWords.upd-block-typed;
+    out property <string> w-block-convert: UpdateWords.upd-block-convert;
+    out property <string> w-block-phone: UpdateWords.upd-block-phone;
+    out property <string> w-block-unsaved: UpdateWords.upd-block-unsaved;
+    out property <string> w-free: UpdateWords.upd-free;
+    out property <string> w-note-updated: UpdateWords.whatsnew-updated;
+    out property <string> w-note: UpdateWords.whatsnew-fallback;
+}
+
+/// The sign in the middle of the bowl, in one colour.
+component Sign inherits Rectangle {
+    in property <color> tint;
+    if UpdateData.sign == 0: Text {
+        width: 100%;
+        height: 100%;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        text: UpdateData.percent + "%";
+        font-family: Fonts.serif;
+        font-weight: 800;
+        font-size: 36px;
+        color: root.tint;
+        accessible-role: none;
+    }
+    if UpdateData.sign >= 1 && UpdateData.sign <= 4: Path {
+        x: (root.width - self.width) / 2;
+        y: (root.height - self.height) / 2;
+        width: 46px;
+        height: 46px;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        commands: UpdateData.sign == 1 ? "M 12 3.5 V 15 M 7 10.5 L 12 15.5 L 17 10.5 M 6.5 20 H 17.5"
+            : UpdateData.sign == 2 ? "M 12 2.8 L 20 7.2 V 16.8 L 12 21.2 L 4 16.8 V 7.2 Z M 4.4 7.4 L 12 11.6 L 19.6 7.4 M 12 11.6 V 20.8"
+            : UpdateData.sign == 3 ? "M 4.5 12.5 L 9.8 17.6 L 19.5 7"
+            : "M 12 4.5 V 14 M 12 18.6 V 19.4";
+        stroke: root.tint;
+        stroke-width: UpdateData.sign == 4 ? 5px : 4px;
+        stroke-line-cap: round;
+        stroke-line-join: round;
+        fill: transparent;
+    }
+    if UpdateData.sign == 5: HorizontalLayout {
+        x: (root.width - self.width) / 2;
+        y: (root.height - 10px) / 2;
+        width: 46px;
+        height: 10px;
+        spacing: 8px;
+        for i in 3: Rectangle {
+            width: 10px;
+            border-radius: 5px;
+            background: root.tint;
+        }
+    }
+}
+
+export component Update inherits Rectangle {
+    width: 470px;
+    height: 318px;
+    RoundKey {
+        opacity: Reveal.at(0);
+        x: 16px;
+        y: 12px;
+        label: Tr.common-back-menu;
+        clicked => { Act.back(); }
+    }
+    if UpdateData.chip != "": Rectangle {
+        opacity: Reveal.at(1);
+        x: 470px - 16px - self.width;
+        y: 12px;
+        width: name.preferred-width + (UpdateData.fresh ? 42px : 24px);
+        height: 32px;
+        border-radius: 16px;
+        background: K.clay;
+        drop-shadow-offset-y: 2px;
+        drop-shadow-blur: 0px;
+        drop-shadow-color: K.lip;
+        Depth { radius: 16px; }
+        if UpdateData.fresh: Path {
+            x: 12px;
+            y: 9px;
+            width: 14px;
+            height: 14px;
+            viewbox-width: 24;
+            viewbox-height: 24;
+            commands: "M 12 3.5 V 15 M 7 10.5 L 12 15.5 L 17 10.5 M 6.5 20 H 17.5";
+            stroke: K.am;
+            stroke-width: 2px;
+            stroke-line-cap: round;
+            stroke-line-join: round;
+            fill: transparent;
+        }
+        name := Text {
+            x: UpdateData.fresh ? 30px : 12px;
+            height: 100%;
+            vertical-alignment: center;
+            text: UpdateData.chip;
+            font-size: 13px;
+            font-weight: 600;
+            color: K.txt;
+        }
+    }
+
+    bowl := Rectangle {
+        opacity: Reveal.at(1);
+        x: 155px;
+        y: 40px;
+        width: 160px;
+        height: 160px;
+        accessible-role: progress-indicator;
+        accessible-label: UpdateData.sign == 0 ? UpdateData.pct-aria : "";
+        Image {
+            width: 100%;
+            height: 100%;
+            source: UpdateData.bowl;
+        }
+        // Two halves of one sign: dark on the glaze, light above it.
+        above := Rectangle {
+            y: 0px;
+            height: clamp(UpdateData.surface, 0px, 160px);
+            clip: true;
+            Sign {
+                x: 30px;
+                y: 52px;
+                width: 100px;
+                height: 60px;
+                tint: K.txt;
+            }
+        }
+        Rectangle {
+            y: above.height;
+            height: 160px - above.height;
+            clip: true;
+            Sign {
+                x: 30px;
+                y: 52px - parent.y;
+                width: 100px;
+                height: 60px;
+                tint: K.on-accent;
+            }
+        }
+    }
+
+    Text {
+        opacity: Reveal.at(2);
+        x: 24px;
+        y: 206px;
+        width: 422px;
+        height: 28px;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        overflow: elide;
+        text: UpdateData.title;
+        font-family: Fonts.serif;
+        font-size: 21px;
+        font-weight: 800;
+        color: K.txt;
+    }
+    Text {
+        opacity: Reveal.at(3);
+        x: 40px;
+        y: 236px;
+        width: 390px;
+        height: 34px;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        wrap: word-wrap;
+        overflow: elide;
+        text: UpdateData.sub;
+        font-size: 12px;
+        font-weight: 600;
+        color: UpdateData.bad ? K.bad : K.dim;
+    }
+    HorizontalLayout {
+        opacity: Reveal.at(4);
+        x: (470px - self.width) / 2;
+        y: 278px;
+        width: self.preferred-width;
+        height: 28px;
+        spacing: 10px;
+        for key[i] in UpdateData.keys: Chip {
+            text: UpdateData.captions[i];
+            main: i == 0;
+            height: 28px;
+            font-size: 13px;
+            pad: 18px;
+            clicked => { UpdateData.act(key); }
+        }
+    }
+}

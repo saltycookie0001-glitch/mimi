@@ -38,6 +38,11 @@ fn hold() -> bool {
     with(|s| s.view == View::Steps)
 }
 
+/// The key setup is on screen.
+pub fn in_setup() -> bool {
+    with(|s| s.shown) && hold()
+}
+
 /// How long the wait for a player goes on after Mimi was closed.
 const BG_WAIT: Duration = Duration::from_secs(180);
 /// How long a short message stays.

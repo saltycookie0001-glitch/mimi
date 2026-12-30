@@ -2,7 +2,7 @@
 //! colour and the break reminder. The calendar rows belong to the meeting panel. The other rows say that they are not available.
 
 use super::shelf::testing;
-use super::{Ctx, Def, focus, job, shelf, spotify};
+use super::{Ctx, Def, focus, job, shelf, spotify, update};
 use crate::backend::{Backend, Pref};
 use crate::events::{self, Ev};
 use crate::host::Sig;
@@ -141,6 +141,7 @@ fn wire(ui: &PanelWindow) {
     data.on_search(|city| search(city.into()));
     data.on_pick(|row| job(move |ctx| pick(ctx.backend, row)));
     data.on_weather_off(|| job(|ctx| ctx.backend.saved(Pref::Place, weather::weather_clear(&ctx.backend.emit))));
+    data.on_update_key(|| job(update::line_tap));
 }
 
 fn fill(ui: &PanelWindow, ctx: &Ctx) {
@@ -162,7 +163,13 @@ fn fill(ui: &PanelWindow, ctx: &Ctx) {
     if let Some(v) = VOLUME.take() {
         data.set_volume(v);
     }
-    data.set_version(concat!("Mimi ", env!("CARGO_PKG_VERSION")).into());
+    data.set_version(format!("Mimi {}", crate::backend::VERSION).into());
+    let row = update::line(ui);
+    data.set_update_sub(row.sub.into());
+    data.set_update_chip(row.chip);
+    data.set_update_main(row.main);
+    data.set_update_on(row.enabled);
+    data.set_update_top(row.top);
     // The two Focus rows show the Focus panel's own data.
     (focus::DEF.fill)(ui, ctx);
     super::meeting::shared(ui, ctx);

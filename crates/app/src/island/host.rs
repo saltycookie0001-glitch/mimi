@@ -66,6 +66,7 @@ impl Island {
     /// What the tray menu shows now.
     pub(super) fn tray_model(&self) -> Model {
         let autostart = Autostart::system().ok();
+        let (update_off, update) = table::update::tray();
         Model {
             ringing: ringing(),
             autostart: autostart.as_ref().is_some_and(Autostart::is_enabled),
@@ -74,9 +75,8 @@ impl Island {
             // No greeting is played yet (Settings says "Not available yet"); the saved choice stays.
             voice_off: true,
             spotify: table::spotify::glance().2,
-            // The updater is not connected yet.
-            update_off: true,
-            ..Model::default()
+            update_off,
+            update,
         }
     }
 
@@ -252,8 +252,14 @@ impl Island {
                 table::settings::set_autostart(&self.backend, !on);
                 self.fill();
             }
-            // Greyed: they have no effect in this build.
-            Cmd::Voice | Cmd::Update => {}
+            // Greyed: it has no effect in this build.
+            Cmd::Voice => {}
+            Cmd::Update => {
+                if table::update::tray_tap(&self.ctx()) && !self.keeps_held() {
+                    self.untuck(false);
+                    events::push(Ev::Open("update".into()));
+                }
+            }
             Cmd::Quit => events::push(Ev::Quit),
         }
         self.refresh_tray();

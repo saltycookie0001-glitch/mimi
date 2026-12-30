@@ -37,4 +37,11 @@ export global SettingsData {
     callback search(string);
     callback pick(int);
     callback weather-off();
+    /// The update row (update.rs): its line, its key, amber or grey, on or off; `update-top`: also at the top.
+    in property <string> update-sub;
+    in property <string> update-chip;
+    in property <bool> update-main;
+    in property <bool> update-on;
+    in property <bool> update-top;
+    callback update-key();
 }

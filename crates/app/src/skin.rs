@@ -50,7 +50,7 @@ pub fn image(kind: i32, w: f32, h: f32, r: f32, scale: f32) -> Image {
 }
 
 /// Straight colour 0xAARRGGBB, its alpha times `k`, over a premultiplied pixel.
-fn over(below: &mut [f32; 4], argb: u32, k: f32) {
+pub fn over(below: &mut [f32; 4], argb: u32, k: f32) {
     let [a, r, g, b] = argb.to_be_bytes().map(|v| f32::from(v) / 255.0);
     let a = a * k.clamp(0.0, 1.0);
     for (i, v) in [r, g, b, 1.0].into_iter().enumerate() {

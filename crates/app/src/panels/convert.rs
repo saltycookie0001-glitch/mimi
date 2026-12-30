@@ -117,6 +117,11 @@ fn emit() -> Option<Emit> {
     with(|s| s.emit.clone())
 }
 
+/// A conversion or a tool install runs: a restart would end it.
+pub fn running() -> bool {
+    with(|s| s.work.is_some() || s.installing.is_some())
+}
+
 /// At exit: a running engine is ended and its temporary files go, within `limit`.
 pub fn stop(limit: Duration) {
     let Some(mut work) = with(|s| s.work.take()) else { return };

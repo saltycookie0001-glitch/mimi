@@ -79,7 +79,7 @@ export component More inherits VerticalLayout {
     }
     Row {
         title: SettingsWords.set-updates;
-        sub: SettingsWords.set-na;
-        Chip { text: SettingsWords.set-check; enabled: false; }
+        sub: SettingsData.update-sub;
+        Chip { text: SettingsData.update-chip; label: SettingsData.update-chip + " " + SettingsWords.set-updates; main: SettingsData.update-main; enabled: SettingsData.update-on; clicked => { SettingsData.update-key(); } }
     }
 }

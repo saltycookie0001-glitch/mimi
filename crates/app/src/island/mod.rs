@@ -349,7 +349,7 @@ impl Island {
                 if name == "break-start" && self.page.is_none() && !self.tuck.on {
                     crate::panels::settings::break_due();
                 }
-                if name.starts_with("alarm") || name == "spotify-status" {
+                if name.starts_with("alarm") || name == "spotify-status" || (name.starts_with("update-") && name != "update-percent") {
                     self.refresh_tray();
                 }
                 if name.starts_with("grow") || name.starts_with("focus") {

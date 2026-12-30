@@ -38,6 +38,9 @@ export global HomeData {
     in property <bool> spotify-connected;
     /// The name of the picker key: the tip and the last colours.
     in property <string> pick-label;
+    /// The mark on the gear: 0 none, 1 an update waits, 2 one runs, 3 it failed; its name then.
+    in property <int> update-mark;
+    in property <string> update-name;
     callback pick();
     callback music();
     callback tick();
@@ -123,9 +126,32 @@ export component Home inherits Rectangle {
         x: 426px;
         y: 14px;
         size: 28px;
-        label: HomeWords.common-settings;
+        label: HomeData.update-mark > 0 ? HomeData.update-name : HomeWords.common-settings;
         icon: "M 9 12 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 M 19.4 15 a 1.7 1.7 0 0 0 0.3 1.8 l 0.1 0.1 a 2 2 0 1 1 -2.8 2.8 l -0.1 -0.1 a 1.7 1.7 0 0 0 -1.8 -0.3 a 1.7 1.7 0 0 0 -1 1.5 V 21 a 2 2 0 1 1 -4 0 v -0.1 a 1.7 1.7 0 0 0 -1.1 -1.5 a 1.7 1.7 0 0 0 -1.8 0.3 l -0.1 0.1 a 2 2 0 1 1 -2.8 -2.8 l 0.1 -0.1 a 1.7 1.7 0 0 0 0.3 -1.8 a 1.7 1.7 0 0 0 -1.5 -1 H 3 a 2 2 0 1 1 0 -4 h 0.1 a 1.7 1.7 0 0 0 1.5 -1.1 a 1.7 1.7 0 0 0 -0.3 -1.8 l -0.1 -0.1 a 2 2 0 1 1 2.8 -2.8 l 0.1 0.1 a 1.7 1.7 0 0 0 1.8 0.3 H 9 a 1.7 1.7 0 0 0 1 -1.5 V 3 a 2 2 0 1 1 4 0 v 0.1 a 1.7 1.7 0 0 0 1 1.5 a 1.7 1.7 0 0 0 1.8 -0.3 l 0.1 -0.1 a 2 2 0 1 1 2.8 2.8 l -0.1 0.1 a 1.7 1.7 0 0 0 -0.3 1.8 V 9 a 1.7 1.7 0 0 0 1.5 1 H 21 a 2 2 0 1 1 0 4 h -0.1 a 1.7 1.7 0 0 0 -1.5 1 Z";
         clicked => { Act.open("settings"); }
+    }
+    // mimi-1.2: a dot for an update that waits, a ring while it runs, "!" after a failure.
+    if HomeData.update-mark > 0: Rectangle {
+        opacity: Reveal.at(2);
+        x: 446px;
+        y: 10px;
+        width: 12px;
+        height: 12px;
+        border-radius: 6px;
+        background: HomeData.update-mark == 1 ? K.am : HomeData.update-mark == 3 ? K.bad : K.ink;
+        border-width: HomeData.update-mark == 2 ? 3px : 1.5px;
+        border-color: HomeData.update-mark == 2 ? K.am : K.ink;
+        if HomeData.update-mark == 3: Text {
+            width: 100%;
+            height: 100%;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            text: "!";
+            font-size: 10px;
+            font-weight: 800;
+            color: K.ink;
+            accessible-role: none;
+        }
     }
 
     if HomeData.has-music: Tile {

@@ -85,11 +85,16 @@ pub fn send(c: Cmd) {
     }
 }
 
-/// Waits, not longer than `timeout`, until the commands sent before are done.
-pub fn drain(timeout: Duration) {
+/// Waits, not longer than `timeout`, until the commands sent before are done. false: they are not.
+pub fn drain(timeout: Duration) -> bool {
+    drained(TX.get(), timeout)
+}
+
+/// No worker was started: nothing waits. A worker that died took its commands with it: they are not done.
+fn drained(worker: Option<&Sender<Cmd>>, timeout: Duration) -> bool {
+    let Some(worker) = worker else { return true };
     let (tx, done) = channel();
-    send(Cmd::Flush(tx));
-    let _ = done.recv_timeout(timeout);
+    worker.send(Cmd::Flush(tx)).is_ok() && done.recv_timeout(timeout).is_ok()
 }
 
 /// For any thread: hands an answer to the UI thread.
@@ -272,4 +277,29 @@ fn beam_start(emit: &Emit, ip: String, id: Option<String>, path: Option<String>)
     }
     let info = cmd::beam_start(emit, ip, id, path, mimi_shell::drop::was_dropped)?;
     serde_json::to_value(info).map_err(|e| e.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_worker_that_answers_in_time_counts_as_done() {
+        let short = Duration::from_millis(20);
+        assert!(drained(None, short), "no worker was started");
+        let (tx, rx) = channel();
+        assert!(!drained(Some(&tx), short), "a busy worker");
+        let worker = std::thread::spawn(move || {
+            let _busy = rx.recv(); // the command of the check above
+            match rx.recv() {
+                Ok(Cmd::Flush(done)) => done.send(()).unwrap(),
+                _ => panic!("no flush"),
+            }
+            drop(rx.recv()); // dies with the next command not done
+        });
+        assert!(drained(Some(&tx), Duration::from_secs(5)));
+        assert!(!drained(Some(&tx), Duration::from_secs(5)), "the worker died with the command");
+        worker.join().unwrap();
+        assert!(!drained(Some(&tx), short), "the worker is gone");
+    }
 }

@@ -1,6 +1,6 @@
 //! Home: the greeting, the weather glance, the Next alarm card and the tiles.
 
-use super::{Ctx, Def, alarm, job, kiln, shelf, spotify};
+use super::{Ctx, Def, alarm, job, kiln, shelf, spotify, update};
 use crate::backend::Backend;
 use crate::events::{self, Ev};
 use crate::host::Sig;
@@ -31,6 +31,9 @@ fn wire(ui: &PanelWindow) {
 fn fill(ui: &PanelWindow, ctx: &Ctx) {
     let (temp, sky) = ctx.glance.weather.unwrap_or_default();
     let data = ui.global::<HomeData>();
+    let (mark, name) = update::mark(ui);
+    data.set_update_mark(mark);
+    data.set_update_name(name);
     data.set_pick_label(picker::label(Backend::words(ctx.lang) as usize).into());
     data.set_has_weather(ctx.glance.weather.is_some());
     data.set_temp(temp);

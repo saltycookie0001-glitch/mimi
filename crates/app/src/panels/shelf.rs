@@ -121,15 +121,28 @@ pub fn set_watch(backend: &Backend, on: bool) {
     backend.save_shelf_watch(on);
 }
 
-/// At exit: a list that is not on disk yet is written once more. `limit` is for both steps together.
-pub fn stop(limit: Duration) {
+/// At exit: a list that is not on disk yet is written once more. `limit` is for both steps together. false: it is
+/// still not on disk. Nothing is stopped.
+pub fn stop(limit: Duration) -> bool {
     let until = std::time::Instant::now() + limit;
     // A note or a pin that is still on its way to the worker comes first.
-    work::drain(limit);
+    let drained = work::drain(limit);
     let left = until.saturating_duration_since(std::time::Instant::now()).max(Duration::from_millis(100));
-    if !mimi_core::within(left, move || mimi_core::shelf::flush_pending(left)) {
-        note!("shelf list not written at exit");
+    let ok = mimi_core::within(left, move || mimi_core::shelf::flush_pending(left)) && drained;
+    if !ok {
+        note!("shelf list not written");
     }
+    ok
+}
+
+/// A quick note is typed and not kept yet.
+pub fn typed() -> bool {
+    with(|s| !s.draft.trim().is_empty())
+}
+
+/// The phone link is on: a restart would cut a transfer.
+pub fn linked() -> bool {
+    with(|s| s.beam.is_some())
 }
 
 fn event(name: &str, value: &Value) {

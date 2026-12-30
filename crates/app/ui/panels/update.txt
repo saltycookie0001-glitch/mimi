@@ -1,0 +1,46 @@
+# Words of mimi-1.2 first; the lines with "=" are the native app's own.
+set.updates
+set.up_auto
+set.checking
+set.up_to_date
+set.up_ready
+set.up_failed
+set.install
+set.check
+set.show
+upd.title_down
+upd.title_inst
+upd.title_done
+upd.title_fail
+upd.sub_down
+upd.sub_inst
+upd.sub_done
+upd.sub_start
+upd.f_network
+upd.f_unavailable
+upd.f_signature
+upd.f_installer
+upd.f_open
+upd.f_other
+upd.retry_key
+upd.download_key
+upd.ok_key
+upd.pct_aria
+upd.card_ready
+upd.card_fail
+upd.gear_avail
+upd.gear_down
+upd.gear_fail
+whatsnew.updated
+whatsnew.fallback
+= upd-only-installed | Updates work only in an installed Mimi | Обновления есть только в установленной Mimi | Yeniləmələr yalnız quraşdırılmış Mimidə işləyir
+= upd-restart-key | Restart now | Перезапустить | Yenidən başlat
+= upd-later-key | Later | Позже | Sonra
+= upd-free | Downloaded. Restart when you are ready. | Загружено. Перезапусти, когда будет удобно. | Yükləndi. Hazır olanda yenidən başlat.
+= upd-f-save | Your data was not saved, so Mimi did not restart. | Данные не сохранились, поэтому Mimi не перезапустилась. | Məlumatın saxlanmadı, ona görə Mimi yenidən açılmadı.
+= upd-block-ring | Stop the alarm, then restart. | Выключи будильник, потом перезапусти. | Zəngli saatı dayandır, sonra yenidən başlat.
+= upd-block-focus | A focus round is running. Restart after it. | Идёт фокус-таймер. Перезапусти после него. | Fokus taymeri işləyir. Bitəndən sonra yenidən başlat.
+= upd-block-typed | Something is typed and not saved yet. | Есть набранный, но не сохранённый текст. | Yazılmış, amma saxlanmamış mətn var.
+= upd-block-convert | A file is being converted. | Идёт конвертация файла. | Fayl çevrilir.
+= upd-block-phone | The phone link is on. | Включена связь с телефоном. | Telefonla əlaqə açıqdır.
+= upd-block-unsaved | Some changes are not saved yet. | Не все изменения сохранены. | Bəzi dəyişikliklər hələ saxlanmayıb.

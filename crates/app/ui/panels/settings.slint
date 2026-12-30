@@ -87,6 +87,13 @@ export component Settings inherits FocusScope {
         y: 64px;
         width: 438px;
         height: root.height - 72px;
+        // An update waits or runs: it shows first (mimi-1.2: the card at the top of Settings).
+        if SettingsData.update-top: Row {
+            line: false;
+            title: SettingsWords.set-updates;
+            sub: SettingsData.update-sub;
+            Chip { text: SettingsData.update-chip; main: SettingsData.update-main; clicked => { SettingsData.update-key(); } }
+        }
         // Volume card
         Rectangle {
             height: 56px;

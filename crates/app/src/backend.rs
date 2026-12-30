@@ -22,6 +22,14 @@ pub(crate) const FOLDER: &str = "com.mimi.island.native-dev";
 /// The prefix of this build's calendar logins in Credential Manager. The dev build keeps its own, so that it never
 /// reads or removes those of the installed Mimi ("mimi.google.*", "mimi.calendar.*"). The release sets "".
 pub(crate) const CALENDAR_SPACE: &str = "mimi-dev.";
+/// The updater is on in a release that sets this to its product version (x.y.z, above the last Tauri release).
+/// None: Mimi never asks GitHub and never installs. A debug build and a copy that is not installed stay off anyway.
+pub(crate) const UPDATES: Option<&str> = None;
+/// The version that Mimi says and that the updater compares.
+pub(crate) const VERSION: &str = match UPDATES {
+    Some(v) => v,
+    None => env!("CARGO_PKG_VERSION"),
+};
 /// The language choices of the Settings chips, in their order.
 const CHOICES: [&str; 4] = ["auto", "en", "ru", "az"];
 
@@ -228,8 +236,24 @@ fn quiet(until: Instant) {
     crate::panels::alarm::stop_sounds();
 }
 
+/// Before the installer of an update starts (it closes Mimi by force): the saves of the exit, with nothing stopped.
+/// Blocks: for a worker thread. false: something is not on disk.
+pub fn flush_for_update() -> bool {
+    let limit = Duration::from_secs(3);
+    let shelf = crate::panels::shelf::stop(limit);
+    let failed = mimi_core::flush_failed(limit);
+    if !failed.is_empty() {
+        note!("not saved before the update: {}", failed.join(", "));
+    }
+    let todo = mimi_core::within(limit, move || mimi_core::todo::today_flush(limit));
+    let spotify = mimi_core::within(limit, move || mimi_core::spotify::flush_pending(limit));
+    shelf && failed.is_empty() && todo && spotify
+}
+
 /// Every save has a time limit, so a lock or a disk that does not answer cannot take the time of the next one.
 fn save_all(until: Instant) {
+    // A downloaded installer that did not start goes.
+    crate::panels::update::stop();
     crate::panels::shelf::stop(left(until, 500));
     // A running conversion ends its engine and takes its temporary files away.
     crate::panels::convert::stop(left(until, 500));

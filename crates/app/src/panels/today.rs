@@ -53,6 +53,11 @@ pub(super) fn closed() {
     });
 }
 
+/// A task is typed or in edit, and not kept yet.
+pub fn unkept() -> bool {
+    with(|s| !s.draft.trim().is_empty() || s.edit.is_some())
+}
+
 /// The words with a number or a name in them, and those that the toast says. The order of TodayData.words.
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Word {

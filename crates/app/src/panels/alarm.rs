@@ -107,6 +107,11 @@ pub fn stop_sounds() {
     audio::restore_blocking(std::time::Duration::from_millis(300));
 }
 
+/// An alarm form is open, or waits to come back.
+pub fn typed() -> bool {
+    STATE.with_borrow(|s| s.draft.is_some() && s.parked.is_none_or(|at| now_ms() - at <= PARKED_MS))
+}
+
 pub fn ringing() -> bool {
     alarms::RINGING.load(std::sync::atomic::Ordering::SeqCst)
 }
