@@ -23,7 +23,15 @@ pub(super) struct Strips {
     /// When the words change next, in island time.
     due: Option<f64>,
     retry: Retry,
+    /// The time of the last wheel step, island time.
+    wheel: Option<f64>,
+    /// A test run's volume: the owner's is never turned.
+    made_up: Option<f32>,
 }
+
+/// mimi-1.2 music.ts: a step of 4 %, at most one each 60 ms (a touchpad sends many small turns).
+const WHEEL_STEP: f32 = 0.04;
+const WHEEL_GAP: f64 = 0.06;
 
 impl Strips {
     pub fn alarm_shown(&self) -> bool {
@@ -52,6 +60,32 @@ impl Island {
             }
             _ => {}
         }
+    }
+
+    /// The wheel over closed Mimi turns the Windows volume. The listener leaves out Mimi's own changes, so the new
+    /// level is sent from here.
+    pub(super) fn wheel(&mut self, up: bool) {
+        let now = self.now();
+        if self.strip.wheel.is_some_and(|at| now - at < WHEEL_GAP) {
+            return;
+        }
+        self.strip.wheel = Some(now);
+        let step = if up { WHEEL_STEP } else { -WHEEL_STEP };
+        if crate::host::fake() {
+            let level = (self.strip.made_up.unwrap_or(0.5) + step).clamp(0.0, 1.0);
+            self.strip.made_up = Some(level);
+            note!("volume wheel fake {step}");
+            self.strip_event("volume", &level.into());
+            return;
+        }
+        mimi_core::async_runtime::spawn(async move {
+            // -1: no speaker.
+            if let Ok(level) = mimi_core::audio::volume_step(step).await
+                && level >= 0.0
+            {
+                let _ = slint::invoke_from_event_loop(move || crate::events::push(crate::events::Ev::Core("volume".into(), level.into())));
+            }
+        });
     }
 
     pub(super) fn read_alarms(&mut self) {

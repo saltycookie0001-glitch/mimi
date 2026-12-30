@@ -23,7 +23,8 @@ Eyes stay normal and open (she does not sleep while a strip shows). No digits in
 
 ## Differences from 1.2 (on purpose)
 - Volume strip: any change of the system volume that Mimi did not make (1.2: only after the wheel over Mimi).
-  A change of the speaker device or mute alone shows nothing. The wheel over closed Mimi is not ported.
+  A change of the speaker device or mute alone shows nothing. The wheel over closed Mimi turns the volume by 4 % a
+  step (music.ts) and shows the strip.
 - No music strip and no update pill (not in this job). No title slide (marquee): "..." instead.
 - No eye-jobs (volume squint).
 

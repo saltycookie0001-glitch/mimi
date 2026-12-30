@@ -41,6 +41,10 @@ export global HomeData {
     /// The mark on the gear: 0 none, 1 an update waits, 2 one runs, 3 it failed; its name then.
     in property <int> update-mark;
     in property <string> update-name;
+    /// Seconds left of the running focus round.
+    in property <int> focus-secs;
+    callback focus-start();
+    callback focus-stop();
     callback pick();
     callback music();
     callback tick();
@@ -75,7 +79,8 @@ export component Home inherits Rectangle {
     // Weather glance, right of the face; hidden without a saved place or data.
     if HomeData.has-weather: Rectangle {
         opacity: Reveal.at(1);
-        x: 352px - self.width;
+        // The stop key of a running round needs room.
+        x: (HomeData.round ? 336px : 352px) - self.width;
         y: 14px;
         width: degrees.preferred-width + 38px;
         height: 28px;
@@ -106,13 +111,32 @@ export component Home inherits Rectangle {
     }
     RoundKey {
         opacity: Reveal.at(1);
-        x: 358px;
+        x: HomeData.round ? 342px : 358px;
         y: 14px;
         size: 28px;
         label: HomeWords.home-focus-timer-aria;
         on: HomeData.round;
         icon: "M 4.5 13.5 a 7.5 7.5 0 1 0 15 0 a 7.5 7.5 0 1 0 -15 0 M 12 9.5 v 4 l 2.5 1.5 M 9.5 2.5 h 5";
-        clicked => { root.go("focus"); }
+        // mimi-1.2 focus.ts: it starts a round at once; during one it says how long is left.
+        property <string> left: HomeData.focus-secs >= 60
+            ? HomeWords.focus-left-m-pre + ceil(HomeData.focus-secs / 60) + HomeWords.focus-left-m-post
+            : HomeWords.focus-left-s-pre + HomeData.focus-secs + HomeWords.focus-left-s-post;
+        clicked => {
+            if HomeData.round {
+                greeting.say(HomeWords.focus-left-notice-pre + self.left + HomeWords.focus-left-notice-post);
+            } else {
+                HomeData.focus-start();
+            }
+        }
+    }
+    if HomeData.round: RoundKey {
+        opacity: Reveal.at(1);
+        x: 371px;
+        y: 18px;
+        size: 20px;
+        label: HomeWords.home-stop-focus-aria;
+        icon: "M 6 6 L 18 18 M 18 6 L 6 18";
+        clicked => { HomeData.focus-stop(); }
     }
     RoundKey {
         opacity: Reveal.at(2);

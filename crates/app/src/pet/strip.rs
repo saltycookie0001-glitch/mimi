@@ -3,7 +3,6 @@
 
 use super::shapes::{pt, rect};
 use crate::font::Fonts;
-use crate::log::note;
 use crate::strip::{View, widest_left};
 use crate::theme::Theme;
 use std::cell::{Cell, RefCell};
@@ -90,7 +89,7 @@ pub fn guarded(work: impl FnOnce() -> Result<()>) -> bool {
 
 fn fault() {
     BROKEN.set(true);
-    note!("strip fault: strips are off");
+    crate::log::keep!("strip fault: strips are off");
 }
 
 /// A frame that could not be shown also on a new surface: with a strip on it, the strip is the suspect (EndDraw

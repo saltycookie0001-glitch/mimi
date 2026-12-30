@@ -32,3 +32,7 @@ dur.min {m=}
 home.your_player
 home.ask
 home.anything
+home.stop_focus_aria
+focus.left_notice split {left}
+focus.left_m split {n}
+focus.left_s split {n}

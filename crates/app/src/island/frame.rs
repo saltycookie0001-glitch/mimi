@@ -42,14 +42,14 @@ impl Island {
         if layout != self.layout || self.drawn.is_none() && layout.scale != self.layout.scale {
             match Surface::new(&self.factory, self.windows.visual, layout, &THEMES[self.theme]) {
                 Ok(s) => (self.surface, self.layout, self.drawn) = (s, layout, None),
-                Err(e) => note!("surface failed: {e}"),
+                Err(e) => crate::log::keep!("surface failed: {:?}", e.code()),
             }
         }
         if self.drawn != Some(pose) {
             let drawing = Instant::now();
             if let Err(e) = self.surface.present(pose) {
                 // A lost device (driver reset, remote session): build the surface again.
-                note!("present failed: {e}");
+                crate::log::keep!("surface lost: {:?}", e.code());
                 if let Ok(s) = Surface::new(&self.factory, self.windows.visual, self.layout, &THEMES[self.theme]) {
                     self.surface = s;
                     crate::pet::strip::lost(pose.strip, self.surface.present(pose));

@@ -14,6 +14,8 @@ pub enum Ev {
     TestCursor(i32, i32),
     /// A click on the closed pet, at this point of its click window (px).
     PetClick(i32, i32),
+    /// One turn of the wheel over the closed pet; true: away from the owner (louder).
+    Wheel(bool),
     /// A Windows setting changed (animations may be off now).
     SystemChanged,
     /// Display or scale change.

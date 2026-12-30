@@ -1,6 +1,6 @@
 //! Home: the greeting, the weather glance, the Next alarm card and the tiles.
 
-use super::{Ctx, Def, alarm, job, kiln, shelf, spotify, update};
+use super::{Ctx, Def, alarm, focus, job, kiln, shelf, spotify, update};
 use crate::backend::Backend;
 use crate::events::{self, Ev};
 use crate::host::Sig;
@@ -23,6 +23,12 @@ fn tall(card: bool, music: bool) -> f32 {
 fn wire(ui: &PanelWindow) {
     // The card's countdown moves while Home shows.
     ui.global::<HomeData>().on_tick(|| job(|_| {}));
+    ui.global::<HomeData>().on_focus_start(|| {
+        job(|_| {
+            focus::start_round();
+        });
+    });
+    ui.global::<HomeData>().on_focus_stop(|| job(|_| focus::stop_round()));
     ui.global::<HomeData>().on_pick(|| events::push(Ev::Host(Sig::PickHome)));
     // It only notes which page the music panel shows next; the tile opens it right after.
     ui.global::<HomeData>().on_music(spotify::want_card);
@@ -44,6 +50,7 @@ fn fill(ui: &PanelWindow, ctx: &Ctx) {
     let (kiln_sub, round) = kiln::home_sub(ui);
     data.set_kiln_sub(kiln_sub.into());
     data.set_round(round);
+    data.set_focus_secs(focus::round().map_or(0, |(end, _)| ((end - focus::now_ms() + 999) / 1000) as i32));
     let card = alarm::home_card(ui, ctx.lang);
     data.set_has_next(card.is_some());
     let (name, when, led, days) = card.unwrap_or_default();

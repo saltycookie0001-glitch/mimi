@@ -258,6 +258,11 @@ impl Island {
                     self.click_open((f64::from(x) / scale + left, f64::from(y) / scale), now);
                 }
             }
+            Ev::Wheel(up) => {
+                if self.page.is_none() {
+                    self.wheel(up);
+                }
+            }
             Ev::Open(name) => match table::index(&name) {
                 // While an alarm rings only its own page opens, also before that page is up.
                 Some(page) if alarm_on() && !(PANELS[page].def.pinned)() => {}
@@ -353,6 +358,13 @@ impl Island {
                 self.fill();
             }
             Ev::Core(name, value) => {
+                // Only the event's own name and the stage: nothing of the alarm.
+                if name == "alarm" {
+                    crate::log::keep!("alarm stage {}", value["stage"].as_u64().unwrap_or(0));
+                }
+                if name.ends_with("-save") && value["ok"] == false {
+                    crate::log::keep!("save failed: {name}");
+                }
                 backend::apply(&mut self.glance, &name, &value);
                 PANELS.iter().for_each(|p| (p.def.event)(&name, &value));
                 // After the panels: a ring is on its way before any strip code runs.

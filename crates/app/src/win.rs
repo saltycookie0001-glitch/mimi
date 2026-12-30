@@ -345,6 +345,14 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
             return LRESULT(0);
         }
         WM_CAPTURECHANGED | WM_CANCELMODE => PRESS.set(None),
+        // Windows sends it to the window under the cursor, also to one that never takes the focus.
+        WM_MOUSEWHEEL => {
+            let delta = (wparam.0 >> 16) as i16;
+            if delta != 0 {
+                push(Ev::Wheel(delta > 0));
+            }
+            return LRESULT(0);
+        }
         WM_MOUSEMOVE => moved(hwnd, point(lparam)),
         WM_MOUSELEAVE => {
             OVER.set(false);

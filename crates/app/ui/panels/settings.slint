@@ -89,7 +89,7 @@ export component Settings inherits FocusScope {
         width: 438px;
         height: root.height - 72px;
         // An update waits or runs: it shows first (mimi-1.2: the card at the top of Settings).
-        if SettingsData.update-top: Row {
+        if Offer.updates && SettingsData.update-top: Row {
             line: false;
             title: SettingsWords.set-updates;
             sub: SettingsData.update-sub;
@@ -167,7 +167,8 @@ export component Settings inherits FocusScope {
             }
         }
         if Offer.unbuilt: Toggle { line: false; title: SettingsWords.set-greeting-voice; sub: SettingsWords.set-na; available: false; }
-        Toggle {
+        // Hidden where it cannot work: a copy that is not installed (the trial).
+        if SettingsData.autostart-available: Toggle {
             // Under the volume card there is no line.
             line: Offer.unbuilt;
             title: SettingsWords.set-start-with-windows;
@@ -176,6 +177,7 @@ export component Settings inherits FocusScope {
             on <=> SettingsData.autostart;
         }
         Row {
+            line: SettingsData.autostart-available || Offer.unbuilt;
             title: SettingsWords.set-language;
             sub: SettingsData.lang-choice == 0 ? SettingsWords.set-language-sub : SettingsWords.set-language-chosen;
             control-height: 28px;

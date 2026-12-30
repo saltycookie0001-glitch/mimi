@@ -87,6 +87,10 @@ pub fn items(m: &Model, lang: &str) -> Vec<Item> {
         Item { enabled: !m.update_off, ..item(Cmd::Update, update) },
         item(Cmd::Quit, tr("Quit Mimi", "Выйти из Mimi", "Mimidən çıx")),
     ]
+    .into_iter()
+    // What this build cannot do is not shown. "Stop alarm" stays grey until a ring.
+    .filter(|i| i.enabled || i.cmd == Cmd::StopAlarm)
+    .collect()
 }
 
 /// The icon picture: straight RGBA, `width * height * 4` bytes, top row first.
@@ -114,7 +118,8 @@ mod tests {
         assert_eq!(labels, ["Stop alarm", "Settings…", "Start with Windows", "Greeting voice", "Connect Spotify", "Check for updates", "Quit Mimi"]);
         assert!(!v[0].enabled && v[2].checked && !v[3].checked && v[2].enabled && v[5].enabled);
         let off = items(&Model { update_off: true, autostart_off: true, voice_off: true, voice: true, ..Default::default() }, "en");
-        assert!(!off[2].enabled && !off[3].enabled && off[3].checked && !off[5].enabled);
+        let shown: Vec<Cmd> = off.iter().map(|i| i.cmd).collect();
+        assert_eq!(shown, [Cmd::StopAlarm, Cmd::Settings, Cmd::Spotify, Cmd::Quit], "what cannot be done is not shown");
         assert_eq!(items(&Model { ringing: true, spotify: true, ..m }, "en")[4].label, "Disconnect Spotify");
     }
 

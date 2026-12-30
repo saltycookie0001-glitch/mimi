@@ -5,7 +5,7 @@
 //   set.volume                          a key of mimi-1.2; the property is set-volume
 //   grow.count {n=0} {m=8}              the key with its placeholders filled ({x=en/ru/az} for words)
 //   focus.len_chip as focus.len_15 {n=15}
-//   today.left split {n}                today-left-pre and today-left-post, around a number known at run time
+//   today.left split {n}                today-left-pre and today-left-post, around {n} or {left}, known at run time
 //   = name | English | Русский | Azərbaycanca       words that only the native app has
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 
@@ -43,7 +43,7 @@ function words(file: string, lang: string): string {
       });
     });
     if (verb === "split") {
-      const parts = texts.map((t) => t.split("{n}"));
+      const parts = texts.map((t) => t.split(/\{(?:n|left)\}/));
       out += property(key + "-pre", parts.map((p) => p[0]), lang) + property(key + "-post", parts.map((p) => p[1] ?? ""), lang);
     } else {
       out += property(verb === "as" ? as : key, texts, lang);
