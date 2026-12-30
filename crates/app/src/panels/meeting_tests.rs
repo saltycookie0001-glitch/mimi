@@ -254,6 +254,11 @@ fn the_dev_build_keeps_its_own_calendar_logins() {
 fn a_typed_title_holds_an_update_until_the_event_is_made() {
     STATE.with_borrow_mut(|s| (s.view, s.title) = (View::Form, "Team".into()));
     assert!(crate::panels::update::typed());
+    // The list, and the calendar picker opened from it, keep the title: Back returns to the form.
+    for view in [View::List, View::Pick] {
+        STATE.with_borrow_mut(|s| s.view = view);
+        assert!(crate::panels::update::typed());
+    }
     STATE.with_borrow_mut(|s| s.result = Some((String::new(), None)));
     assert!(!crate::panels::update::typed());
     STATE.with_borrow_mut(|s| (s.result, s.title) = (None, "  ".into()));
