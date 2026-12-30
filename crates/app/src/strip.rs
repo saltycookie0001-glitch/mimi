@@ -77,10 +77,45 @@ pub fn view(pick: Pick, lang: usize, label: &str, at_clock: impl FnOnce(i64) -> 
         Pick::Alarm { at, minutes: n } => {
             let left = if n == 0 { less.to_owned() } else { minutes.replace("{n}", &n.to_string()) };
             // One line: a line break in a name must not push the time out.
-            View::Alarm { label: label.split_whitespace().collect::<Vec<_>>().join(" "), clock: at_clock(at), left }
+            View::Alarm { label: label.split_whitespace().collect::<Vec<_>>().join(" "), clock: two_digit_hour(at_clock(at)), left }
         }
         Pick::Timer { seconds, length } => View::Timer { title: focus, of: of.replace("{t}", &clock(i64::from(length) * 60)), left: clock(seconds) },
         Pick::Volume { percent } => View::Volume { percent },
+    }
+}
+
+/// "0:05" reads "00:05" and "3:25 PM" reads "03:25 PM": mimi-1.2 asks for a two-digit hour (alarm-util.ts clock).
+fn two_digit_hour(clock: String) -> String {
+    if clock.find(':') == Some(1) { format!("0{clock}") } else { clock }
+}
+
+/// A strip fault is tried again after this long, this often in one run.
+const RETRY_SECS: f64 = 60.0;
+const RETRIES: u8 = 3;
+
+/// When to try the strips again after a fault. Without a fault it asks for no wake.
+#[derive(Default)]
+pub struct Retry {
+    at: Option<f64>,
+    used: u8,
+}
+
+impl Retry {
+    /// True: mend the strips now.
+    pub fn now(&mut self, broken: bool, now: f64) -> bool {
+        if !broken || self.at.is_none_or(|at| now < at) {
+            return false;
+        }
+        (self.at, self.used) = (None, self.used + 1);
+        true
+    }
+
+    /// The time of the next try, if one is left.
+    pub fn due(&mut self, broken: bool, now: f64) -> Option<f64> {
+        if broken && self.used < RETRIES {
+            self.at.get_or_insert(now + RETRY_SECS);
+        }
+        self.at.filter(|_| broken)
     }
 }
 
@@ -129,6 +164,31 @@ mod tests {
                 assert_ne!(at(now + wait), Some(first), "{now} {wait}");
             }
         }
+    }
+
+    #[test]
+    fn the_alarm_time_has_a_two_digit_hour() {
+        let at = |c: &str| match view(Pick::Alarm { at: 1, minutes: 9 }, 0, "a", |_| c.to_owned()) {
+            View::Alarm { clock, .. } => clock,
+            _ => unreachable!(),
+        };
+        assert_eq!([at("0:00"), at("3:25 PM"), at("23:59"), at("12:00 AM")], ["00:00", "03:25 PM", "23:59", "12:00 AM"]);
+    }
+
+    #[test]
+    fn a_fault_is_tried_again_after_a_minute_three_times() {
+        let mut r = Retry::default();
+        assert_eq!((r.due(false, 0.0), r.now(false, 100.0)), (None, false));
+        let mut now = 10.0;
+        for _ in 0..3 {
+            assert_eq!(r.due(true, now), Some(now + 60.0));
+            // Later turns do not push the time out.
+            assert_eq!(r.due(true, now + 30.0), Some(now + 60.0));
+            assert!(!r.now(true, now + 59.9));
+            assert!(r.now(true, now + 60.0));
+            now += 100.0;
+        }
+        assert_eq!((r.due(true, now), r.now(true, now + 60.0)), (None, false));
     }
 
     #[test]

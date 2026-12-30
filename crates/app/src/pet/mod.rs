@@ -232,7 +232,8 @@ impl Pet {
         if self.lid_moving(now) {
             return Some(now + LID_FRAME_SECS);
         }
-        let width = if self.strip == 0 { crate::motion::CLOSED.w } else { strip::W };
+        // A picked strip that does not show (over a full screen app) wakes her no more often than none.
+        let width = if self.strip != 0 && self.held { strip::W } else { crate::motion::CLOSED.w };
         let line = self.line(width).map(|l| now + l.1);
         // A sleeping Mimi changes only when the mouse moves, or with the progress line.
         if self.asleep(now) {
@@ -292,6 +293,17 @@ mod tests {
         assert_eq!((pose.look, pose.lid, pose.line, pose.hat.0), ((0.0, 0.0), 0, None, 0));
         assert_eq!(pose.look, p.pose(100.0, crate::motion::TUCKED).look);
         assert!(!p.animating(1.05) && p.next_change(1.05).is_none());
+    }
+
+    #[test]
+    fn a_strip_that_does_not_show_adds_no_line_wakes() {
+        let mut p = pet();
+        p.set_round(Some((unix_ms() + 750_000, 25)));
+        let without = p.next_change(0.0).unwrap();
+        p.strip = 1;
+        assert!((p.next_change(0.0).unwrap() - without).abs() < 0.5, "hidden");
+        p.held = true;
+        assert!(p.next_change(0.0).unwrap() < without - 0.5, "shown: a wider line grows a pixel sooner");
     }
 
     #[test]

@@ -52,7 +52,7 @@ impl Island {
                 note!("present failed: {e}");
                 if let Ok(s) = Surface::new(&self.factory, self.windows.visual, self.layout, &THEMES[self.theme]) {
                     self.surface = s;
-                    let _ = self.surface.present(pose);
+                    crate::pet::strip::lost(pose.strip, self.surface.present(pose));
                 }
             }
             if log::on() {

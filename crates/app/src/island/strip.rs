@@ -8,7 +8,7 @@ use crate::log::note;
 use crate::motion::{CLOSED, STRIP, Shape};
 use crate::panels::alarm::whole_clock;
 use crate::pet::strip as art;
-use crate::strip::{self, Pick, Soon, VOLUME_MS, View};
+use crate::strip::{self, Pick, Retry, Soon, VOLUME_MS, View};
 use mimi_core::alarms::{cmd, now_ms};
 use serde_json::Value;
 
@@ -22,6 +22,7 @@ pub(super) struct Strips {
     view: Option<View>,
     /// When the words change next, in island time.
     due: Option<f64>,
+    retry: Retry,
 }
 
 impl Strips {
@@ -66,6 +67,12 @@ impl Island {
     pub(super) fn strip_turn(&mut self) {
         let now = self.now();
         let shows = self.page.is_none() && !self.tuck.on && !self.host.covered;
+        if self.strip.retry.now(art::broken(), now) {
+            art::mend();
+            note!("strips are tried again");
+            self.read_alarms();
+            self.strip.made = None;
+        }
         let mut revision = 0;
         self.strip.due = None;
         art::guarded(|| {
@@ -86,6 +93,9 @@ impl Island {
         if art::broken() {
             (self.strip.view, self.strip.made, revision) = (None, None, 0);
         }
+        if let Some(at) = self.strip.retry.due(art::broken(), now) {
+            self.strip.due = Some(at);
+        }
         // She looks up when a strip comes, and does not sleep while it shows.
         let held = shows && self.strip.view.is_some();
         if held != self.pet.held {
@@ -94,7 +104,8 @@ impl Island {
         }
         self.pet.strip = revision;
         // Also after a panel closed and after a fault. With a panel open the close aims by itself.
-        if self.page.is_none() && self.motion.target() != self.rest_shape() {
+        // Over a full screen app the hidden body keeps its size: the uncover turns and brings it up to date.
+        if self.page.is_none() && !self.host.covered && self.motion.target() != self.rest_shape() {
             self.aim(self.rest_shape(), now);
             self.show_rest_hit();
         }

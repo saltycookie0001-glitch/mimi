@@ -83,10 +83,31 @@ pub fn alpha(w: f32, h: f32, face: f32) -> f32 {
 pub fn guarded(work: impl FnOnce() -> Result<()>) -> bool {
     let done = matches!(catch_unwind(AssertUnwindSafe(work)), Ok(Ok(())));
     if !done {
-        BROKEN.set(true);
-        note!("strip fault: strips are off");
+        fault();
     }
     done
+}
+
+fn fault() {
+    BROKEN.set(true);
+    note!("strip fault: strips are off");
+}
+
+/// A frame that could not be shown also on a new surface: with a strip on it, the strip is the suspect (EndDraw
+/// reports its errors only there).
+pub fn lost(strip: u32, again: Result<()>) {
+    if strip != 0 && again.is_err() {
+        fault();
+        // The loop takes one more turn, which puts the body back.
+        let _ = slint::invoke_from_event_loop(|| {});
+    }
+}
+
+/// Another try after a fault: the fonts and the places are made anew.
+pub fn mend() {
+    BROKEN.set(false);
+    TEXT.set(None);
+    LED.set(None);
 }
 
 /// Everything of the strip but the face. The transform of `rt` is at the body's left top corner. No layer and no clip
@@ -313,6 +334,18 @@ impl Paint<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_strip_frame_that_cannot_be_shown_is_a_fault_until_mended() {
+        mend();
+        lost(0, Err(windows::core::Error::empty()));
+        lost(1, Ok(()));
+        assert!(!broken());
+        lost(1, Err(windows::Win32::Foundation::E_FAIL.into()));
+        assert!(broken());
+        mend();
+        assert!(!broken());
+    }
 
     #[test]
     fn a_fault_of_a_strip_is_caught_and_turns_strips_off() {
