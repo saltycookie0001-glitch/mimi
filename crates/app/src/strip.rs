@@ -22,10 +22,18 @@ pub fn soon(list: &[Alarm]) -> Option<Soon> {
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Pick {
     /// Its time, and the whole minutes left (0: less than one).
-    Alarm { at: i64, minutes: i64 },
+    Alarm {
+        at: i64,
+        minutes: i64,
+    },
     /// The seconds left and the minutes of the round.
-    Timer { seconds: i64, length: u32 },
-    Volume { percent: u8 },
+    Timer {
+        seconds: i64,
+        length: u32,
+    },
+    Volume {
+        percent: u8,
+    },
 }
 
 /// The strip to show now, and the ms until it reads differently (None: only an event changes it).

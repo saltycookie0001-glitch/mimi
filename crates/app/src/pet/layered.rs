@@ -278,7 +278,18 @@ mod tests {
             let layout = Layout { x: 0, y: 0, w: (374.0 * scale) as i32, h: (60.0 * scale) as i32, scale, canvas_w: 374.0 };
             let surface = || Surface::new(&factory, window, layout, &crate::theme::THEMES[0]).unwrap();
             let view = |left: &str| strip::set(&Some(View::Timer { title: "Focus", of: "of 25:00".into(), left: left.into() }), 0);
-            let pose = |revision, line| Pose { look: (0.0, 0.0), lid: 0, asleep: false, squish: (1.0, 1.0), body: (324.0, 44.0, 22.0), face: 0.0, wear: Default::default(), hat: (0, 0.0, 1.0), line: Some(line), strip: revision };
+            let pose = |revision, line| Pose {
+                look: (0.0, 0.0),
+                lid: 0,
+                asleep: false,
+                squish: (1.0, 1.0),
+                body: (324.0, 44.0, 22.0),
+                face: 0.0,
+                wear: Default::default(),
+                hat: (0, 0.0, 1.0),
+                line: Some(line),
+                strip: revision,
+            };
             let mut ticked = surface();
             ticked.present(pose(view("24:38"), 10)).unwrap();
             let last = pose(view("24:37"), 14);

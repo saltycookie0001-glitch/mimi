@@ -8,7 +8,7 @@ use crate::log::note;
 use crate::motion::{CLOSED, STRIP, Shape};
 use crate::panels::alarm::whole_clock;
 use crate::pet::strip as art;
-use crate::strip::{self, Pick, Soon, View, VOLUME_MS};
+use crate::strip::{self, Pick, Soon, VOLUME_MS, View};
 use mimi_core::alarms::{cmd, now_ms};
 use serde_json::Value;
 

@@ -103,7 +103,9 @@ mod tests {
     #[test]
     fn the_strip_reads_on_every_theme() {
         for t in &THEMES {
-            for (what, text, under, least) in [("label", t.txt, t.ink, 4.5), ("of", t.dim, t.ink, 4.5), ("clock", t.am, t.ink, 3.0), ("chip", t.am, t.clay, 3.0), ("led", t.led, t.win, 3.0), ("bar", t.am, t.groove, 2.0)] {
+            for (what, text, under, least) in
+                [("label", t.txt, t.ink, 4.5), ("of", t.dim, t.ink, 4.5), ("clock", t.am, t.ink, 3.0), ("chip", t.am, t.clay, 3.0), ("led", t.led, t.win, 3.0), ("bar", t.am, t.groove, 2.0)]
+            {
                 assert!(contrast(text, under) >= least, "{} {what} {:.2}", t.id, contrast(text, under));
             }
         }
