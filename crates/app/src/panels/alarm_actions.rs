@@ -292,14 +292,16 @@ pub fn card_of(store: &str) -> &str {
     if matches!(store, "alarm-save" | "shelf-save") { store } else { "other-save" }
 }
 
-/// What a save event does to that store's card. Some(true): show it. Some(false): take it away. None: nothing new, so
-/// that each try that fails does not bring a card back.
+/// What a save event does to that store's card. Some(true): show it, for a store that was not failing (also when the
+/// card speaks for another one already). Some(false): its last failing store saved. None: nothing new, so that each try
+/// that fails does not bring a card back.
 pub fn save_card(failing: &mut Vec<String>, store: &str, ok: bool) -> Option<bool> {
-    let said = |f: &[String]| f.iter().any(|f| card_of(f) == card_of(store));
-    let before = said(failing);
+    let new = !failing.iter().any(|f| f == store);
     note_save(failing, store, ok);
-    let after = said(failing);
-    (before != after).then_some(after)
+    if !ok {
+        return new.then_some(true);
+    }
+    (!new && !failing.iter().any(|f| card_of(f) == card_of(store))).then_some(false)
 }
 
 /// Keeps which stores could not save; true while one of them still cannot.
