@@ -105,6 +105,26 @@ fn child(what: &str, root: &Path) {
             notes::shelf_add_note(what.into()).unwrap();
             assert!(!shelf::flush_pending(Duration::from_millis(200)));
         }
+        // Ends without the exit save (a crash), with the list held: a delete must already be on disk.
+        "held-delete" => {
+            let _lock = hold(root, "index.json");
+            open(root);
+            let added = shelf::shelf_items().into_iter().find(|i| i.text == "added").unwrap();
+            shelf::shelf_delete(added.id).unwrap();
+            std::process::exit(0);
+        }
+        // An out-of-date second file, and the list held at the start: what index.json already took stays deleted.
+        "stale-then-held" => {
+            let lock = hold(root, "index.json");
+            open(root);
+            notes::shelf_add_note("later".into()).unwrap();
+            drop(lock);
+            let end = std::time::Instant::now() + Duration::from_secs(15);
+            while !std::fs::read_to_string(root.join("shelf/index.json")).unwrap_or_default().contains("later") {
+                assert!(std::time::Instant::now() < end, "never written");
+                std::thread::sleep(Duration::from_millis(100));
+            }
+        }
         "read" => {
             open(root);
             std::fs::write(root.join("seen.txt"), texts().join(",")).unwrap();
@@ -134,6 +154,20 @@ fn fresh(name: &str) -> PathBuf {
 fn seen(root: &Path) -> String {
     run("read", root);
     std::fs::read_to_string(root.join("seen.txt")).unwrap()
+}
+
+fn note(id: &str, text: &str) -> String {
+    format!(r#"{{"id":"{id}","kind":"note","name":"{text}","file":"","w":0,"h":0,"bytes":0,"at":1,"text":"{text}"}}"#)
+}
+
+fn picture(id: &str, text: &str) -> String {
+    format!(r#"{{"id":"{id}","kind":"shot","name":"{text}","file":"{text}.png","w":1,"h":1,"bytes":1,"at":4102444800000,"text":"{text}"}}"#)
+}
+
+/// Something else writes index.json after the second file: its time is newer, and it has none of the parked items.
+fn rewrite_index(root: &Path, items: &[String]) {
+    std::thread::sleep(Duration::from_millis(100));
+    std::fs::write(root.join("shelf/index.json"), format!(r#"{{"v":1,"items":[{}]}}"#, items.join(","))).unwrap();
 }
 
 #[test]
@@ -171,6 +205,43 @@ fn a_change_is_there_at_the_next_start() {
     run("failed", &root);
     run("stale", &root);
     assert_eq!(seen(&root), "new", "a stale full list");
+    let _ = std::fs::remove_dir_all(&root);
+
+    let root = fresh("stale-held");
+    run("held", &root);
+    run("stale", &root);
+    run("stale-then-held", &root);
+    assert_eq!(seen(&root), "later,new,old", "what index.json took and lost again does not come back");
+    let _ = std::fs::remove_dir_all(&root);
+
+    // The second file is older than index.json, but index.json never had its items: they stay.
+    let root = fresh("older-added");
+    run("held", &root);
+    rewrite_index(&root, &[note("a-1", "old")]);
+    assert_eq!(seen(&root), "added,old", "an addition that index.json never had");
+    let _ = std::fs::remove_dir_all(&root);
+
+    // A picture without its file was deleted: it does not come back. One with its file does.
+    let root = fresh("older-pictures");
+    let parked = format!(r#"{{"whole":false,"id":"p","items":[{},{}]}}"#, picture("b-1", "kept"), picture("b-2", "gone"));
+    std::fs::write(root.join("shelf/index.pending.json"), parked).unwrap();
+    std::fs::write(root.join("shelf/kept.png"), "x").unwrap();
+    rewrite_index(&root, &[note("a-1", "old")]);
+    assert_eq!(seen(&root), "kept,old");
+    let _ = std::fs::remove_dir_all(&root);
+
+    // A full list that is older than an index.json from elsewhere: both are kept. A deleted note ("old") cannot be told
+    // from a new one here, so it comes back.
+    let root = fresh("older-whole");
+    run("failed", &root);
+    rewrite_index(&root, &[note("a-1", "old"), note("c-1", "sync")]);
+    assert_eq!(seen(&root), "added,old,sync");
+    let _ = std::fs::remove_dir_all(&root);
+
+    let root = fresh("crash-after-delete");
+    run("held", &root);
+    run("held-delete", &root);
+    assert_eq!(seen(&root), "old", "a delete while held stays without an exit save");
     let _ = std::fs::remove_dir_all(&root);
 
     let root = fresh("damaged-held");
