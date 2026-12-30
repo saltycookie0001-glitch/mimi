@@ -119,9 +119,11 @@ fn save_to(p: &std::path::Path, c: &Config) -> Result<(), String> {
     Ok(())
 }
 
-/// An old plain-text address that could not be moved yet (shown in the list as a failed calendar).
-pub fn legacy_pending() -> bool {
-    !load().ical_url.is_empty()
+impl Config {
+    /// An old plain-text address that could not be moved yet (shown in the list as a failed calendar).
+    pub fn legacy_pending(&self) -> bool {
+        !self.ical_url.is_empty()
+    }
 }
 
 pub fn clear_legacy() -> Result<(), String> {

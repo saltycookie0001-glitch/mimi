@@ -122,7 +122,7 @@ pub fn read_all(emit: &Emit, http: &reqwest::blocking::Client, rd: &mut Reader) 
     let signed_out = rd.drop_signed_out(marker.as_deref());
     let gstate = crate::gcal::state();
     let api_on = gstate == "on";
-    let legacy = store::legacy_pending();
+    let legacy = cfg.legacy_pending(); // the list that was read above: a second read could miss it and drop every alarm
     let api_down = google_down(gstate, &rd.cache); // expired or unreadable: keep what we have
     let mut st = CalStatus { connected: api_on || api_down.is_some() || legacy || !cfg.calendars.is_empty(), ical: legacy || !cfg.calendars.is_empty(), ..Default::default() };
     if !st.connected {
