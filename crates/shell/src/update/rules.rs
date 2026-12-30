@@ -23,12 +23,13 @@ pub struct Rules {
     /// Every redirect hop must pass this.
     pub(super) redirect: fn(&Url) -> bool,
     pub(super) proxy: bool,
-    /// A line that does not connect, or sends nothing, ends as a network error. There is no total limit for the
-    /// installer: a slow line may take as long as it needs.
+    /// A line that does not connect, or sends nothing, ends as a network error.
     pub(super) connect: Duration,
     pub(super) read: Duration,
     /// The total limit of one check.
     pub(super) check_limit: Duration,
+    /// The total limit of one installer download: a line that only trickles must not hold the update for ever.
+    pub(super) installer_limit: Duration,
     pub(super) max_manifest: usize,
     pub(super) max_installer: usize,
     pub(super) temp: PathBuf,
@@ -45,9 +46,24 @@ impl Rules {
             connect: Duration::from_secs(15),
             read: Duration::from_secs(30),
             check_limit: mimi_core::update_sched::CHECK_TIMEOUT,
+            installer_limit: Duration::from_secs(20 * 60), // 100 MiB at 90 KB/s
             max_manifest: 64 * 1024,
             max_installer: 100 * 1024 * 1024, // 1.1.0 is 6 MB
             temp: std::env::temp_dir(),
         }
+    }
+
+    /// The rules of a test server on this PC (see [`super::local_test`]).
+    #[cfg(debug_assertions)]
+    pub(super) fn local(port: u16, pubkey: String) -> Result<Rules, super::Error> {
+        let base = format!("http://127.0.0.1:{port}");
+        Ok(Rules {
+            endpoint: Url::parse(&format!("{base}/latest.json")).map_err(|e| super::Error::Other(e.to_string()))?,
+            pubkey,
+            download_prefix: format!("{base}/releases/download/"),
+            redirect: |url| url.host_str() == Some("127.0.0.1"),
+            proxy: false,
+            ..Rules::mimi()
+        })
     }
 }

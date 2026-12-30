@@ -75,6 +75,8 @@ pub enum Phase {
     #[default]
     Idle,
     Downloading,
+    /// Downloaded, checked and saved: [`Updater::launch_ready`] starts it.
+    Ready,
     Installing,
     Failed,
 }
@@ -112,6 +114,8 @@ type Launch = Box<dyn Fn(&Path, &std::ffi::OsStr) -> Result<(), String> + Send +
 #[derive(Default)]
 struct State {
     pending: Option<Release>,
+    /// The checked installer on disk and what it was checked against.
+    saved: Option<(PathBuf, Release)>,
     announced: Option<String>,
     status: Status,
 }
@@ -192,15 +196,52 @@ impl Updater {
     /// Downloads, checks and starts the installer (blocks). After Ok the installer runs: **the host must quit now**
     /// (its exit duties first); the installer replaces the exe and starts Mimi again.
     pub fn install(&self, mut on: impl FnMut(Progress)) -> Result<(), Error> {
+        self.attempt(true, || {
+            self.download(&mut on)?;
+            on(Progress::Installing);
+            self.start()
+        })
+    }
+
+    /// The first half of [`Self::install`] (blocks): downloads, checks and saves the installer. Nothing starts. A host
+    /// that must save its own work before the installer closes it does that between this and [`Self::launch_ready`].
+    pub fn prepare(&self, mut on: impl FnMut(Progress)) -> Result<(), Error> {
+        self.attempt(false, || self.download(&mut on))
+    }
+
+    /// Checks the saved installer again while holding it and starts it. After Ok **the host must quit now**.
+    pub fn launch_ready(&self) -> Result<(), Error> {
+        self.attempt(true, || self.start())
+    }
+
+    /// The version of the saved installer.
+    pub fn ready(&self) -> Option<String> {
+        self.state().saved.as_ref().map(|(_, r)| r.version.clone())
+    }
+
+    /// Removes a saved installer that will not run (at exit).
+    pub fn discard_ready(&self) {
+        let saved = self.state().saved.take();
+        if let Some((path, _)) = saved {
+            install::discard(&path);
+            let mut s = self.state();
+            if s.status.phase == Phase::Ready {
+                s.status = Status::default();
+            }
+        }
+    }
+
+    /// One download or launch at a time. `keep`: after Ok the flag stays set until the host quits, so that a second
+    /// tap starts no second installer.
+    fn attempt(&self, keep: bool, work: impl FnOnce() -> Result<(), Error>) -> Result<(), Error> {
         if self.busy.swap(true, Ordering::SeqCst) {
             return Err(Error::Busy);
         }
         let busy = Busy(&self.busy);
-        self.begin();
-        let result = catch_unwind(AssertUnwindSafe(|| self.run(&mut on))).unwrap_or_else(|_| Err(Error::Other("The update task stopped.".into())));
+        let result = catch_unwind(AssertUnwindSafe(work)).unwrap_or_else(|_| Err(Error::Other("The update task stopped.".into())));
         match &result {
-            // the installer runs: the flag stays set until the host quits, so a second tap starts no second installer
-            Ok(()) => std::mem::forget(busy),
+            Ok(()) if keep => std::mem::forget(busy),
+            Ok(()) => {}
             Err(Error::UpToDate) => self.state().status = Status::default(),
             Err(e) => {
                 let (kind, detail) = (e.kind(), e.to_string());
@@ -222,14 +263,17 @@ impl Updater {
         self.state().status = Status { phase: Phase::Downloading, version, ..Status::default() };
     }
 
-    fn run(&self, on: &mut dyn FnMut(Progress)) -> Result<(), Error> {
+    fn download(&self, on: &mut dyn FnMut(Progress)) -> Result<(), Error> {
+        self.discard_ready();
+        self.begin();
         if self.pending().is_none() {
             self.check()?;
         }
         let release = self.state().pending.clone().ok_or(Error::UpToDate)?;
         self.state().status.version = release.version.clone();
         let (mut last, mut unknown) = (-1i64, false);
-        let bytes = net::fetch(&self.rules, &release.url, self.rules.max_installer, None, &mut |got, total| {
+        let limit = Some(self.rules.installer_limit);
+        let bytes = net::fetch(&self.rules, &release.url, self.rules.max_installer, limit, &mut |got, total| {
             let pct = if total.is_none_or(|t| t == 0) {
                 if std::mem::replace(&mut unknown, true) {
                     return;
@@ -247,22 +291,40 @@ impl Updater {
             self.state().status.pct = pct;
             on(Progress::Percent(pct));
         })?;
-        {
-            let mut s = self.state();
-            (s.status.phase, s.status.pct) = (Phase::Installing, 100);
-        }
-        on(Progress::Installing);
         release::verify(&bytes, &release.signature, &self.rules.pubkey, &release.version)?;
         if !bytes.starts_with(b"MZ") {
             return Err(Error::Installer("The update is not a Windows installer.".into()));
         }
         let path: PathBuf = install::save(&self.rules.temp, &release.version, &bytes)?;
+        let mut s = self.state();
+        s.saved = Some((path, release));
+        (s.status.phase, s.status.pct) = (Phase::Ready, 100);
+        Ok(())
+    }
+
+    fn start(&self) -> Result<(), Error> {
+        let saved = self.state().saved.take();
+        let Some((path, release)) = saved else {
+            return Err(Error::Other("No checked installer is waiting.".into()));
+        };
+        self.state().status = Status { phase: Phase::Installing, pct: 100, version: release.version.clone(), ..Status::default() };
         let started = install::run_checked(&self.rules, &release, &path, &installer_params(&self.args), &self.launch);
         if started.is_err() {
             install::discard(&path);
         }
         started
     }
+}
+
+/// Debug builds only, for a test of the whole app: a server on this PC with a throwaway key, and a launcher that
+/// starts nothing and only writes into `record` what it was asked to start. It cannot reach GitHub.
+#[cfg(debug_assertions)]
+pub fn local_test(current: &str, port: u16, pubkey: String, record: PathBuf) -> Result<Updater, Error> {
+    let launch: Launch = Box::new(move |path, params| {
+        let size = std::fs::metadata(path).map_or(0, |m| m.len());
+        std::fs::write(&record, format!("{}\n{}\n{size}\n", path.display(), params.to_string_lossy())).map_err(|e| e.to_string())
+    });
+    Updater::with(Rules::local(port, pubkey)?, current, Vec::new(), launch)
 }
 
 #[cfg(test)]

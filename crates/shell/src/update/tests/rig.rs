@@ -39,6 +39,8 @@ pub(super) enum Reply {
     Redirect(String),
     /// Announces more than it sends, then waits.
     Stall,
+    /// Sends one byte at a time, too often for the read limit and too slowly to end.
+    Trickle,
 }
 
 pub(super) type Routes = Arc<Mutex<HashMap<String, Reply>>>;
@@ -68,6 +70,14 @@ impl Server {
                         Reply::Unsized(b) => s.write_all(head("200 OK", String::new()).as_bytes()).and_then(|()| s.write_all(&b)),
                         Reply::Status(c) => s.write_all(head(&format!("{c} No"), "Content-Length: 0\r\n".into()).as_bytes()),
                         Reply::Redirect(to) => s.write_all(head("302 Found", format!("Location: {to}\r\nContent-Length: 0\r\n")).as_bytes()),
+                        Reply::Trickle => {
+                            let mut r = s.write_all(head("200 OK", "Content-Length: 1000\r\n".into()).as_bytes());
+                            for _ in 0..100 {
+                                std::thread::sleep(Duration::from_millis(50));
+                                r = r.and_then(|()| s.write_all(b"M"));
+                            }
+                            r
+                        }
                         Reply::Stall => {
                             let r = s.write_all(head("200 OK", "Content-Length: 1000\r\n".into()).as_bytes()).and_then(|()| s.write_all(b"MZ"));
                             std::thread::sleep(Duration::from_secs(3));
@@ -110,6 +120,7 @@ pub(super) fn rules(server: &Server, key: &Key) -> Rules {
         connect: Duration::from_secs(5),
         read: Duration::from_millis(500),
         check_limit: Duration::from_secs(10),
+        installer_limit: Duration::from_secs(10),
         max_manifest: 4096,
         max_installer: 1024,
         temp: std::env::temp_dir(),

@@ -235,3 +235,108 @@ fn the_background_check_tells_each_version_once_and_never_installs() {
     assert_eq!(*seen.lock().unwrap(), [Notice::Ready("1.3.0".into())]);
     assert_eq!(rig.launches(), 0);
 }
+
+#[test]
+fn prepare_starts_nothing_and_the_tap_after_it_starts_the_checked_file() {
+    let rig = Rig::new();
+    let mut seen = Vec::new();
+    rig.updater.prepare(|p| seen.push(p)).unwrap();
+    assert_eq!(rig.launches(), 0, "a download never installs");
+    assert!(!seen.contains(&Progress::Installing), "{seen:?}");
+    assert_eq!((rig.updater.status().phase, rig.updater.ready().as_deref(), rig.updater.installing()), (Phase::Ready, Some("1.3.0"), false));
+    rig.updater.launch_ready().unwrap();
+    assert_eq!((rig.launches(), rig.updater.status().phase, rig.updater.ready()), (1, Phase::Installing, None));
+    assert_eq!(rig.updater.launch_ready(), Err(Error::Busy), "no second installer while the host quits");
+    cleanup(&rig.launched.lock().unwrap()[0].0);
+}
+
+#[test]
+fn a_saved_installer_that_changed_before_the_tap_never_starts() {
+    let rig = Rig::new();
+    rig.updater.prepare(|_| {}).unwrap();
+    let path = rig.updater.state().saved.as_ref().unwrap().0.clone();
+    std::fs::write(&path, b"MZ swapped by someone else").unwrap();
+    assert_eq!(rig.updater.launch_ready().unwrap_err().kind(), "signature");
+    assert_eq!((rig.launches(), rig.updater.installing(), rig.updater.status().phase), (0, false, Phase::Failed));
+    assert!(!path.exists(), "the bad file is gone");
+    // Try again downloads it again.
+    rig.updater.prepare(|_| {}).unwrap();
+    assert_eq!(rig.updater.status().phase, Phase::Ready);
+    rig.updater.discard_ready();
+}
+
+#[test]
+fn discarding_removes_the_saved_installer_and_a_tap_then_does_nothing() {
+    let rig = Rig::new();
+    rig.updater.prepare(|_| {}).unwrap();
+    let path = rig.updater.state().saved.as_ref().unwrap().0.clone();
+    assert!(path.exists());
+    rig.updater.discard_ready();
+    assert!(!path.exists() && !path.parent().unwrap().exists());
+    assert_eq!((rig.updater.ready(), rig.updater.status()), (None, Status::default()));
+    assert!(rig.updater.launch_ready().is_err());
+    assert_eq!(rig.launches(), 0);
+}
+
+#[test]
+fn a_download_that_only_trickles_ends_at_the_total_limit() {
+    let (server, key) = (Server::new(), Key::new());
+    let mut slow = rules(&server, &key);
+    slow.installer_limit = Duration::from_millis(1200);
+    let never: Launch = Box::new(|_, _| panic!("must not start"));
+    let updater = Updater::with(slow, "1.2.0", Vec::new(), never).unwrap();
+    let url = format!("{}/releases/download/v1.3.0/setup.exe", server.base);
+    server.set("/releases/download/v1.3.0/setup.exe", Reply::Trickle);
+    let signature = key.sign(INSTALLER, SIGNED);
+    let json = serde_json::json!({ "version": "1.3.0", "platforms": { "windows-x86_64": { "url": url, "signature": signature } } });
+    server.set("/latest.json", Reply::Ok(json.to_string().into_bytes()));
+    let t = std::time::Instant::now();
+    assert_eq!(updater.install(|_| {}).unwrap_err().kind(), "network");
+    assert!(t.elapsed() < Duration::from_millis(3000), "{:?}", t.elapsed());
+}
+
+/// Debug builds: the app's test updater records the start and runs nothing.
+#[cfg(debug_assertions)]
+#[test]
+fn the_test_updater_of_the_app_records_and_starts_nothing() {
+    let (server, key) = (Server::new(), Key::new());
+    let port = url::Url::parse(&server.base).unwrap().port().unwrap();
+    let record = std::env::temp_dir().join(format!("mimi-record-{}-{port}.txt", std::process::id()));
+    let updater = local_test("1.2.0", port, key.public(), record.clone()).unwrap();
+    let url = format!("{}/releases/download/v1.3.0/setup.exe", server.base);
+    let json = serde_json::json!({ "version": "1.3.0", "platforms": { "windows-x86_64": { "url": url, "signature": key.sign(INSTALLER, SIGNED) } } });
+    server.set("/latest.json", Reply::Ok(json.to_string().into_bytes()));
+    server.set("/releases/download/v1.3.0/setup.exe", Reply::Ok(INSTALLER.to_vec()));
+    updater.install(|_| {}).unwrap();
+    let said = std::fs::read_to_string(&record).unwrap();
+    let mut lines = said.lines();
+    let path = PathBuf::from(lines.next().unwrap());
+    assert_eq!((lines.next(), lines.next()), (Some("/P /UPDATE /R /ARGS"), Some(INSTALLER.len().to_string().as_str())));
+    std::fs::remove_file(record).unwrap();
+    cleanup(&path);
+}
+
+/// Not a test: a fake release server for a test of the app. `MIMI_SHELL_SERVE=<folder> cargo test -p mimi-shell
+/// serve_a_fake_release -- --ignored`. It writes "port|public key" to <folder>\server.txt and serves until
+/// <folder>\stop is there, 15 minutes at most. MIMI_SHELL_SERVE_BAD: the signature is by another key.
+#[test]
+#[ignore = "a server, not a test"]
+fn serve_a_fake_release() {
+    let folder = PathBuf::from(std::env::var_os("MIMI_SHELL_SERVE").expect("MIMI_SHELL_SERVE"));
+    let (server, key) = (Server::new(), Key::new());
+    let mut installer = b"MZ".to_vec();
+    installer.resize(3 * 1024 * 1024, 7);
+    let other = Key::new();
+    let signer = if std::env::var_os("MIMI_SHELL_SERVE_BAD").is_some() { &other } else { &key };
+    let signed = "timestamp:1\tfile:Mimi_9.9.9_x64-setup.exe\tversion:9.9.9";
+    let url = format!("{}/releases/download/v9.9.9/setup.exe", server.base);
+    let json = serde_json::json!({ "version": "9.9.9", "platforms": { "windows-x86_64": { "url": url, "signature": signer.sign(&installer, signed) } } });
+    server.set("/latest.json", Reply::Ok(json.to_string().into_bytes()));
+    server.set("/releases/download/v9.9.9/setup.exe", Reply::Ok(installer));
+    let port = url::Url::parse(&server.base).unwrap().port().unwrap();
+    std::fs::write(folder.join("server.txt"), format!("{port}|{}", key.public())).unwrap();
+    let until = std::time::Instant::now() + Duration::from_secs(15 * 60);
+    while !folder.join("stop").exists() && std::time::Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(100));
+    }
+}
