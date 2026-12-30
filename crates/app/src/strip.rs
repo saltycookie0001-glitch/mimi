@@ -77,16 +77,11 @@ pub fn view(pick: Pick, lang: usize, label: &str, at_clock: impl FnOnce(i64) -> 
         Pick::Alarm { at, minutes: n } => {
             let left = if n == 0 { less.to_owned() } else { minutes.replace("{n}", &n.to_string()) };
             // One line: a line break in a name must not push the time out.
-            View::Alarm { label: label.split_whitespace().collect::<Vec<_>>().join(" "), clock: two_digit_hour(at_clock(at)), left }
+            View::Alarm { label: label.split_whitespace().collect::<Vec<_>>().join(" "), clock: at_clock(at), left }
         }
         Pick::Timer { seconds, length } => View::Timer { title: focus, of: of.replace("{t}", &clock(i64::from(length) * 60)), left: clock(seconds) },
         Pick::Volume { percent } => View::Volume { percent },
     }
-}
-
-/// "0:05" reads "00:05" and "3:25 PM" reads "03:25 PM": mimi-1.2 asks for a two-digit hour (alarm-util.ts clock).
-fn two_digit_hour(clock: String) -> String {
-    if clock.find(':') == Some(1) { format!("0{clock}") } else { clock }
 }
 
 /// A strip fault is tried again after this long, this often in one run.
@@ -164,15 +159,6 @@ mod tests {
                 assert_ne!(at(now + wait), Some(first), "{now} {wait}");
             }
         }
-    }
-
-    #[test]
-    fn the_alarm_time_has_a_two_digit_hour() {
-        let at = |c: &str| match view(Pick::Alarm { at: 1, minutes: 9 }, 0, "a", |_| c.to_owned()) {
-            View::Alarm { clock, .. } => clock,
-            _ => unreachable!(),
-        };
-        assert_eq!([at("0:00"), at("3:25 PM"), at("23:59"), at("12:00 AM")], ["00:00", "03:25 PM", "23:59", "12:00 AM"]);
     }
 
     #[test]

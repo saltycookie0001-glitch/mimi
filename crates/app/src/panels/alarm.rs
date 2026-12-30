@@ -198,10 +198,16 @@ fn clock(at: i64, lang: i32) -> (String, String) {
         // SAFETY: a valid time and buffer; no locale name means the user's own.
         let n = unsafe { GetTimeFormatEx(PCWSTR::null(), TIME_NOSECONDS, Some(&st), PCWSTR::null(), Some(&mut buf)) };
         if n > 1 {
-            return split_clock(&String::from_utf16_lossy(&buf[..n as usize - 1]));
+            let (hm, ap) = split_clock(&String::from_utf16_lossy(&buf[..n as usize - 1]));
+            return (two_digit_hour(hm), ap);
         }
     }
     (format!("{:02}:{:02}", t.hour(), t.minute()), String::new())
+}
+
+/// "0:05" reads "00:05" and "3:25" reads "03:25": mimi-1.2 asks for a two-digit hour (alarm-util.ts clock).
+fn two_digit_hour(hm: String) -> String {
+    if hm.find(':') == Some(1) { format!("0{hm}") } else { hm }
 }
 
 /// "3:25 PM" -> ("3:25", "PM").

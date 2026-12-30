@@ -56,3 +56,11 @@ fn one_store_that_saves_again_does_not_hide_another_that_cannot() {
     assert!(alarm_actions::note_save(&mut failing, "focus-save", true));
     assert!(!alarm_actions::note_save(&mut failing, "stats-save", true));
 }
+
+#[test]
+fn the_clock_has_a_two_digit_hour() {
+    let two = |s: &str| two_digit_hour(s.into());
+    assert_eq!([two("0:00"), two("3:25"), two("23:59"), two("12:00")], ["00:00", "03:25", "23:59", "12:00"]);
+    // Russian and Azerbaijani always 24 h, two digits.
+    assert_eq!(clock(0, 1).0.len(), 5);
+}
