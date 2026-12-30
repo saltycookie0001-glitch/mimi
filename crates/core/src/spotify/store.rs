@@ -58,6 +58,12 @@ impl Store {
         *self.changes()
     }
 
+    /// Runs `f` when the owner made no change since `mark`; a change cannot come in while it runs.
+    pub(super) fn unchanged<R>(&self, mark: u64, f: impl FnOnce() -> R) -> Option<R> {
+        let changes = self.changes();
+        (*changes == mark).then(f)
+    }
+
     /// A login, a logout or another Client ID. It counts also when the file does not take it yet.
     pub(super) fn replace(&self, path: &Path, cfg: &Config) -> Result<(), String> {
         let mut changes = self.changes();

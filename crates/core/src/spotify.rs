@@ -171,10 +171,12 @@ pub fn spotify_set_client(id: String) -> Result<(), String> {
     if cfg.client_id != id {
         cfg.client_id = id.to_string();
         cfg.refresh_token.clear(); // a new app needs a new login
-        *session().access.lock().unwrap() = None;
     }
     // A file that is held keeps the new ID waiting in memory: the login that follows uses it.
     let _ = save(&cfg);
+    if cfg.refresh_token.is_empty() {
+        *session().access.lock().unwrap() = None; // after the change is counted: a running refresh cannot put one back
+    }
     emit("spotify-status", &status_of(&cfg));
     Ok(())
 }
@@ -235,6 +237,13 @@ fn refreshed(mark: u64, before: Config, token: String) -> Option<Config> {
     Some(cfg)
 }
 
+/// Keeps the access token of a refresh for the next requests, unless the owner signed out or changed the login since
+/// `mark` (also when the answer had no new refresh token to show it).
+fn keep_access(store: &store::Store, sp: &Spotify, mark: u64, token: String, expires_in: u64) -> Result<String, String> {
+    let kept = store.unchanged(mark, || *sp.access.lock().unwrap() = Some((token.clone(), Instant::now() + Duration::from_secs(expires_in))));
+    kept.map(|()| token).ok_or_else(|| "Spotify is not connected.".to_string())
+}
+
 /// A valid access token; refreshes it when it is about to expire.
 async fn token(sp: &Spotify) -> Result<String, String> {
     let cached = || sp.access.lock().unwrap().clone().filter(|(_, exp)| Instant::now() + Duration::from_secs(60) < *exp).map(|(t, _)| t);
@@ -269,8 +278,7 @@ async fn token(sp: &Spotify) -> Result<String, String> {
             return Err("Spotify is not connected.".into());
         }
     }
-    *sp.access.lock().unwrap() = Some((tok.access_token.clone(), Instant::now() + Duration::from_secs(tok.expires_in)));
-    Ok(tok.access_token)
+    keep_access(file_store(), sp, mark, tok.access_token, tok.expires_in)
 }
 
 pub fn spotify_logout() -> Result<(), String> {
@@ -338,7 +346,23 @@ pub async fn spotify_api(method: String, path: String, body: Option<Value>) -> R
 
 #[cfg(test)]
 mod tests {
-    use super::{WEB_PLAYER_URL, api_url, client};
+    use super::{Config, Spotify, WEB_PLAYER_URL, api_url, client, keep_access, store};
+
+    #[test]
+    fn a_sign_out_during_a_refresh_leaves_no_access_token() {
+        let dir = std::env::temp_dir().join(format!("mimi-spotify-access-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let (files, sp) = (store::Store::default(), Spotify::default());
+        let mark = files.mark();
+        assert_eq!(keep_access(&files, &sp, mark, "fake-access".into(), 3600), Ok("fake-access".into()));
+        assert!(sp.access.lock().unwrap().is_some());
+        // The owner signs out while the request runs; the answer has no new refresh token.
+        files.replace(&dir.join("spotify.json"), &Config::default()).unwrap();
+        *sp.access.lock().unwrap() = None;
+        assert!(keep_access(&files, &sp, mark, "fake-access".into(), 3600).is_err());
+        assert!(sp.access.lock().unwrap().is_none());
+        let _ = std::fs::remove_dir_all(dir);
+    }
 
     #[test]
     fn a_server_that_never_answers_ends_the_request() {
