@@ -73,7 +73,7 @@ export component More inherits VerticalLayout {
         sub: SettingsWords.set-na;
         Chip { text: SettingsWords.set-set-up; enabled: false; }
     }
-    Row {
+    if Offer.unbuilt: Row {
         title: SettingsWords.set-tour;
         sub: SettingsWords.set-na;
         Chip { text: SettingsWords.set-show-again; enabled: false; }

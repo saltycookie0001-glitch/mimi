@@ -1,6 +1,8 @@
 // Ask Mimi is not offered yet: its Home tile and its Settings row are hidden. Set true to show both.
 export global Offer {
     out property <bool> ask-mimi: false;
+    // The Settings rows that only say "Not available yet".
+    out property <bool> unbuilt: false;
 }
 
 // What every panel may tell the island. A panel's own callbacks are in its own global.

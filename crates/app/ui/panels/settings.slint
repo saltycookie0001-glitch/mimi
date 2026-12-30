@@ -5,6 +5,7 @@ import { Act } from "../shared/act.slint";
 import { Fonts } from "../shared/fonts.slint";
 import { K, Switch, Chip, Slider, Swatch } from "../shared/controls.slint";
 import { Row, Toggle } from "../shared/rows.slint";
+import { Offer } from "../shared/act.slint";
 import { Header, Notice } from "../shared/header.slint";
 import { Reveal } from "../shared/reveal.slint";
 import { List } from "../shared/list.slint";
@@ -165,8 +166,10 @@ export component Settings inherits FocusScope {
                 }
             }
         }
-        Toggle { line: false; title: SettingsWords.set-greeting-voice; sub: SettingsWords.set-na; available: false; }
+        if Offer.unbuilt: Toggle { line: false; title: SettingsWords.set-greeting-voice; sub: SettingsWords.set-na; available: false; }
         Toggle {
+            // Under the volume card there is no line.
+            line: Offer.unbuilt;
             title: SettingsWords.set-start-with-windows;
             sub: SettingsData.autostart-available ? SettingsWords.set-mimi-opens-when-you : SettingsWords.set-installed-only;
             available: SettingsData.autostart-available;
@@ -202,14 +205,14 @@ export component Settings inherits FocusScope {
             }
         }
         Toggle { title: SettingsWords.set-screenshot-shelf; sub: SettingsWords.set-keeps-snips-from-win; on <=> SettingsData.shelf-watch; }
-        Toggle { title: SettingsWords.set-pc-moods; sub: SettingsWords.set-na; available: false; }
-        Toggle { title: SettingsWords.set-daily-hello-and-music; sub: SettingsWords.set-na; available: false; }
-        Toggle { title: SettingsWords.set-small-sounds; sub: SettingsWords.set-na; available: false; }
-        Toggle { title: SettingsWords.set-wake-up-yawn; sub: SettingsWords.set-na; available: false; }
-        Toggle { title: SettingsWords.set-weather-effects; sub: SettingsWords.set-na; available: false; }
+        if Offer.unbuilt: Toggle { title: SettingsWords.set-pc-moods; sub: SettingsWords.set-na; available: false; }
+        if Offer.unbuilt: Toggle { title: SettingsWords.set-daily-hello-and-music; sub: SettingsWords.set-na; available: false; }
+        if Offer.unbuilt: Toggle { title: SettingsWords.set-small-sounds; sub: SettingsWords.set-na; available: false; }
+        if Offer.unbuilt: Toggle { title: SettingsWords.set-wake-up-yawn; sub: SettingsWords.set-na; available: false; }
+        if Offer.unbuilt: Toggle { title: SettingsWords.set-weather-effects; sub: SettingsWords.set-na; available: false; }
         Toggle { title: SettingsWords.set-eyes-notice-new-windows; sub: SettingsWords.set-she-glances-at-a; on <=> SettingsData.glance; }
-        Toggle { title: SettingsWords.set-seasonal-looks; sub: SettingsWords.set-na; available: false; }
-        Row {
+        if Offer.unbuilt: Toggle { title: SettingsWords.set-seasonal-looks; sub: SettingsWords.set-na; available: false; }
+        if Offer.unbuilt: Row {
             title: SettingsWords.set-birthday;
             sub: SettingsWords.set-na;
         }
