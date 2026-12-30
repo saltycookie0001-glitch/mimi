@@ -41,7 +41,13 @@ pub(super) fn forget_parked() {
 pub(super) fn unpark(dir: &Path, list: &mut Vec<Item>) -> Result<bool, ()> {
     if !TAKEN.load(Ordering::SeqCst) {
         let p = dir.join(PARKED);
+        // Older than index.json: the index was written after it and it could not be removed then. It is out of date.
+        let changed = |f: &Path| std::fs::metadata(f).and_then(|m| m.modified()).ok();
+        let stale = changed(&p).zip(changed(&dir.join("index.json"))).is_some_and(|(side, index)| side < index);
         match datafile::read::<Parked>(&p) {
+            _ if stale => {
+                let _ = datafile::keep(&p); // set aside, not deleted
+            }
             Ok(Some(parked)) => {
                 for i in usable(parked.items) {
                     if !list.iter().any(|n| n.id == i.id) {

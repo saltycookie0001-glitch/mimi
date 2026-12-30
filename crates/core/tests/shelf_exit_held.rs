@@ -75,6 +75,36 @@ fn child(what: &str, root: &Path) {
                 std::thread::sleep(Duration::from_millis(100));
             }
         }
+        // The second file can be read but not removed: it stays beside a newer index.json.
+        "stale" => {
+            let _lock = std::fs::OpenOptions::new().read(true).share_mode(1).open(root.join("shelf/index.pending.json")).unwrap();
+            open(root);
+            let added = shelf::shelf_items().into_iter().find(|i| i.text == "added").unwrap();
+            shelf::shelf_delete(added.id).unwrap();
+            notes::shelf_add_note("new".into()).unwrap();
+            assert!(std::fs::read_to_string(root.join("shelf/index.json")).unwrap().contains("new"));
+        }
+        // A damaged index, and the second file held: nothing is written until the second file is read.
+        "damaged-held" => {
+            std::fs::write(root.join("shelf/index.json"), "{broken").unwrap();
+            let lock = hold(root, "index.pending.json");
+            open(root);
+            notes::shelf_add_note("added later".into()).unwrap();
+            assert!(!root.join("shelf/index.json").exists(), "nothing is written before the second file is read");
+            drop(lock);
+            let end = std::time::Instant::now() + Duration::from_secs(15);
+            while root.join("shelf/index.pending.json").exists() {
+                assert!(std::time::Instant::now() < end, "never written");
+                std::thread::sleep(Duration::from_millis(100));
+            }
+        }
+        // The old Roaming list cannot be moved from start to end.
+        "stuck-1" | "stuck-2" => {
+            let _lock = std::fs::OpenOptions::new().read(true).share_mode(0).open(root.join("no-config/shelf/index.json")).unwrap();
+            open(root);
+            notes::shelf_add_note(what.into()).unwrap();
+            assert!(!shelf::flush_pending(Duration::from_millis(200)));
+        }
         "read" => {
             open(root);
             std::fs::write(root.join("seen.txt"), texts().join(",")).unwrap();
@@ -128,6 +158,33 @@ fn a_change_is_there_at_the_next_start() {
     run("held", &root);
     run("parked-held", &root);
     assert_eq!(seen(&root), "added,added later,old", "the second file was held");
+    let _ = std::fs::remove_dir_all(&root);
+
+    // The second file stays after index.json took its items: it must not undo what came later.
+    let root = fresh("stale-added");
+    run("held", &root);
+    run("stale", &root);
+    assert_eq!(seen(&root), "new,old", "a stale file of additions");
+    let _ = std::fs::remove_dir_all(&root);
+
+    let root = fresh("stale-whole");
+    run("failed", &root);
+    run("stale", &root);
+    assert_eq!(seen(&root), "new", "a stale full list");
+    let _ = std::fs::remove_dir_all(&root);
+
+    let root = fresh("damaged-held");
+    run("held", &root);
+    run("damaged-held", &root);
+    assert_eq!(seen(&root), "added,added later", "damaged index, second file held");
+    let _ = std::fs::remove_dir_all(&root);
+
+    let root = fresh("stuck");
+    std::fs::create_dir_all(root.join("no-config/shelf")).unwrap();
+    std::fs::rename(root.join("shelf/index.json"), root.join("no-config/shelf/index.json")).unwrap();
+    run("stuck-1", &root);
+    run("stuck-2", &root);
+    assert_eq!(seen(&root), "old,stuck-1,stuck-2", "two exits with the old list stuck");
     let _ = std::fs::remove_dir_all(&root);
 
     let root = fresh("damaged");

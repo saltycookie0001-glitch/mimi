@@ -227,7 +227,9 @@ fn load(d: &Path) {
             eprintln!("mimi: shelf index is damaged ({e}); kept as index.json.bak");
             mem.clear();
             UNREAD.store(!datafile::keep(&p), Ordering::SeqCst);
-            if unpark(d, &mut mem).is_ok() && !mem.is_empty() {
+            if unpark(d, &mut mem).is_err() {
+                UNREAD.store(true, Ordering::SeqCst); // a write now would leave the parked items behind
+            } else if !mem.is_empty() {
                 commit(&mut mem); // the parked items are the only list now
             }
         }
@@ -349,10 +351,15 @@ pub fn open_shelf(config: &Path, local: &Path, emit: &Emit) {
     let d = dir();
     STUCK.store(d.as_ref().is_ok_and(|d| stuck(&old, d)), Ordering::SeqCst);
     drop(lock);
-    if let Ok(d) = d
-        && !STUCK.load(Ordering::SeqCst)
-    {
-        load(&d);
+    if let Ok(d) = d {
+        if STUCK.load(Ordering::SeqCst) {
+            // The last run may have parked items here: this exit must not leave them out.
+            let mut list = items();
+            let _ = unpark(&d, &mut list);
+            say(&list);
+        } else {
+            load(&d);
+        }
     }
     retry();
 }
