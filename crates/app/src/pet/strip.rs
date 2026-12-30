@@ -27,23 +27,39 @@ struct Shown {
     view: Option<View>,
     lang: usize,
     revision: u32,
+    /// The revision that this one differs from in the digits of the LED window only; 0: none.
+    ticked_from: u32,
+}
+
+/// Only the time left of the same round changed, and the window keeps its size.
+fn is_tick(old: &Option<View>, new: &Option<View>) -> bool {
+    matches!((old, new), (Some(View::Timer { title: a, of: b, left: c }), Some(View::Timer { title, of, left })) if a == title && b == of && c.len() == left.len())
 }
 
 thread_local! {
     static SHOWN: RefCell<Shown> = RefCell::default();
     static TEXT: RefCell<Option<Text>> = const { RefCell::new(None) };
     static BROKEN: Cell<bool> = const { Cell::new(false) };
+    /// Where the LED window of the last whole drawing is: (x, width).
+    static LED: Cell<Option<(f32, f32)>> = const { Cell::new(None) };
 }
 
 /// Takes what to show and gives its revision; 0: no strip.
 pub fn set(view: &Option<View>, lang: usize) -> u32 {
     SHOWN.with_borrow_mut(|s| {
         if s.view != *view || s.lang != lang {
+            s.ticked_from = if s.lang == lang && is_tick(&s.view, view) { s.revision } else { 0 };
             (s.view, s.lang) = (view.clone(), lang);
             s.revision = s.revision.wrapping_add(1).max(1);
         }
         if s.view.is_some() { s.revision.max(1) } else { 0 }
     })
+}
+
+/// The part of the body (x, y, w, h) that differs from the picture of revision `from`, when only the digits do.
+pub fn tick_area(from: u32) -> Option<(f32, f32, f32, f32)> {
+    let (x, w) = LED.get()?;
+    SHOWN.with_borrow(|s| (from != 0 && s.ticked_from == from && !broken()).then_some((x + 2.0, 9.0, w - 4.0, 26.0)))
 }
 
 /// True after a fault.
@@ -75,6 +91,15 @@ pub fn guarded(work: impl FnOnce() -> Result<()>) -> bool {
 /// Everything of the strip but the face. The transform of `rt` is at the body's left top corner. No layer and no clip
 /// is pushed: a fault leaves the target as it was.
 pub fn draw(rt: &ID2D1RenderTarget, factory: &ID2D1Factory, theme: &Theme, alpha: f32) {
+    paint(rt, factory, theme, alpha, false);
+}
+
+/// The digits of the LED window alone, over a picture that `draw` made (`tick_area`).
+pub fn draw_tick(rt: &ID2D1RenderTarget, factory: &ID2D1Factory, theme: &Theme) {
+    paint(rt, factory, theme, 1.0, true);
+}
+
+fn paint(rt: &ID2D1RenderTarget, factory: &ID2D1Factory, theme: &Theme, alpha: f32, tick: bool) {
     if broken() || alpha <= 0.0 {
         return;
     }
@@ -89,7 +114,11 @@ pub fn draw(rt: &ID2D1RenderTarget, factory: &ID2D1Factory, theme: &Theme, alpha
                     Some(t) => t,
                     None => text.insert(Text::new()?),
                 };
-                Paint { rt, factory, theme, text, lang: s.lang, alpha }.view(view)
+                let paint = Paint { rt, factory, theme, text, lang: s.lang, alpha };
+                match view {
+                    View::Timer { left, .. } if tick => paint.led(left, true),
+                    _ => paint.view(view),
+                }
             })
         })
     });
@@ -102,6 +131,7 @@ pub fn draw(rt: &ID2D1RenderTarget, factory: &ID2D1Factory, theme: &Theme, alpha
 /// Figtree (Nunito for Russian, as the panels do) and the dotted digits of Doto.
 struct Text {
     fonts: Fonts,
+    led: IDWriteTextFormat,
 }
 
 impl Text {
@@ -113,7 +143,8 @@ impl Text {
             include_bytes!("../../assets/Nunito-700.ttf"),
             include_bytes!("../../assets/Doto-900.ttf"),
         ])?;
-        Ok(Self { fonts })
+        let led = fonts.format(w!("Doto"), DWRITE_FONT_WEIGHT_BLACK, 30.0)?;
+        Ok(Self { fonts, led })
     }
 
     fn layout(&self, text: &str, lang: usize, bold: bool, size: f32, width: f32, height: f32) -> Result<IDWriteTextLayout> {
@@ -200,7 +231,7 @@ impl Paint<'_> {
             View::Timer { title, of, left } => {
                 self.line(title, true, (6.0, 16.0), t.txt)?;
                 self.line(of, false, (22.0, 15.0), t.dim)?;
-                self.led(left)
+                self.led(left, false)
             }
             View::Volume { percent } => self.volume(*percent),
         }
@@ -223,10 +254,9 @@ impl Paint<'_> {
     }
 
     /// The time left in an LED window: Doto digits and two round dots (Doto's own colon is a cross).
-    fn led(&self, left: &str) -> Result<()> {
+    fn led(&self, left: &str, tick: bool) -> Result<()> {
         const COLON: f32 = 6.0;
-        let format = self.text.fonts.format(w!("Doto"), DWRITE_FONT_WEIGHT_BLACK, 30.0)?;
-        let digits = |s: &str| self.text.make(&format, s, 200.0, 30.0);
+        let digits = |s: &str| self.text.make(&self.text.led, s, 200.0, 30.0);
         let (minutes, seconds) = left.split_once(':').unwrap_or((left, "00"));
         let pair = width_of(&digits("00")?)?;
         let first = digits(minutes)?;
@@ -234,7 +264,10 @@ impl Paint<'_> {
         let front = width_of(&first)?.max(pair);
         let w = front + COLON + pair + 8.0;
         let x = RIGHT - w;
-        self.fill(round(x, 7.0, w, 30.0, 6.0), self.theme.win)?;
+        LED.set(Some((x, w)));
+        // A tick wipes the inside only: the round corners of the window stay as they are.
+        let window = if tick { round(x + 2.0, 9.0, w - 4.0, 26.0, 0.0) } else { round(x, 7.0, w, 30.0, 6.0) };
+        self.fill(window, self.theme.win)?;
         self.put(&first, x + 4.0 + front - width_of(&first)?, 7.0, self.theme.led)?;
         let colon = x + 4.0 + front + COLON / 2.0;
         for y in [19.0, 25.0] {

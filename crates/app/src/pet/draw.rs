@@ -224,6 +224,27 @@ impl Painter {
         Ok(())
     }
 
+    /// A countdown tick over the drawn picture: the digits, and the new piece of the round's line.
+    pub fn draw_tick(&self, rt: &ID2D1RenderTarget, pose: Pose, digits: bool, line: Option<(u16, u16)>, shift: Matrix3x2) {
+        let (w, h, _) = pose.body;
+        if let Some((from, to)) = line {
+            let body = self.body.borrow();
+            let at = |pixels: u16| f32::from(pixels) / self.pictures.scale;
+            // SAFETY: as in `draw_static`.
+            unsafe {
+                rt.SetTransform(&(Matrix3x2::translation((self.canvas_w - w) / 2.0, 0.0) * shift));
+                rt.PushAxisAlignedClip(&rect(at(from), h - 3.0, at(to) - at(from), 3.0), D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
+                rt.FillGeometry(&body.body, &self.brushes.line, None);
+                rt.PopAxisAlignedClip();
+            }
+        }
+        if digits {
+            // SAFETY: as above.
+            unsafe { rt.SetTransform(&(Matrix3x2::translation((self.canvas_w - strip::W) / 2.0, 0.0) * shift)) };
+            strip::draw_tick(rt, &self.factory, self.theme);
+        }
+    }
+
     fn rings(&self, rt: &ID2D1RenderTarget, rings: &Rings, brush: &ID2D1SolidColorBrush) {
         for (shape, alpha) in rings {
             // SAFETY: as in `draw_static`.
