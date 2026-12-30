@@ -15,6 +15,10 @@ pub enum Fault {
     Open,
     /// Something of the owner's did not reach the disk.
     Save,
+    /// The check did not reach the server.
+    Offline,
+    /// The release was pulled: nothing newer is there to download.
+    Gone,
     Other,
 }
 
@@ -26,6 +30,7 @@ impl Fault {
             "unavailable" => Self::Unavailable,
             "signature" => Self::Signature,
             "installer" => Self::Installer,
+            "none" => Self::Gone,
             _ => Self::Other,
         }
     }
@@ -131,8 +136,8 @@ impl State {
         }
         self.replaced(&version);
         match &version {
-            Some(v) if Some(v) != self.offer.as_ref() && !matches!(self.stage, Stage::Waiting(_) | Stage::Done) => self.stage = Stage::Idle,
-            None if !matches!(self.stage, Stage::Waiting(_) | Stage::Done) => self.stage = Stage::Idle,
+            Some(v) if Some(v) != self.offer.as_ref() && !matches!(self.stage, Stage::Waiting(_)) => self.stage = Stage::Idle,
+            None if !matches!(self.stage, Stage::Waiting(_)) => self.stage = Stage::Idle,
             _ => {}
         }
         self.offer = version;
@@ -158,6 +163,8 @@ impl State {
                 self.offer = found;
                 if none { Stage::Latest } else { Stage::Idle }
             }
+            // Nothing was downloading: the words of a stopped download would be wrong.
+            Err(Fault::Network) => Stage::NoAnswer(Fault::Offline),
             Err(fault) => Stage::NoAnswer(fault),
         };
     }
@@ -191,6 +198,10 @@ impl State {
                 self.ready = true;
                 self.stage = Stage::Downloading(100);
                 Some(Step::Guard)
+            }
+            Err(Fault::Gone) => {
+                (self.offer, self.stage) = (None, Stage::Latest);
+                None
             }
             Err(fault) => {
                 self.stage = Stage::Failed(fault);

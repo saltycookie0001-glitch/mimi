@@ -180,6 +180,11 @@ fn hold() -> bool {
     STATE.with_borrow(|s| s.saving || matches!(s.view, View::Setup | View::Steps))
 }
 
+/// A title is typed in the form and no event is made of it yet. The panel stays free to close; an update waits.
+pub fn typed() -> bool {
+    STATE.with_borrow(|s| s.view == View::Form && s.result.is_none() && !s.title.trim().is_empty())
+}
+
 fn open(name: &str) {
     events::push(Ev::Open(name.into()));
 }

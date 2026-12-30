@@ -98,7 +98,7 @@ fn a_check_ends_in_an_offer_nothing_newer_or_a_fault() {
     assert_eq!((s.stage.clone(), s.mark()), (Stage::Latest, 0));
     s.check();
     s.checked(Err(Fault::Network));
-    assert_eq!(s.stage, Stage::NoAnswer(Fault::Network));
+    assert_eq!(s.stage, Stage::NoAnswer(Fault::Offline));
     assert_eq!(s.tap(), Some(Step::Check), "Try again asks again");
     s.checked(Ok(Some("1.4.0".into())));
     assert_eq!((s.stage.clone(), s.mark()), (Stage::Idle, 1));
@@ -161,4 +161,32 @@ fn the_news_of_an_update_never_takes_a_running_download_off_the_panel() {
     s.tap();
     assert!(!s.news());
     assert_eq!(s.downloaded(Ok(())), Some(Step::Guard));
+}
+
+#[test]
+fn a_pulled_release_takes_the_offer_away() {
+    let mut s = offered();
+    s.tap();
+    assert_eq!(s.downloaded(Err(Fault::of("none"))), None);
+    assert_eq!((s.stage.clone(), s.offer.clone(), s.mark()), (Stage::Latest, None, 0));
+}
+
+#[test]
+fn a_check_without_a_line_does_not_speak_of_a_download() {
+    let mut s = State::default();
+    s.check();
+    s.checked(Err(Fault::Network));
+    assert_eq!(s.stage, Stage::NoAnswer(Fault::Offline));
+    let mut s = offered();
+    s.tap();
+    s.downloaded(Err(Fault::Network));
+    assert_eq!(s.stage, Stage::Failed(Fault::Network));
+}
+
+#[test]
+fn a_new_version_replaces_news_that_nobody_closed() {
+    let mut s = State::default();
+    assert!(s.news());
+    s.found(Some("1.5.0".into()));
+    assert_eq!((s.stage.clone(), s.offer.as_deref()), (Stage::Idle, Some("1.5.0")));
 }

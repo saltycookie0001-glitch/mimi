@@ -160,6 +160,14 @@ pub(super) fn wire(ui: &PanelWindow) {
         let title = String::from(ui.global::<MeetingData>().get_title());
         act(move |s| save(s, title));
     });
+    // No refill here: it runs at each key.
+    d.on_title_typed(|text| {
+        STATE.with(|s| {
+            if let Ok(mut s) = s.try_borrow_mut() {
+                s.title = text.into();
+            }
+        })
+    });
     d.on_new_event(|| edit(|s| (s.title, s.named, s.when, s.length, s.event_id) = (String::new(), false, None, 30, None)));
     d.on_open_event(|| {
         act(|s| {

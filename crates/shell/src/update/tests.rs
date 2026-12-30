@@ -319,6 +319,7 @@ fn the_test_updater_of_the_app_records_and_starts_nothing() {
 /// Not a test: a fake release server for a test of the app. `MIMI_SHELL_SERVE=<folder> cargo test -p mimi-shell
 /// serve_a_fake_release -- --ignored`. It writes "port|public key" to <folder>\server.txt and serves until
 /// <folder>\stop is there, 15 minutes at most. MIMI_SHELL_SERVE_BAD: the signature is by another key.
+/// MIMI_SHELL_SERVE_SLOW: the installer comes late.
 #[test]
 #[ignore = "a server, not a test"]
 fn serve_a_fake_release() {
@@ -332,7 +333,8 @@ fn serve_a_fake_release() {
     let url = format!("{}/releases/download/v9.9.9/setup.exe", server.base);
     let json = serde_json::json!({ "version": "9.9.9", "platforms": { "windows-x86_64": { "url": url, "signature": signer.sign(&installer, signed) } } });
     server.set("/latest.json", Reply::Ok(json.to_string().into_bytes()));
-    server.set("/releases/download/v9.9.9/setup.exe", Reply::Ok(installer));
+    let slow = std::env::var_os("MIMI_SHELL_SERVE_SLOW").is_some();
+    server.set("/releases/download/v9.9.9/setup.exe", if slow { Reply::Slow(installer) } else { Reply::Ok(installer) });
     let port = url::Url::parse(&server.base).unwrap().port().unwrap();
     std::fs::write(folder.join("server.txt"), format!("{port}|{}", key.public())).unwrap();
     let until = std::time::Instant::now() + Duration::from_secs(15 * 60);

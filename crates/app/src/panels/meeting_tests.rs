@@ -249,3 +249,13 @@ fn the_dev_build_keeps_its_own_calendar_logins() {
     assert_eq!(CALENDAR_SPACE, if FOLDER.ends_with("native-dev") { "mimi-dev." } else { "" });
     assert!(!CALENDAR_SPACE.starts_with("mimi."));
 }
+
+#[test]
+fn a_typed_title_holds_an_update_until_the_event_is_made() {
+    STATE.with_borrow_mut(|s| (s.view, s.title) = (View::Form, "Team".into()));
+    assert!(crate::panels::update::typed());
+    STATE.with_borrow_mut(|s| s.result = Some((String::new(), None)));
+    assert!(!crate::panels::update::typed());
+    STATE.with_borrow_mut(|s| (s.result, s.title) = (None, "  ".into()));
+    assert!(!crate::panels::update::typed());
+}

@@ -41,6 +41,8 @@ pub(super) enum Reply {
     Stall,
     /// Sends one byte at a time, too often for the read limit and too slowly to end.
     Trickle,
+    /// The whole answer, after 8 s (for a test of the whole app).
+    Slow(Vec<u8>),
 }
 
 pub(super) type Routes = Arc<Mutex<HashMap<String, Reply>>>;
@@ -67,6 +69,10 @@ impl Server {
                     let head = |status: &str, extra: String| format!("HTTP/1.1 {status}\r\nConnection: close\r\n{extra}\r\n");
                     let _ = match reply {
                         Reply::Ok(b) => s.write_all(head("200 OK", format!("Content-Length: {}\r\n", b.len())).as_bytes()).and_then(|()| s.write_all(&b)),
+                        Reply::Slow(b) => {
+                            std::thread::sleep(Duration::from_secs(8));
+                            s.write_all(head("200 OK", format!("Content-Length: {}\r\n", b.len())).as_bytes()).and_then(|()| s.write_all(&b))
+                        }
                         Reply::Unsized(b) => s.write_all(head("200 OK", String::new()).as_bytes()).and_then(|()| s.write_all(&b)),
                         Reply::Status(c) => s.write_all(head(&format!("{c} No"), "Content-Length: 0\r\n".into()).as_bytes()),
                         Reply::Redirect(to) => s.write_all(head("302 Found", format!("Location: {to}\r\nContent-Length: 0\r\n")).as_bytes()),

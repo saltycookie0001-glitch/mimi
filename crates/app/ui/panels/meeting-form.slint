@@ -110,6 +110,7 @@ export component MeetingForm inherits Rectangle {
         width: 438px;
         placeholder: MeetingWords.gc-title-ph;
         text <=> MeetingData.title;
+        changed text => { MeetingData.title-typed(self.text); }
         accepted => { MeetingData.save(); }
     }
     Rectangle {

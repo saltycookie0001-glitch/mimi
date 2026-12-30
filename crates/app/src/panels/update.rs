@@ -82,7 +82,7 @@ fn made_up() -> Option<State> {
         "checking" => Stage::Checking,
         "latest" => Stage::Latest,
         "saving" => Stage::Saving,
-        "fail-check" => Stage::NoAnswer(Fault::Network),
+        "fail-check" => Stage::NoAnswer(Fault::Offline),
         "down" => Stage::Downloading(62),
         "unknown" => Stage::Downloading(-1),
         "inst" => Stage::Installing,
@@ -152,12 +152,9 @@ fn news(backend: &Backend) {
     let dir = backend.dir.clone();
     NEWS.with(|t| {
         t.start(TimerMode::SingleShot, NEWS_AFTER, move || {
-            if mimi_core::whatsnew::whats_new(&dir, backend::VERSION).is_none() {
-                return;
-            }
-            job(|_| {
-                // Not over a download or a check that already runs: its answer would be lost.
-                if !with(|h| h.state.news()) {
+            let dir = dir.clone();
+            job(move |_| {
+                if !news_due(|| mimi_core::whatsnew::whats_new(&dir, backend::VERSION).is_some()) {
                     return;
                 }
                 // Over a closed Mimi or Home only; anything else is left alone.
@@ -172,6 +169,12 @@ fn news(backend: &Backend) {
             });
         });
     });
+}
+
+/// Puts the news on the panel. Not over a download or a check: its answer would be lost. `take` marks the version as
+/// told, so it runs only when the panel is free; else the next start tells.
+fn news_due(take: impl FnOnce() -> bool) -> bool {
+    with(|h| h.state.stage == Stage::Idle && take() && h.state.news())
 }
 
 /// At exit: a checked installer that did not run is removed, and the checks end.
@@ -218,17 +221,32 @@ fn act(ctx: &Ctx, key: &str) {
     }
 }
 
+/// Text that the owner typed and that a restart would lose.
+pub(super) fn typed() -> bool {
+    // What holds off an outside click would be lost too. Spotify's setup step stays noted after its panel went.
+    PANELS.iter().filter(|p| p.name != "spotify").any(|p| (p.def.hold)())
+        || super::spotify::in_setup()
+        || super::alarm::typed()
+        || super::shelf::typed()
+        || super::today::unkept()
+        || super::meeting::typed()
+}
+
 /// What a restart would lose now.
 fn busy(ctx: &Ctx) -> Busy {
     Busy {
         ring: mimi_core::alarms::RINGING.load(SeqCst) || PANELS.iter().any(|p| (p.def.pinned)()),
         focus: super::focus::round().is_some(),
-        // What holds off an outside click would be lost too. Spotify's setup step stays noted after its panel went.
-        typed: PANELS.iter().filter(|p| p.name != "spotify").any(|p| (p.def.hold)()) || super::spotify::in_setup() || super::alarm::typed() || super::shelf::typed() || super::today::unkept(),
+        typed: typed(),
         convert: super::convert::running(),
         phone: super::shelf::linked(),
         unsaved: ctx.backend.unsaved() || super::focus::length_unsaved(),
     }
+}
+
+/// The answer of a worker; after a panic the failed one, so that the panel does not wait for ever.
+fn or_failed(work: impl FnOnce() -> Value, failed: Value) -> Value {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(work)).unwrap_or(failed)
 }
 
 /// Does what the state asks for. Slow work runs on its own thread and answers with an "update-..." event.
@@ -238,14 +256,14 @@ fn step(ctx: &Ctx, next: Option<Step>) {
         None => {}
         Some(Step::Check) => {
             std::thread::spawn(move || {
-                let found = match updater.check() {
+                let work = || match updater.check() {
                     Ok(v) => json!({ "version": v }),
                     Err(e) => {
                         note!("update check: {e}");
                         json!({ "fault": e.kind() })
                     }
                 };
-                send("update-checked", found);
+                send("update-checked", or_failed(work, json!({ "fault": "other" })));
             });
         }
         Some(Step::Download) => {
@@ -264,7 +282,7 @@ fn step(ctx: &Ctx, next: Option<Step>) {
             step(ctx, next);
         }
         Some(Step::Save) => {
-            std::thread::spawn(|| send("update-saved", backend::flush_for_update().into()));
+            std::thread::spawn(|| send("update-saved", or_failed(|| backend::flush_for_update().into(), false.into())));
         }
         Some(Step::Launch) => {
             std::thread::spawn(move || send("update-started", fault(&updater.launch_ready())));
@@ -381,6 +399,9 @@ fn why(d: &UpdateData<'_>, fault: Fault) -> SharedString {
         Fault::Installer => d.get_w_f_installer(),
         Fault::Open => d.get_w_f_open(),
         Fault::Save => d.get_w_f_save(),
+        Fault::Offline => d.get_w_f_offline(),
+        // Never on the panel: State::downloaded takes it as "up to date".
+        Fault::Gone => d.get_w_f_other(),
         Fault::Other => d.get_w_f_other(),
     }
 }
@@ -577,6 +598,25 @@ mod tests {
             let n: Vec<u32> = v.split('.').map(|p| p.parse().unwrap()).collect();
             assert!(update::valid_version(v) && n > vec![1, 2, 0], "{v}");
         }
+    }
+
+    #[test]
+    fn a_worker_that_panics_still_answers() {
+        assert_eq!(or_failed(|| panic!("test"), false.into()), Value::Bool(false));
+    }
+
+    #[test]
+    fn the_news_is_not_marked_as_told_while_a_download_runs() {
+        let mut taken = false;
+        with(|h| h.state.stage = Stage::Downloading(5));
+        assert!(!news_due(|| {
+            taken = true;
+            true
+        }));
+        assert!(!taken);
+        with(|h| h.state.stage = Stage::Idle);
+        assert!(news_due(|| true));
+        with(|h| h.state = State::default());
     }
 
     #[test]

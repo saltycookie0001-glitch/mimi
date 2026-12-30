@@ -44,3 +44,4 @@ whatsnew.fallback
 = upd-block-convert | A file is being converted. | Идёт конвертация файла. | Fayl çevrilir.
 = upd-block-phone | The phone link is on. | Включена связь с телефоном. | Telefonla əlaqə açıqdır.
 = upd-block-unsaved | Some changes are not saved yet. | Не все изменения сохранены. | Bəzi dəyişikliklər hələ saxlanmayıb.
+= upd.f_offline | No connection. Check your internet. | Нет соединения. Проверь интернет. | Bağlantı yoxdur. İnterneti yoxla.
