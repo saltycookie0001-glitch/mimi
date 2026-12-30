@@ -123,7 +123,7 @@ export component Home inherits Rectangle {
             : HomeWords.focus-left-s-pre + HomeData.focus-secs + HomeWords.focus-left-s-post;
         clicked => {
             if HomeData.round {
-                greeting.say(HomeWords.focus-left-notice-pre + self.left + HomeWords.focus-left-notice-post);
+                greeting.say(HomeWords.focus-time-left + " " + self.left);
             } else {
                 HomeData.focus-start();
             }

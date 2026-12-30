@@ -33,6 +33,7 @@ home.your_player
 home.ask
 home.anything
 home.stop_focus_aria
-focus.left_notice split {left}
+# The words of focus.left_notice do not fit the greeting's place here.
+= focus-time-left | Time left: | Осталось: | Qalıb:
 focus.left_m split {n}
 focus.left_s split {n}
