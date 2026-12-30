@@ -73,7 +73,10 @@ impl Store {
         if *changes != mark {
             return None;
         }
-        let mut cfg = self.load(path).unwrap_or(before);
+        // A file that is gone or damaged now was not changed by the owner (`mark`): the content of before the request
+        // takes the new token. An empty or default login here would drop it, and the old one is already dead.
+        let gone = self.pending().is_none() && matches!(datafile::read::<Config>(path), Ok(None) | Err(Fail::Damaged(_)));
+        let mut cfg = if gone { before } else { self.load(path).unwrap_or(before) };
         if cfg.refresh_token.is_empty() {
             return None;
         }
@@ -260,6 +263,26 @@ mod tests {
         assert!(store.flush_within(&path, Duration::from_secs(5)));
         release.join().unwrap();
         assert_eq!(on_disk(&path), "rotated");
+    }
+
+    #[test]
+    fn a_refresh_keeps_its_token_when_the_file_is_gone_or_damaged_meanwhile() {
+        for (name, text) in [("gone", None), ("damaged", Some("{broken"))] {
+            let (store, path) = (Store::default(), temp(name));
+            store.save(&path, &cfg("old-value")).unwrap();
+            let (mark, before) = (store.mark(), store.load(&path).unwrap());
+            // Not a change by the owner: a sync tool or a disk fault, while the request runs.
+            match text {
+                Some(t) => std::fs::write(&path, t).unwrap(),
+                None => std::fs::remove_file(&path).unwrap(),
+            }
+            let (now, saved) = store.refreshed(&path, mark, before, "rotated".into()).expect(name);
+            assert!(saved.is_ok() && now.client_id == "0".repeat(32), "{name}");
+            assert_eq!(on_disk(&path), "rotated", "{name}");
+            if text.is_some() {
+                assert_eq!(std::fs::read_to_string(path.with_extension("json.bak")).unwrap(), "{broken");
+            }
+        }
     }
 
     #[test]
