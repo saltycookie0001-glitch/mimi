@@ -52,6 +52,8 @@ pub fn parse(mut it: impl Iterator<Item = String>) -> Result<Args, String> {
             "--theme" => a.theme = Some(value()?),
             "--off-screen" => a.off_screen = true,
             "--reduced-motion" => a.reduced_motion = true,
+            // The "Start with Windows" value of the registry passes it (mimi-1.2 greeting.rs): a normal start.
+            mimi_core::greeting::AUTOSTART_ARG => {}
             _ => return Err(USAGE.into()),
         }
     }
@@ -74,5 +76,6 @@ mod tests {
         assert!(run("--open no-such-panel").is_err());
         assert!(run("--quit-after").is_err());
         assert!(run("--nope").is_err());
+        assert_eq!(run("--autostart"), Ok(Args::default()));
     }
 }
