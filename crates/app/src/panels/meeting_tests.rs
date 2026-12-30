@@ -187,6 +187,9 @@ fn the_typed_client_id_outlives_the_window() {
     STATE.with_borrow_mut(|s| (s.view, s.client_id) = (View::Setup, "123.apps.googleusercontent.com".into()));
     closed();
     STATE.with_borrow(|s| assert_eq!((s.view, s.client_id.as_str()), (View::Form, "123.apps.googleusercontent.com")));
+    assert!(typed(), "an update waits for the typed Client ID");
+    STATE.with_borrow_mut(|s| s.client_id.clear());
+    assert!(!typed());
 }
 
 #[test]

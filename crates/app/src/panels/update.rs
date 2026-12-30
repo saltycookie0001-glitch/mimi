@@ -249,6 +249,11 @@ fn or_failed(work: impl FnOnce() -> Value, failed: Value) -> Value {
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(work)).unwrap_or(failed)
 }
 
+/// The answer of a download or of the start of the installer; a panic is a failure too.
+fn outcome(work: impl FnOnce() -> Result<(), update::Error>) -> Value {
+    or_failed(|| fault(&work()), "other".into())
+}
+
 /// Does what the state asks for. Slow work runs on its own thread and answers with an "update-..." event.
 fn step(ctx: &Ctx, next: Option<Step>) {
     let Some(updater) = with(|h| h.updater.clone()) else { return };
@@ -268,12 +273,14 @@ fn step(ctx: &Ctx, next: Option<Step>) {
         }
         Some(Step::Download) => {
             std::thread::spawn(move || {
-                let got = updater.prepare(|p| {
-                    if let Progress::Percent(n) = p {
-                        send("update-percent", n.into());
-                    }
+                let got = outcome(|| {
+                    updater.prepare(|p| {
+                        if let Progress::Percent(n) = p {
+                            send("update-percent", n.into());
+                        }
+                    })
                 });
-                send("update-got", fault(&got));
+                send("update-got", got);
             });
         }
         Some(Step::Guard) => {
@@ -285,7 +292,7 @@ fn step(ctx: &Ctx, next: Option<Step>) {
             std::thread::spawn(|| send("update-saved", or_failed(|| backend::flush_for_update().into(), false.into())));
         }
         Some(Step::Launch) => {
-            std::thread::spawn(move || send("update-started", fault(&updater.launch_ready())));
+            std::thread::spawn(move || send("update-started", outcome(|| updater.launch_ready())));
         }
         // The installer runs: it closes Mimi, so Mimi closes first.
         Some(Step::Quit) => events::push(Ev::Quit),
@@ -603,6 +610,14 @@ mod tests {
     #[test]
     fn a_worker_that_panics_still_answers() {
         assert_eq!(or_failed(|| panic!("test"), false.into()), Value::Bool(false));
+    }
+
+    /// Without the guard the worker dies and the panel stays on "Downloading" or "Installing".
+    #[test]
+    fn a_download_or_a_start_that_panics_is_a_failure() {
+        let got = outcome(|| panic!("test"));
+        assert_eq!(result(&got), Err(Fault::Other));
+        assert_eq!(outcome(|| Ok(())), Value::Null);
     }
 
     #[test]
