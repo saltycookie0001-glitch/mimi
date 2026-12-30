@@ -273,10 +273,11 @@ pub fn event(name: &str, value: &Value) {
         "alarm-save" | "focus-save" | "grow-save" | "stats-save" | "spotify-save" | "todo-save" | "shelf-save" => STATE.with_borrow_mut(|s| {
             // The alarm list may be saved again before its event arrives here.
             let ok = value["ok"] != false || (name == "alarm-save" && !alarms::unsaved());
-            let id = format!("unsaved:{name}");
+            let card = card_of(name);
+            let id = format!("unsaved:{card}");
             match save_card(&mut s.failing, name, ok) {
-                // The label is the store: the card words it and lives while that store fails.
-                Some(true) => post(s, id, Notice { kind: Kind::Unsaved, label: name.to_owned(), at: 0 }),
+                // The label is the card's name: it picks the words, and the card lives while one of its stores fails.
+                Some(true) => post(s, id, Notice { kind: Kind::Unsaved, label: card.to_owned(), at: 0 }),
                 Some(false) => drop_card(s, &id),
                 None => {}
             }
@@ -286,12 +287,19 @@ pub fn event(name: &str, value: &Value) {
     }
 }
 
-/// What a save event does to that store's card. Some(true): show it. Some(false): take it away.
+/// The card that speaks for a store. The alarms and the shelf have their own words; the others share one card.
+pub fn card_of(store: &str) -> &str {
+    if matches!(store, "alarm-save" | "shelf-save") { store } else { "other-save" }
+}
+
+/// What a save event does to that store's card. Some(true): show it. Some(false): take it away. None: nothing new, so
+/// that each try that fails does not bring a card back.
 pub fn save_card(failing: &mut Vec<String>, store: &str, ok: bool) -> Option<bool> {
-    let new = !failing.iter().any(|f| f == store);
+    let said = |f: &[String]| f.iter().any(|f| card_of(f) == card_of(store));
+    let before = said(failing);
     note_save(failing, store, ok);
-    // A store that still cannot save was said already: each try that fails must not bring the card back.
-    if ok { Some(false) } else { new.then_some(true) }
+    let after = said(failing);
+    (before != after).then_some(after)
 }
 
 /// Keeps which stores could not save; true while one of them still cannot.

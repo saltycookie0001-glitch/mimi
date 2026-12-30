@@ -56,6 +56,11 @@ fn a_save_problem_is_said_once_and_each_store_has_its_own_card() {
     assert_eq!(alarm_actions::save_card(&mut failing, "shelf-save", false), Some(true), "another store is");
     assert_eq!(alarm_actions::save_card(&mut failing, "alarm-save", true), Some(false), "its card goes, the shelf's stays");
     assert_eq!(alarm_actions::save_card(&mut failing, "alarm-save", false), Some(true), "a new problem");
+    // The other stores have the same words, so they share one card.
+    assert_eq!(alarm_actions::save_card(&mut failing, "focus-save", false), Some(true));
+    assert_eq!(alarm_actions::save_card(&mut failing, "grow-save", false), None, "no second card with the same words");
+    assert_eq!(alarm_actions::save_card(&mut failing, "focus-save", true), None, "the Kiln still cannot save");
+    assert_eq!(alarm_actions::save_card(&mut failing, "grow-save", true), Some(false));
 }
 
 #[test]

@@ -336,7 +336,7 @@ fn card(ui: &PanelWindow, ctx: &Ctx, id: &str) -> Option<notice::Card> {
     let live = match notice.kind {
         // The alarm may have been deleted or switched off since.
         Kind::Soon | Kind::Near => cmd::alarms_list().iter().any(|a| id.ends_with(&format!(":{}", a.id)) && !a.off),
-        Kind::Unsaved => STATE.with_borrow(|s| s.failing.contains(&notice.label)),
+        Kind::Unsaved => STATE.with_borrow(|s| s.failing.iter().any(|f| alarm_actions::card_of(f) == notice.label)),
         _ => !stale(&notice.kind, now_ms() - posted),
     };
     let text = notice_text(&ui.global::<AlarmData>(), &notice, ctx.lang);
