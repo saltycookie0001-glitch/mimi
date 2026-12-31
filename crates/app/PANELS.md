@@ -69,4 +69,4 @@ One panel = its own files plus one line. Below, `timer` is the example name (for
   (0x8004, wparam N) to the window class `MimiNativeDevBody`; `dN.png` appears in `<dir>`.
   Only one instance runs at a time (a second one exits with code 2).
 - The owner works on this PC. Run tests on a hidden desktop or with `--off-screen`. No `SendInput`, no `SetCursorPos`, no clipboard.
-- Data folder of this build: `%APPDATA%\com.mimi.island.native-dev`. Never open `com.mimi.island`.
+- Data folder of this build: `%APPDATA%\com.mimi.island.rust-trial`. Never open `com.mimi.island`.
