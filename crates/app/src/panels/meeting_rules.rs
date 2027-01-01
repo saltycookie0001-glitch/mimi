@@ -196,11 +196,12 @@ pub fn looks_pasted(before: usize, text: &str) -> bool {
 }
 
 /// The height of the meetings view; the places are those of meeting-list.slint.
-pub fn list_height(rows: usize, connected: bool, state_line: bool) -> f32 {
+pub fn list_height(rows: usize, connected: bool) -> f32 {
     let body = match rows {
-        0 if connected => 72,
-        0 => 112,
-        n => n.min(MAX_ROWS) as i32 * 48,
+        0 if connected => 48,
+        0 => 96,
+        n => n.min(MAX_ROWS) as i32 * 40,
     };
-    (56 + body + if state_line { 24 } else { 0 } + 12) as f32
+    // The row, the body, and the foot line of the messages.
+    (56 + body + 36) as f32
 }

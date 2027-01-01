@@ -123,8 +123,9 @@ export global Sections {
         if page == "system" {
             return { section: "home", title: SystemWords.home-system, back: true };
         }
-        if page == "meeting" && MeetingData.listing {
-            return { section: "home", title: MeetingWords.gc-meetings, back: true };
+        // The new event and the list; the setup and link views keep Header.
+        if page == "meeting" && MeetingData.view <= 1 {
+            return { section: "home", title: MeetingData.listing ? MeetingWords.gc-meetings : HomeWords.home-meeting, back: true };
         }
         if page == "kiln" && KilnData.view == 0 {
             return { section: "home", title: KilnWords.grow-title, back: true };

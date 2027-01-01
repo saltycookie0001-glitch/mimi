@@ -71,9 +71,9 @@ fn a_sentence_of_the_core_finds_its_translation() {
 #[test]
 fn heights_fit_the_window() {
     let most = crate::panels::PANELS[crate::panels::index(NAME).unwrap()].h;
-    assert_eq!(rules::list_height(0, true, false), 140.0);
-    assert_eq!(rules::list_height(9, true, true), 284.0);
-    assert!(rules::list_height(0, false, true) <= most && 320.0 <= most);
+    assert_eq!(rules::list_height(0, true), 140.0);
+    assert_eq!(rules::list_height(9, true), 252.0);
+    assert!(rules::list_height(0, false) <= most && 320.0 <= most);
 }
 
 /// The Rust names and the Slint arrays are two lists: they must stay in step.

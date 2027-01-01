@@ -81,9 +81,9 @@ fn trouble(s: &State) -> Option<Msg> {
 
 fn height_of(s: &State, rows: usize) -> f32 {
     match s.view {
-        View::Form if s.result.is_some() => 290.0,
-        View::Form => 268.0,
-        View::List => rules::list_height(rows, connected(&s.status), trouble(s).is_some()),
+        View::Form if s.result.is_some() => 308.0,
+        View::Form => 290.0,
+        View::List => rules::list_height(rows, connected(&s.status)),
         View::Setup => 272.0,
         View::Pick => 224.0,
         View::Steps => 320.0,
