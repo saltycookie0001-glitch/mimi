@@ -158,12 +158,15 @@ fn list_height(list: &[Alarm], expanded: bool, lines: usize) -> f32 {
     (top + shown * 48 + if rest > FOLD { 32 } else { 0 } + lines * 36 + 12) as f32
 }
 
+/// The list stands this far down, under the section row (ui/panels/alarm.slint).
+const ROW_H: f32 = 36.0;
+
 fn height_of(s: &State, view: View, list: &[Alarm]) -> f32 {
     let unsaved = alarms::unsaved();
     let warning = if unsaved { 40.0 } else { 0.0 };
     match view {
         // The calendar line (meeting-cal.slint) gives way when three rows and the warning fill the panel.
-        View::List => list_height(list, s.expanded, usize::from(unsaved)) + if unsaved && s.expanded { 0.0 } else { 36.0 },
+        View::List => list_height(list, s.expanded, usize::from(unsaved)) + if unsaved && s.expanded { 0.0 } else { 36.0 } + ROW_H,
         View::Edit => 330.0 + warning,
         View::Ring => 232.0 + warning,
     }

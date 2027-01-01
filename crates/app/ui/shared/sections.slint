@@ -12,6 +12,8 @@ import { ShelfData } from "../panels/shelf-data.slint";
 import { KilnData } from "../panels/kiln-parts.slint";
 import { KilnWords } from "../panels/kiln.words.slint";
 import { SpotifyData } from "../panels/spotify-data.slint";
+import { AlarmData } from "../panels/alarm-data.slint";
+import { HomeWords } from "../panels/home.words.slint";
 import { UpdateWords } from "../panels/update.words.slint";
 import { SettingsWords } from "../panels/settings.words.slint";
 
@@ -98,6 +100,10 @@ export global Sections {
         }
         if page == "spotify" && SpotifyData.view <= 1 {
             return { section: "spotify", title: "", back: false };
+        }
+        // The list only: a ring and the edit form have no row.
+        if page == "alarm" && AlarmData.view == 0 {
+            return { section: "home", title: HomeWords.home-alarm, back: true };
         }
         if page == "update" {
             return { section: "home", title: UpdateWords.set-updates, back: true };

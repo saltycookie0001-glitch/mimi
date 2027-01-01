@@ -1,6 +1,9 @@
 //! Tests of alarm.rs: the heights, the clock text, the day circles.
 
 use super::*;
+use slint::PlatformError;
+use slint::platform::software_renderer::{MinimalSoftwareWindow, RepaintBufferType};
+use slint::platform::{Platform, WindowAdapter};
 
 fn alarm(at: i64, off: bool) -> Alarm {
     Alarm { id: at.to_string(), at, off, ..Default::default() }
@@ -17,7 +20,33 @@ fn the_list_grows_with_its_rows_and_folds_after_two() {
     assert_eq!(rows_shown(&many, true), (5, 3));
     // All switched off: no next card, the rows start at the top.
     assert_eq!(list_height(&[alarm(1, true)], false, 0), 116.0);
-    assert!(list_height(&many, true, 1) <= super::super::PANELS[super::super::index(NAME).unwrap()].h, "the tallest fits its row");
+    let tallest = height_of(&State { expanded: true, ..Default::default() }, View::List, &many);
+    assert_eq!(tallest, 400.0, "the section row, three rows, More and the calendar line");
+    assert!(tallest <= super::super::PANELS[super::super::index(NAME).unwrap()].h, "the tallest fits its row");
+    assert_eq!(height_of(&State::default(), View::Ring, &many), 232.0, "the ring has no section row");
+}
+
+/// Slint keeps its platform per thread, so this test has its own.
+struct Headless(Rc<MinimalSoftwareWindow>);
+
+impl Platform for Headless {
+    fn create_window_adapter(&self) -> Result<Rc<dyn WindowAdapter>, PlatformError> {
+        Ok(self.0.clone())
+    }
+}
+
+#[test]
+fn the_section_row_leaves_with_the_list_so_her_face_rings_in_the_middle() {
+    let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    slint::platform::set_platform(Box::new(Headless(window))).unwrap();
+    let ui = PanelWindow::new().unwrap();
+    ui.set_page(super::super::index(NAME).unwrap() as i32);
+    let data = ui.global::<AlarmData>();
+    // The list is open, then the form or a ring takes its place.
+    for (view, row) in [(View::List, true), (View::Ring, false), (View::List, true), (View::Edit, false)] {
+        data.set_view(view as i32);
+        assert_eq!(ui.get_seat().w > 0.0, row, "{view:?}");
+    }
 }
 
 #[test]

@@ -1,7 +1,5 @@
 // The list: a "Next alarm" card with a live countdown, then the other rows (mimi-1.2 alarm-list.ts, .css).
-import { Act } from "../shared/act.slint";
-import { K, FocusBox, RoundKey, Switch, Chip, Trace } from "../shared/controls.slint";
-import { Tr } from "../shared/i18n.slint";
+import { K, FocusBox, Switch, Chip, Trace } from "../shared/controls.slint";
 import { Fonts } from "../shared/fonts.slint";
 import { Icon } from "../shared/icons.slint";
 import { Reveal } from "../shared/reveal.slint";
@@ -218,16 +216,9 @@ export component AlarmList inherits Rectangle {
         running: true;
         triggered => { AlarmData.tick(); }
     }
-    RoundKey {
-        opacity: Reveal.at(0);
-        x: 16px;
-        y: 12px;
-        label: Tr.common-back-menu;
-        clicked => { Act.back(); }
-    }
     if AlarmData.armed != "": Rectangle {
         opacity: Reveal.at(1);
-        x: 56px;
+        x: 16px;
         y: 14px;
         width: min(135px, armed.preferred-width + 34px);
         height: 28px;

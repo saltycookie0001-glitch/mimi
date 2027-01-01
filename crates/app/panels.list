@@ -7,7 +7,7 @@ today-all 470 330 today
 focus    470 324 home
 kiln     470 366 home
 settings 470 368 home
-alarm    470 372 home
+alarm    470 408 home
 shelf    470 372 home
 # The blank page under a card that opened over a closed Mimi (src/notice.rs).
 card-host 470 176
