@@ -4,21 +4,21 @@ Sources: O = the Tauri app 1.2.0 (branch `main` of this repository, paths from i
 No build and no run. A line number is an anchor, not the full code. "-" or no number means the file or symbol only.
 
 **This is a snapshot. Later commits of this branch changed these rows** (see the commit log; runtime behaviour not verified):
-- Closed: the wheel over closed Mimi turns the volume. The alarm, focus and volume strips are present.
-- Home: the focus key starts and stops a round.
+- Closed: the wheel over closed Mimi turns the volume. The alarm, focus, volume and music strips are present.
+- Home: it is now the More page, with flat items in place of tiles. It has no focus key; Focus is in the section row.
 - Settings: `--autostart` is accepted. Controls that cannot work are hidden.
 - Data: shelf pictures use the local folder.
 - Logs: there is a small run log.
 - Names: the data folder is now `com.mimi.island.rust-trial` and the credential names start with `mimi-trial.`.
 
-Counts (42 rows): PARTLY 11, MISSING 22, UNEXPLAINED 6, INTENTIONAL 3.
+Counts (42 rows): PARTLY 12, MISSING 21, UNEXPLAINED 6, INTENTIONAL 3.
 
 ## Differences
 
 | Area | Difference | Mark | 1.2.0 | Rust | User effect | Size |
 |---|---|---|---|---|---|---|
-| Closed | Mouse wheel changes Windows volume over closed Mimi and most panels | PARTLY | O src/music.ts:202 | N app/ui/panels/spotify.slint:32 only; S app/STRIPS.md:24 (not ported, builder choice) | Wheel does nothing except on the music panel | M |
-| Closed | Music strip (title, time, prev/play/next, cover, lyric line) | MISSING | O src/strip-util.ts:7; src/strip.ts:31 | S app/STRIPS.md:24; S app/src/strip.rs:17 | No song or keys on closed Mimi; click opens Home, not the card | L |
+| Closed | Mouse wheel changes Windows volume over closed Mimi and most panels | PARTLY | O src/music.ts:202 | N app/src/island/strip.rs (closed); app/ui/panels/spotify.slint and volume.slint | Wheel works over closed Mimi, the music panel and the volume panel, not over the other panels | M |
+| Closed | Music strip (title, time, prev/play/next, cover, lyric line) | PARTLY | O src/strip-util.ts:7; src/strip.ts:31 | S app/STRIPS.md; S app/src/strip.rs | Cover, title and level bars only: no time, keys or lyric line; a click opens Music | L |
 | Closed | Happy eyes, bob and surprised look while music plays | MISSING | O src/main.ts:119,148 | N app/src/pet/mod.rs:106 (only a pat) | Mimi does not react to music | M |
 | Closed | Stroke to pet (4 left-right turns) | MISSING | O src/main.ts:237 | N no caller | Petting by movement is gone; face click still works | S |
 | Closed | Update pill and dot on closed Mimi | MISSING | O src/strip.ts:15 | S app/STRIPS.md:24 | Closed Mimi does not show an update | S |
@@ -31,7 +31,7 @@ Counts (42 rows): PARTLY 11, MISSING 22, UNEXPLAINED 6, INTENTIONAL 3.
 | Closed | Seasonal looks | MISSING | O src/seasons.ts:37 | N app/ui/panels/settings.slint:214 (hidden) | No hats or shades by season | M |
 | Closed | Birthday setting, party hat, New Year confetti | MISSING | O src/seasons-settings.ts:22 | N shell/src/prefs.rs:21 read, no use; app/ui/panels/settings.slint:215 (hidden) | Birthday is ignored | M |
 | Closed | Small sounds (open, close, pet, notice) | MISSING | O src/sounds.ts:10 | N app/ui/panels/settings.slint:210 (hidden) | Silent UI and silent notices | M |
-| Home | Focus key starts a round at once; X stops it on Home | PARTLY | O src/focus.ts:23; index.html:47 | N app/ui/panels/home.slint:112 | One more click to start or stop | S |
+| Home | Focus key starts a round at once; X stops it on Home | PARTLY | O src/focus.ts:23; index.html:47 | N app/ui/panels/home.slint (no focus key) | Open Focus from the section row to start or stop | S |
 | Home | Wi-Fi/cable/offline chip | MISSING | O src/status.ts:89; index.html:46 | N core/src/status.rs:63 spawn has no caller | No network chip | M |
 | Home | Headphone battery chip (Home and music card) | MISSING | O src/status.ts:98 | N core/src/status.rs:63 spawn has no caller | No battery level | M |
 | Notices | Offline / back online, headphones connected, low battery | MISSING | O src/status.ts:89,98; src-tauri/src/lib.rs:440 | N core/src/status.rs:63 spawn has no caller | No warnings | M |
@@ -71,7 +71,7 @@ Branch D (safety): Spotify token kept, shelf changes kept over exit, save notice
 - Alarm list, editor and ring: new, edit, on/off, fold, connect calendar, time and day steps, wheel, repeat, quick minutes, save, cancel, delete, Google check, join, stop, snooze: matched.
 - Meeting and calendar link: Google setup and login, form, length, Meet link, create, open, copy, list, join, provider, open, paste, connect, reject, look again, remove, logout: matched.
 - Music and Spotify: previous, play, next, seek, volume wheel, sleep, like, shuffle, repeat, queue, playlists, devices, web, developer key, dashboard, copy, connect: matched.
-- System: tiles only; no controls. Home: tiles, gear, picker, focus, next-alarm card: matched except the focus keys (table).
+- System: tiles only; no controls. Home (the More page): gear, picker and next-alarm card matched; flat items replace the tiles, and there are no focus keys (table).
 Runtime behaviour of these controls: not verified.
 
 ## Present in Rust code (matched by name and wiring, not by use)
@@ -107,7 +107,7 @@ No code blocker to run both. Risks:
 8. Temp cleanup removes "mimi-conv-*" folders older than one day (core/src/convert/run.rs:24); low risk.
 
 ## Must fix before release
---autostart; Autostart::at_start and single::claim; shelf LOCAL folder; names above; installer, icon, version, UPDATES; import of the other choices; defaults for shelf and breaks; wheel volume and music strip (owner decides); remove test switches.
+--autostart; Autostart::at_start and single::claim; shelf LOCAL folder; names above; installer, icon, version, UPDATES; import of the other choices; defaults for shelf and breaks; remove test switches.
 
 ## Real-click list
 1. Start the trial with no switches. Leave the old Mimi on.

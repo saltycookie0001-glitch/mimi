@@ -66,7 +66,8 @@ One panel = its own files plus one line. Below, `timer` is the example name (for
 - `notice::post("timer", id)` queues a card ("timer" = the name in `panels.list`); `notice::retract` takes it back.
 - `card` returns `notice::Card { text, keys, secs }` (0 to 2 keys; `secs: None` = until answered) or `None` to drop it.
 - `answer` gets the key number, or `None` for the card's own close key, Esc or the end of `secs`.
-- The card lies over the open panel, which keeps its state, or on the blank page `card-host` over a closed Mimi.
+- The card lies at the foot of the open panel, which keeps its state, and the body grows for it. On the shelf it lies over
+  the pictures or notes. Over a closed Mimi it lies on the blank page `card-host`.
   A click outside does not close that page. Cards show one at a time, oldest first, and wait during a ring.
 
 ## Events that open a panel
