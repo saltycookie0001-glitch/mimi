@@ -15,8 +15,8 @@ export global HomeData {
     in property <bool> has-next;
     in property <string> next-name;
     in property <string> next-when;
+    in property <string> next-day;
     in property <string> next-led;
-    in property <bool> next-days;
     in property <int> listened; // minutes of music today
     /// The name of the picker key: the tip and the last colours.
     in property <string> pick-label;
@@ -96,7 +96,6 @@ export component Home inherits Rectangle {
         width: 228px;
         height: 40px;
         label: HomeWords.alarm-next + ": " + HomeData.next-name + ", " + HomeData.next-when;
-        description: HomeData.next-days ? HomeWords.home-d-left : HomeWords.home-hm-left;
         clicked => { Act.open("alarm"); }
         led := Led {
             x: 8px;
@@ -120,7 +119,7 @@ export component Home inherits Rectangle {
         Text {
             x: 102px; y: 21px;
             width: parent.width - self.x - 4px; height: 15px;
-            text: HomeData.next-when;
+            text: HomeData.next-day;
             font-size: 11px;
             font-weight: 600;
             color: K.dim;

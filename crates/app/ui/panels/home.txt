@@ -8,8 +8,6 @@ home.meeting
 grow.title
 home.system
 alarm.next
-home.hm_left
-home.d_left
 # the time comes after the word in all three languages
 daily.tile {time=}
 dur.h {h=}

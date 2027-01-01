@@ -39,11 +39,11 @@ fn fill(ui: &PanelWindow, ctx: &Ctx) {
     data.set_sky(sky);
     let card = alarm::home_card(ui, ctx.lang);
     data.set_has_next(card.is_some());
-    let (name, when, led, days) = card.unwrap_or_default();
+    let (name, when, day, led) = card.unwrap_or_default();
     data.set_next_name(name.into());
     data.set_next_when(when.into());
+    data.set_next_day(day.into());
     data.set_next_led(led.into());
-    data.set_next_days(days);
     data.set_listened((spotify::listened_secs() / 60) as i32);
 }
 

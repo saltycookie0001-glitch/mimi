@@ -109,3 +109,15 @@ fn the_clock_has_a_two_digit_hour() {
     // Russian and Azerbaijani always 24 h, two digits.
     assert_eq!(clock(0, 1).0.len(), 5);
 }
+
+#[test]
+fn the_card_on_more_shows_the_clock_and_the_day_of_the_next_alarm() {
+    use chrono::TimeZone;
+    let w = alarm_text::tests::words();
+    let now = Local.with_ymd_and_hms(2027, 1, 1, 12, 0, 0).unwrap();
+    let next = alarm(Local.with_ymd_and_hms(2027, 1, 2, 7, 30, 0).unwrap().timestamp_millis(), false);
+    let lines = card_lines(&next, ("7:30".into(), String::new()), now, &w);
+    assert_eq!(lines, ("Tomorrow · 7:30".into(), "Tomorrow".into(), "7:30".into()));
+    let lines = card_lines(&next, ("7:30".into(), "AM".into()), now, &w);
+    assert_eq!(lines, ("Tomorrow · 7:30 AM".into(), "Tomorrow · AM".into(), "7:30".into()));
+}

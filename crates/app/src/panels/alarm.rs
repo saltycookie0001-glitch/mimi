@@ -230,14 +230,24 @@ pub(crate) fn whole_clock(at: i64, lang: i32) -> String {
     if ap.is_empty() { hm } else { format!("{hm} {ap}") }
 }
 
-/// What the Home card shows: (name, "Today · 15:25", the LED text, the LED counts days).
-pub fn home_card(ui: &PanelWindow, lang: i32) -> Option<(String, String, String, bool)> {
+/// What the card on More shows: "Today · 15:25" for a screen reader, the day under the name, the clock for the digits.
+pub fn home_card(ui: &PanelWindow, lang: i32) -> Option<(String, String, String, String)> {
     let list = cmd::alarms_list();
     let next = alarm_text::pick_next(&list)?;
-    let w = words(ui);
-    let when = alarm_text::when_text(&next.days, next.at, Local::now(), &w);
-    let (led, days) = alarm_text::home_countdown(alarm_text::minutes_left(next.at, now_ms()));
-    Some((next.label.clone(), format!("{when} · {}", whole_clock(next.at, lang)), led, days))
+    let (when, day, time) = card_lines(next, clock(next.at, lang), Local::now(), &words(ui));
+    Some((next.label.clone(), when, day, time))
+}
+
+/// (when, day, time). The digits have no AM/PM: it goes after the day.
+fn card_lines(next: &Alarm, (hm, ap): (String, String), now: chrono::DateTime<Local>, w: &Words) -> (String, String, String) {
+    let when = alarm_text::when_text(&next.days, next.at, now, w);
+    let mut day = alarm_text::day_label(alarm_text::local(next.at).date_naive(), now.date_naive(), w);
+    let mut all = format!("{when} · {hm}");
+    if !ap.is_empty() {
+        day = format!("{day} · {ap}");
+        all = format!("{all} {ap}");
+    }
+    (all, day, hm)
 }
 
 fn row(a: &Alarm, lang: i32, w: &Words, calendar: &str) -> AlarmRow {

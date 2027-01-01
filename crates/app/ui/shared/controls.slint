@@ -214,6 +214,8 @@ export component RoundKey inherits Rectangle {
 export component Slider inherits Rectangle {
     in-out property <float> value: 42;
     in property <string> label;
+    /// What one arrow key or one step of a screen reader changes.
+    in property <int> by: 5;
     /// The owner changed the value and let go.
     callback released();
     width: 140px;
@@ -223,12 +225,12 @@ export component Slider inherits Rectangle {
     accessible-value: round(root.value);
     accessible-value-minimum: 0;
     accessible-value-maximum: 100;
-    accessible-value-step: 5;
+    accessible-value-step: root.by;
     accessible-action-increment => { root.step(1); }
     accessible-action-decrement => { root.step(-1); }
     accessible-action-set-value(v) => { if v.is-float() { root.value = clamp(v.to-float(), 0, 100); root.released(); } }
     function step(d: int) {
-        root.value = clamp(root.value + d * 5, 0, 100);
+        root.value = clamp(root.value + d * root.by, 0, 100);
         root.released();
     }
     Rectangle {

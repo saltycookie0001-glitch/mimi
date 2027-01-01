@@ -83,7 +83,7 @@ pub fn set_autostart(backend: &Backend, on: bool) {
 }
 
 /// 0 to 100 on its own thread; the answer arrives as the event "set-volume".
-fn volume(set: Option<f32>) {
+pub(super) fn volume(set: Option<f32>) {
     if testing() {
         note!("test: volume {set:?}");
         let level = set.unwrap_or(42.0);

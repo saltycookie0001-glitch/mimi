@@ -93,7 +93,8 @@ impl Island {
     pub(super) fn strip_event(&mut self, name: &str, value: &Value) {
         match name {
             "alarms" => self.read_alarms(),
-            "volume" => {
+            // Not while the Volume panel shows the level itself: the strip would be there after it closes.
+            "volume" if self.page != crate::panels::index("volume") => {
                 if let Some(level) = value.as_f64() {
                     self.strip.volume = Some(((level * 100.0).round().clamp(0.0, 100.0) as u8, now_ms() + VOLUME_MS));
                 }
