@@ -2,15 +2,13 @@
 // app yet says so and takes no click. The body and the face are drawn by the pet window under this one. Logical px.
 // Rows copied from mimi-slint-trial/ui/settings.slint.
 import { Act } from "../shared/act.slint";
-import { Fonts } from "../shared/fonts.slint";
-import { K, Switch, Chip, Slider, Swatch } from "../shared/controls.slint";
+import { K, Switch, Chip, Swatch } from "../shared/controls.slint";
 import { Row, Toggle } from "../shared/rows.slint";
 import { Offer } from "../shared/act.slint";
 import { Notice } from "../shared/header.slint";
 import { Reveal } from "../shared/reveal.slint";
 import { SectionRow } from "../shared/sections.slint";
 import { List } from "../shared/list.slint";
-import { Depth } from "../shared/skin.slint";
 import { More } from "settings-accounts.slint";
 import { SettingsData } from "settings-data.slint";
 import { SettingsWords } from "settings.words.slint";
@@ -32,6 +30,8 @@ export component Settings inherits FocusScope {
     /// "Reset streak" asks once more.
     property <bool> sure;
     property <string> last-action;
+    // The update row is above the others: the row under it has a line.
+    property <bool> top-row: Offer.updates && SettingsData.update-top;
     width: 470px;
     height: 368px;
     focus-on-tab-navigation: false;
@@ -62,99 +62,27 @@ export component Settings inherits FocusScope {
     list := List {
         opacity: Reveal.at(2);
         x: 16px;
-        y: SettingsData.unsaved ? 100px : 64px;
+        y: SettingsData.unsaved ? 98px : 62px;
         width: 438px;
         height: root.height - self.y - 8px;
         // An update waits or runs: it shows first (mimi-1.2: the card at the top of Settings).
-        if Offer.updates && SettingsData.update-top: Row {
+        if root.top-row: Row {
             line: false;
             title: SettingsWords.set-updates;
             sub: SettingsData.update-sub;
             Chip { text: SettingsData.update-chip; main: SettingsData.update-main; clicked => { SettingsData.update-key(); } }
         }
-        // Volume card
-        Rectangle {
-            height: 56px;
-            Rectangle {
-                y: 0;
-                height: 52px;
-                border-radius: 16px;
-                background: K.clay;
-                drop-shadow-offset-y: 3px;
-                drop-shadow-blur: 4px;
-                drop-shadow-color: K.lip;
-                Depth { radius: 16px; }
-                Rectangle {
-                    x: 8px;
-                    y: 12px;
-                    width: 58px;
-                    height: 28px;
-                    border-radius: 6px;
-                    background: K.win;
-                    Depth { kind: 1; radius: 6px; }
-                    Text {
-                        width: 100%;
-                        height: 100%;
-                        horizontal-alignment: center;
-                        vertical-alignment: center;
-                        text: SettingsData.volume < 0 ? "--" : round(vol.value);
-                        font-family: Fonts.led;
-                        font-size: 22px;
-                        font-weight: 900;
-                        color: K.led;
-                    }
-                }
-                Path {
-                    x: 82px;
-                    y: 17px;
-                    width: 18px;
-                    height: 18px;
-                    viewbox-width: 24;
-                    viewbox-height: 24;
-                    commands: "M 4 9.5 L 4 14.5 L 8 14.5 L 13 18.5 L 13 5.5 L 8 9.5 Z M 16.5 9 C 18 10.5 18 13.5 16.5 15";
-                    stroke: K.am;
-                    stroke-width: 1.6px;
-                    fill: transparent;
-                }
-                Text {
-                    x: 112px;
-                    y: 10px;
-                    height: 16px;
-                    text: SettingsWords.set-volume;
-                    font-size: 14px;
-                    font-weight: 700;
-                    color: K.txt;
-                }
-                Text {
-                    x: 112px;
-                    y: 28px;
-                    height: 14px;
-                    text: SettingsWords.set-windows-sound;
-                    font-size: 11px;
-                    color: K.dim;
-                }
-                vol := Slider {
-                    x: parent.width - 156px;
-                    y: 14px;
-                    label: SettingsWords.set-volume;
-                    visible: SettingsData.volume >= 0;
-                    value <=> SettingsData.volume;
-                    released => { SettingsData.set-volume(self.value); }
-                }
-            }
-        }
-        if Offer.unbuilt: Toggle { line: false; title: SettingsWords.set-greeting-voice; sub: SettingsWords.set-na; available: false; }
+        if Offer.unbuilt: Toggle { line: root.top-row; title: SettingsWords.set-greeting-voice; sub: SettingsWords.set-na; available: false; }
         // Hidden where it cannot work: a copy that is not installed (the trial).
         if SettingsData.autostart-available: Toggle {
-            // Under the volume card there is no line.
-            line: Offer.unbuilt;
+            line: Offer.unbuilt || root.top-row;
             title: SettingsWords.set-start-with-windows;
             sub: SettingsData.autostart-available ? SettingsWords.set-mimi-opens-when-you : SettingsWords.set-installed-only;
             available: SettingsData.autostart-available;
             on <=> SettingsData.autostart;
         }
         Row {
-            line: SettingsData.autostart-available || Offer.unbuilt;
+            line: SettingsData.autostart-available || Offer.unbuilt || root.top-row;
             title: SettingsWords.set-language;
             sub: SettingsData.lang-choice == 0 ? SettingsWords.set-language-sub : SettingsWords.set-language-chosen;
             control-height: 28px;

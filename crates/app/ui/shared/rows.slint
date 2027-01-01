@@ -2,16 +2,9 @@
 import { K, Trace, FocusBox, Switch, Chip, RoundKey } from "controls.slint";
 
 export component Line inherits Rectangle {
-    // On light clay a deep groove reads as a band: keep it thin there.
     y: -self.height / 2;
-    height: K.light ? 2px : 4px;
-    border-radius: self.height / 2;
-    background: K.groove;
-    Rectangle {
-        y: parent.height;
-        height: 1px;
-        background: K.hair-soft;
-    }
+    height: 1px;
+    background: K.hair-soft;
 }
 
 export component Row inherits Rectangle {

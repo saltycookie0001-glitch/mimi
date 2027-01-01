@@ -85,17 +85,27 @@ export component System inherits Rectangle {
         width: 150px;
         height: 72px;
         accessible-role: text;
-        accessible-label: SystemWords.sys-cpu + ": " + SystemData.cpu;
+        accessible-label: SystemWords.sys-cpu + ": " + SystemData.cpu + (SystemData.cpu == "–" ? "" : "%");
         FocusBox { name: SystemWords.sys-cpu; radius: 8px; }
-        Text {
+        cpu := Text {
             x: 4px; y: 0;
-            width: parent.width - 4px; height: 56px;
+            height: 56px;
             vertical-alignment: center;
             text: SystemData.cpu;
             font-family: Fonts.led;
             // "100%" has to fit beside the graph.
-            font-size: SystemData.cpu.character-count > 3 ? 44px : 56px;
+            font-size: SystemData.cpu.character-count > 2 ? 44px : 56px;
             font-weight: 900;
+            color: K.txt;
+            accessible-role: none;
+        }
+        // The sign in the normal font: as dot digits it reads as an X.
+        if SystemData.cpu != "–": Text {
+            x: cpu.x + cpu.preferred-width + 2px;
+            y: 26px;
+            text: "%";
+            font-size: 22px;
+            font-weight: 700;
             color: K.txt;
             accessible-role: none;
         }

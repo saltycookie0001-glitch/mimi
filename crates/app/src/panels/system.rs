@@ -197,7 +197,7 @@ fn fill(ui: &PanelWindow, ctx: &Ctx) {
         let dash = || "–".to_owned();
         let percent = |v: Option<u8>| v.map_or_else(dash, |v| format!("{v}%"));
         let part = |v: Option<u8>| v.map_or(-1.0, |v| f32::from(v) / 100.0);
-        d.set_cpu(p.map_or_else(dash, |p| format!("{}%", p.cpu)).into());
+        d.set_cpu(p.map_or_else(dash, |p| p.cpu.to_string()).into());
         let ram = p.filter(|p| p.ram_total > 0);
         d.set_ram(ram.map_or_else(dash, |p| memory(p.ram_used, p.ram_total, words)).into());
         d.set_ram_part(ram.map_or(-1.0, |p| (p.ram_used as f64 / p.ram_total as f64) as f32));
