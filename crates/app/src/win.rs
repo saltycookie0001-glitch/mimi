@@ -372,7 +372,11 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
             }
             return LRESULT(0);
         }
-        WM_MOUSEMOVE => moved(hwnd, point(lparam)),
+        WM_MOUSEMOVE => {
+            // The cursor has moved by now; at WM_INPUT it may not have yet (island/hover.rs).
+            push(Ev::Mouse);
+            moved(hwnd, point(lparam));
+        }
         WM_MOUSELEAVE => {
             OVER.set(false);
             push(Ev::Hover(false));

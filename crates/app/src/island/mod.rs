@@ -95,6 +95,8 @@ struct Island {
     waiting: Option<f64>,
     drawn: Option<Pose>,
     cursor: Option<(i32, i32)>,
+    /// A test gave the cursor position: the real one is not read over it.
+    faked: bool,
     clock: Clock,
     /// The clock runs: frames are drawn on its ticks only.
     running: bool,
@@ -150,6 +152,7 @@ pub fn init(windows: Windows, o: Options, backend: Backend) -> Result<(), Box<dy
         waiting: None,
         drawn: None,
         cursor: None,
+        faked: false,
         clock: Clock::new(windows.visual, win::WM_TICK),
         running: false,
         ticked: false,
@@ -175,6 +178,8 @@ pub fn init(windows: Windows, o: Options, backend: Backend) -> Result<(), Box<dy
     island.strip_turn();
     island.frame();
     windows.show_visual();
+    // Known before the hit window comes under a resting pointer: its first message is no movement.
+    island.cursor = win::cursor_pos();
     island.show_rest_hit();
     // Read only: it tells of changes of the system volume.
     let emit = island.backend.emit.clone();
@@ -242,11 +247,15 @@ impl Island {
         match ev {
             Ev::Host(sig) => self.host(&sig, now),
             Ev::Mouse => {
-                if let Some(at) = win::cursor_pos().filter(|at| Some(*at) != self.cursor) {
+                if let Some(at) = hover::news(win::cursor_pos(), self.cursor) {
+                    self.faked = false;
                     self.look(at, now);
                 }
             }
-            Ev::TestCursor(x, y) => self.look((x, y), now),
+            Ev::TestCursor(x, y) => {
+                self.faked = true;
+                self.look((x, y), now);
+            }
             // A click of a running pick is the picker's.
             Ev::ButtonDown(..) if mimi_shell::pick::busy() => {}
             Ev::ButtonDown(x, y) => {

@@ -209,6 +209,12 @@ fn section(mut page: usize) -> Option<usize> {
     }
 }
 
+/// A position of the pointer that was not seen yet. Raw input can be read before the cursor has moved, and
+/// WM_MOUSEMOVE also comes without a movement: both count only by what differs.
+pub(super) fn news(read: Option<(i32, i32)>, known: Option<(i32, i32)>) -> Option<(i32, i32)> {
+    read.filter(|at| Some(*at) != known)
+}
+
 #[derive(Default)]
 pub(super) struct Hover {
     dwell: Dwell,
@@ -269,8 +275,21 @@ impl Island {
         }
     }
 
+    /// Where the cursor is now; a position that a test gave stays.
+    fn now_at(&self) -> Option<(i32, i32)> {
+        if self.faked { self.cursor } else { win::cursor_pos().or(self.cursor) }
+    }
+
+    /// A clock ran out: the last move may not have been seen yet.
+    fn catch_up(&mut self) {
+        if let Some(at) = news(self.now_at(), self.cursor) {
+            self.look(at, self.now());
+        }
+    }
+
     /// The pointer has been off the panel for GRACE.
     pub(super) fn away_over(&mut self) {
+        self.catch_up();
         let (off, keeps) = (self.off_panel(), self.keeps());
         match self.hover.away.over(off, keeps) {
             Verdict::Wait(why) => {
@@ -320,6 +339,7 @@ impl Island {
     }
 
     pub(super) fn dwell_over(&mut self) {
+        self.catch_up();
         let bars = self.bars();
         // Something may have come over her since the last move.
         let still = self.cursor.filter(|at| self.on_body(*at));
@@ -351,6 +371,8 @@ impl Island {
     pub(super) fn dwell_closed(&mut self) {
         self.hover.timer.stop();
         self.hover_ends();
+        // Else a late position would pass for a movement when the hit window comes under the pointer.
+        self.cursor = self.now_at();
         let on = self.cursor.is_some_and(|at| self.on_body(at));
         self.hover.dwell.closed(on);
         if on {
@@ -373,6 +395,51 @@ mod tests {
 
         assert_eq!(d.moved(true), Clock::Start);
         assert_eq!(d.moved(false), Clock::Stop);
+        assert!(!d.rested(Bars::default()));
+    }
+
+    /// One look at the pointer, as Ev::Mouse does it. `read`: a position and whether it is on her.
+    fn look(d: &mut Dwell, known: &mut Option<(i32, i32)>, read: ((i32, i32), bool)) -> Option<Clock> {
+        let at = news(Some(read.0), *known)?;
+        *known = Some(at);
+        Some(d.moved(read.1))
+    }
+
+    const OFF: ((i32, i32), bool) = ((960, 312), false);
+    const ON: ((i32, i32), bool) = ((960, 12), true);
+
+    #[test]
+    fn a_last_move_that_only_the_window_message_shows_opens() {
+        let (mut d, mut known) = (Dwell::default(), None);
+        look(&mut d, &mut known, OFF);
+        // Raw input of the last move still reads the position before it.
+        assert_eq!(look(&mut d, &mut known, OFF), None);
+        // WM_MOUSEMOVE, after the cursor has moved.
+        assert_eq!(look(&mut d, &mut known, ON), Some(Clock::Start));
+        assert!(d.rested(Bars::default()));
+    }
+
+    #[test]
+    fn a_message_without_a_movement_does_not_open() {
+        let (mut d, mut known) = (Dwell::default(), Some(ON.0));
+        assert_eq!(look(&mut d, &mut known, ON), None);
+        assert!(!d.rested(Bars::default()));
+
+        // Closed with the pointer on her: closed until it has left.
+        d.closed(true);
+        assert_eq!(look(&mut d, &mut known, ON), None);
+        assert_eq!(look(&mut d, &mut known, ((961, 12), true)), Some(Clock::Keep));
+        assert!(!d.rested(Bars::default()));
+        look(&mut d, &mut known, OFF);
+        assert_eq!(look(&mut d, &mut known, ON), Some(Clock::Start));
+    }
+
+    #[test]
+    fn a_fast_pass_with_a_late_last_move_does_not_open() {
+        let (mut d, mut known) = (Dwell::default(), None);
+        assert_eq!(look(&mut d, &mut known, ON), Some(Clock::Start));
+        // Gone with one move; the look when the rest time is over finds it.
+        assert_eq!(look(&mut d, &mut known, OFF), Some(Clock::Stop));
         assert!(!d.rested(Bars::default()));
     }
 

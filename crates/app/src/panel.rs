@@ -15,10 +15,11 @@ use slint::{ComponentHandle, PhysicalPosition, PlatformError};
 use std::cell::Cell;
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::Graphics::Dwm::{DWMWA_TRANSITIONS_FORCEDISABLED, DwmSetWindowAttribute};
+use windows::Win32::UI::Controls::WM_MOUSELEAVE;
 use windows::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass};
 use windows::Win32::UI::WindowsAndMessaging::{
     GWL_STYLE, GetForegroundWindow, GetWindowLongPtrW, IsWindow, STYLESTRUCT, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SetForegroundWindow, SetWindowLongPtrW,
-    SetWindowPos, WM_MOUSEACTIVATE, WM_NCDESTROY, WM_STYLECHANGING, WS_CAPTION, WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_SYSMENU, WS_THICKFRAME,
+    SetWindowPos, WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_NCDESTROY, WM_STYLECHANGING, WS_CAPTION, WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_SYSMENU, WS_THICKFRAME,
 };
 use windows::core::BOOL;
 
@@ -86,6 +87,10 @@ unsafe extern "system" fn subclass(hwnd: HWND, msg: u32, wparam: WPARAM, lparam:
         }
         if msg == WM_STYLECHANGING && wparam.0 as i32 == GWL_STYLE.0 {
             (*(lparam.0 as *mut STYLESTRUCT)).styleNew &= !FRAME;
+        }
+        // After the cursor has moved, unlike raw input: the pointer may go off or come back with one move.
+        if msg == WM_MOUSEMOVE || msg == WM_MOUSELEAVE {
+            push(Ev::Mouse);
         }
         if msg == WM_NCDESTROY {
             let _ = RemoveWindowSubclass(hwnd, Some(subclass), 1);
