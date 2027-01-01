@@ -148,7 +148,7 @@ export component Key inherits Rectangle {
         : root.main ? K.jelly : touch.pressed ? K.groove : touch.has-hover ? K.hover : K.raised;
     drop-shadow-offset-y: touch.pressed || (root.on-due && !root.main) ? 0px : 2px;
     drop-shadow-blur: 0px;
-    drop-shadow-color: root.on-due ? #00000040 : root.main ? K.jelly-lip : K.lip;
+    drop-shadow-color: root.main ? K.jelly-lip : K.lip;
     accessible-role: button;
     accessible-label: root.label;
     accessible-action-default => { root.fire(); }
@@ -555,7 +555,7 @@ export component TaskLine inherits Rectangle {
             width: actions.preferred-width;
             height: 32px;
             border-radius: 16px;
-            background: root.shown && !root.task.editing ? K.raised : transparent;
+            background: root.shown && !root.task.editing ? K.solid-raised : transparent;
             opacity: root.shown && !root.task.editing ? 1 : 0;
             visible: !root.task.editing;
             actions := HorizontalLayout {

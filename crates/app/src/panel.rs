@@ -111,7 +111,7 @@ impl Panel {
         theme.fill(&ui.global::<K>());
         skin::use_theme(theme);
         let weak = ui.as_weak();
-        ui.global::<Skin>().on_face(move |kind, w, h, r, _| weak.upgrade().map_or_else(Default::default, |ui| skin::image(kind, w, h, r, ui.window().scale_factor())));
+        ui.global::<Skin>().on_lamp(move |w, h, _| weak.upgrade().map_or_else(Default::default, |ui| skin::image(w, h, ui.window().scale_factor())));
         let act = ui.global::<Act>();
         act.on_back(|| push(Ev::Back));
         // False: there is no such panel (yet).

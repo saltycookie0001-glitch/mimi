@@ -127,8 +127,7 @@ export component PicCard inherits Rectangle {
             overflow: elide;
             font-size: root.pic.missing ? 12px : 15px;
             font-weight: 800;
-            // The tray is dark in every theme.
-            color: Colors.white.with-alpha(0.7);
+            color: K.dim;
         }
         Rectangle {
             border-radius: 14px;
@@ -261,7 +260,7 @@ export component PicBar inherits Rectangle {
         width: row.preferred-width;
         height: 32px;
         border-radius: 16px;
-        background: K.clay;
+        background: K.solid;
         drop-shadow-offset-y: 2px;
         drop-shadow-blur: 0px;
         drop-shadow-color: K.lip;

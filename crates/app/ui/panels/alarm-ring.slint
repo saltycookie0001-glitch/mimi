@@ -21,7 +21,7 @@ component BigKey inherits Rectangle {
     }
     height: 48px;
     border-radius: 24px;
-    background: touch.pressed ? K.txt : root.main ? K.jelly : touch.has-hover ? K.hover : K.raised;
+    background: touch.pressed ? K.txt : root.main ? @linear-gradient(180deg, K.jelly-hi 0%, K.jelly-lo 100%) : touch.has-hover ? K.solid-hover : K.solid-raised;
     drop-shadow-offset-y: touch.pressed ? 0px : 3px;
     drop-shadow-blur: 0px;
     drop-shadow-color: root.main ? K.jelly-lip : K.lip;
@@ -140,7 +140,7 @@ export component AlarmRing inherits Rectangle {
         width: 438px;
         height: 96px;
         border-radius: 16px;
-        background: K.clay;
+        background: K.solid;
         border-width: 2px;
         border-color: K.red;
         Depth { radius: 16px; }

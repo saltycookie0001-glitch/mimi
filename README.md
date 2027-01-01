@@ -118,7 +118,7 @@ bun gen-words.ts
 
 ## Licences
 
-- Fonts in `crates/app/assets` (Figtree, Fraunces, Nunito, Doto): SIL Open Font License, texts beside them.
+- Fonts in `crates/app/assets` (Figtree, Nunito, Doto): SIL Open Font License, texts beside them.
 - File converter: port of "converting-files" by Oskar Austegard, MIT, `crates/core/converter/LICENSE`.
 - `tray.png` is the default Tauri icon (a placeholder, also in the public app). Replace it before a release.
 - **Slint 1.19.1** is offered under GPL-3.0, the [Slint Royalty-free License 2.0](https://github.com/slint-ui/slint/blob/v1.19.1/LICENSES/LicenseRef-Slint-Royalty-free-2.0.md) or a paid licence. **No choice is made yet.** The royalty-free licence needs credit: the `AboutSlint` widget in an About screen, or the Slint badge on the public download page. Neither is in place. Do this before any binary is shared.

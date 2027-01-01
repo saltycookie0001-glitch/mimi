@@ -21,11 +21,8 @@ component Edge inherits Rectangle {
     width: 26px;
     height: 26px;
     border-radius: 13px;
-    background: touch.pressed ? K.am : touch.has-hover ? K.hover : K.raised;
-    drop-shadow-offset-y: 2px;
-    drop-shadow-blur: 3px;
-    drop-shadow-color: #00000070;
-    Depth { radius: 13px; }
+    // Opaque: it lies over a picture.
+    background: touch.pressed ? K.am : touch.has-hover ? K.solid-hover : K.solid-raised;
     Path {
         x: 6px;
         y: 6px;
@@ -428,7 +425,8 @@ export component Shelf inherits Rectangle {
         border-radius: 20px;
         border-width: 2px;
         border-color: K.am;
-        background: K.win;
+        // Opaque: it lies over the shelf.
+        background: K.solid-win;
         Text {
             x: 16px;
             width: parent.width - 32px;
