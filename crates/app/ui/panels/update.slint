@@ -1,8 +1,7 @@
 // The update panel (mimi-1.2: update-view.ts, update.css): Mimi holds a bowl of glaze that fills as the download
-// goes. Under the face: the bowl, one title, one line, the keys. 470 x 354 logical px. All words come from update.rs.
+// goes. The bowl at the left; title, line, version and keys at its right. 470 x 190 logical px. All words come from update.rs.
 import { Fonts } from "../shared/fonts.slint";
 import { K, Chip } from "../shared/controls.slint";
-import { Depth } from "../shared/skin.slint";
 import { Reveal } from "../shared/reveal.slint";
 import { UpdateWords } from "update.words.slint";
 import { SectionRow } from "../shared/sections.slint";
@@ -10,10 +9,8 @@ import { SectionRow } from "../shared/sections.slint";
 export global UpdateData {
     /// "Mimi 1.3.0"; the new version when one is found.
     in property <string> chip;
-    /// The chip names a newer version: it carries the arrow.
-    in property <bool> fresh;
     in property <image> bowl;
-    /// Where the glaze stands in the bowl, from its top (the image is 160 px).
+    /// Where the glaze stands in the bowl, from its top (the image is 96 px).
     in property <length> surface;
     /// 0 percent, 1 arrow, 2 box, 3 check, 4 bang, 5 dots.
     in property <int> sign;
@@ -88,15 +85,15 @@ component Sign inherits Rectangle {
         text: UpdateData.percent + "%";
         font-family: Fonts.serif;
         font-weight: 800;
-        font-size: 36px;
+        font-size: 24px;
         color: root.tint;
         accessible-role: none;
     }
     if UpdateData.sign >= 1 && UpdateData.sign <= 4: Path {
         x: (root.width - self.width) / 2;
         y: (root.height - self.height) / 2;
-        width: 46px;
-        height: 46px;
+        width: 28px;
+        height: 28px;
         viewbox-width: 24;
         viewbox-height: 24;
         commands: UpdateData.sign == 1 ? "M 12 3.5 V 15 M 7 10.5 L 12 15.5 L 17 10.5 M 6.5 20 H 17.5"
@@ -104,20 +101,20 @@ component Sign inherits Rectangle {
             : UpdateData.sign == 3 ? "M 4.5 12.5 L 9.8 17.6 L 19.5 7"
             : "M 12 4.5 V 14 M 12 18.6 V 19.4";
         stroke: root.tint;
-        stroke-width: UpdateData.sign == 4 ? 5px : 4px;
+        stroke-width: UpdateData.sign == 4 ? 3.5px : 2.5px;
         stroke-line-cap: round;
         stroke-line-join: round;
         fill: transparent;
     }
     if UpdateData.sign == 5: HorizontalLayout {
         x: (root.width - self.width) / 2;
-        y: (root.height - 10px) / 2;
-        width: 46px;
-        height: 10px;
-        spacing: 8px;
+        y: (root.height - 6px) / 2;
+        width: 28px;
+        height: 6px;
+        spacing: 5px;
         for i in 3: Rectangle {
-            width: 10px;
-            border-radius: 5px;
+            width: 6px;
+            border-radius: 3px;
             background: root.tint;
         }
     }
@@ -125,55 +122,18 @@ component Sign inherits Rectangle {
 
 export component Update inherits Rectangle {
     width: 470px;
-    height: 354px;
+    height: 190px;
     SectionRow {
         x: 0px;
         y: 0px;
         page: "update";
     }
-    if UpdateData.chip != "": Rectangle {
-        opacity: Reveal.at(1);
-        x: 470px - 16px - self.width;
-        y: 48px;
-        width: name.preferred-width + (UpdateData.fresh ? 42px : 24px);
-        height: 32px;
-        border-radius: 16px;
-        background: K.clay;
-        drop-shadow-offset-y: 2px;
-        drop-shadow-blur: 0px;
-        drop-shadow-color: K.lip;
-        Depth { radius: 16px; }
-        if UpdateData.fresh: Path {
-            x: 12px;
-            y: 9px;
-            width: 14px;
-            height: 14px;
-            viewbox-width: 24;
-            viewbox-height: 24;
-            commands: "M 12 3.5 V 15 M 7 10.5 L 12 15.5 L 17 10.5 M 6.5 20 H 17.5";
-            stroke: K.am;
-            stroke-width: 2px;
-            stroke-line-cap: round;
-            stroke-line-join: round;
-            fill: transparent;
-        }
-        name := Text {
-            x: UpdateData.fresh ? 30px : 12px;
-            height: 100%;
-            vertical-alignment: center;
-            text: UpdateData.chip;
-            font-size: 13px;
-            font-weight: 600;
-            color: K.txt;
-        }
-    }
-
     bowl := Rectangle {
         opacity: Reveal.at(1);
-        x: 155px;
-        y: 76px;
-        width: 160px;
-        height: 160px;
+        x: 16px;
+        y: 64px;
+        width: 96px;
+        height: 96px;
         accessible-role: progress-indicator;
         accessible-label: UpdateData.sign == 0 ? UpdateData.pct-aria : "";
         Image {
@@ -184,25 +144,25 @@ export component Update inherits Rectangle {
         // Two halves of one sign: dark on the glaze, light above it.
         above := Rectangle {
             y: 0px;
-            height: clamp(UpdateData.surface, 0px, 160px);
+            height: clamp(UpdateData.surface, 0px, 96px);
             clip: true;
             Sign {
-                x: 30px;
-                y: 52px;
-                width: 100px;
-                height: 60px;
+                x: 18px;
+                y: 31px;
+                width: 60px;
+                height: 34px;
                 tint: K.txt;
             }
         }
         Rectangle {
             y: above.height;
-            height: 160px - above.height;
+            height: 96px - above.height;
             clip: true;
             Sign {
-                x: 30px;
-                y: 52px - parent.y;
-                width: 100px;
-                height: 60px;
+                x: 18px;
+                y: 31px - parent.y;
+                width: 60px;
+                height: 34px;
                 tint: K.on-accent;
             }
         }
@@ -210,26 +170,25 @@ export component Update inherits Rectangle {
 
     Text {
         opacity: Reveal.at(2);
-        x: 24px;
-        y: 242px;
-        width: 422px;
+        x: 128px;
+        y: 64px;
+        width: 326px;
         height: 28px;
-        horizontal-alignment: center;
         vertical-alignment: center;
         overflow: elide;
         text: UpdateData.title;
         font-family: Fonts.serif;
-        font-size: 21px;
+        // "Mimi 0.1.0: это последняя версия" is cut at 21px.
+        font-size: self.text.character-count > 28 ? 19px : 21px;
         font-weight: 800;
         color: K.txt;
     }
     Text {
         opacity: Reveal.at(3);
-        x: 40px;
-        y: 272px;
-        width: 390px;
+        x: 128px;
+        y: 94px;
+        width: 326px;
         height: 34px;
-        horizontal-alignment: center;
         vertical-alignment: center;
         wrap: word-wrap;
         overflow: elide;
@@ -238,10 +197,23 @@ export component Update inherits Rectangle {
         font-weight: 600;
         color: UpdateData.bad ? K.bad : K.dim;
     }
+    Text {
+        opacity: Reveal.at(3);
+        x: 128px;
+        y: 130px;
+        width: 326px;
+        height: 16px;
+        vertical-alignment: center;
+        overflow: elide;
+        text: UpdateData.chip;
+        font-size: 11px;
+        font-weight: 600;
+        color: K.dim;
+    }
     HorizontalLayout {
         opacity: Reveal.at(4);
-        x: (470px - self.width) / 2;
-        y: 314px;
+        x: 454px - self.width;
+        y: 150px;
         width: self.preferred-width;
         height: 28px;
         spacing: 10px;

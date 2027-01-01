@@ -17,6 +17,6 @@ convert  470 136 home
 system   470 224 home
 # After alarm: the calendar reader writes into the alarm store.
 meeting  470 372 home
-update 470 354 home
+update 470 190 home
 # The Windows volume: a section of the row.
 volume 470 142 home
