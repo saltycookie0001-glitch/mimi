@@ -1,5 +1,5 @@
 // What the music card and the Spotify player both use: the head with the song, the keys of the second row and the list.
-import { K, Chip } from "../shared/controls.slint";
+import { K } from "../shared/controls.slint";
 import { List } from "../shared/list.slint";
 import { Reveal } from "../shared/reveal.slint";
 import { Fonts } from "../shared/fonts.slint";
@@ -230,19 +230,24 @@ export component ListPanel inherits Rectangle {
     opacity: Reveal.at(5);
     // A click beside a key or on a row that cannot play is not a click on an empty part: the panel stays.
     TouchArea { }
-    for tab[i] in [W.up-next, W.playlists, W.devices]: Chip {
-        x: 16px + i * 148px;
+    // The keys above open and switch the lists; they are icons, so this line names the open one.
+    Text {
+        x: 20px;
         y: 0px;
-        width: 142px;
-        text: tab;
-        selected: D.tab == i;
-        clicked => { D.pick-tab(i); }
+        width: 430px;
+        height: 18px;
+        vertical-alignment: center;
+        text: D.tab == 0 ? W.up-next : D.tab == 1 ? W.playlists : W.devices;
+        font-size: 12px;
+        font-weight: 700;
+        color: K.dim;
+        overflow: elide;
     }
     if !D.loading && D.list-error == "" && D.rows.length > 0: List {
         x: 16px;
-        y: 32px;
+        y: 20px;
         width: 434px;
-        height: 72px;
+        height: 84px;
         for row[i] in D.rows: ListRow {
             title: row.title;
             sub: row.sub;
@@ -256,9 +261,9 @@ export component ListPanel inherits Rectangle {
     }
     if D.loading || D.list-error != "" || D.rows.length == 0: Text {
         x: 24px;
-        y: 32px;
+        y: 20px;
         width: 422px;
-        height: 72px;
+        height: 84px;
         horizontal-alignment: center;
         vertical-alignment: center;
         wrap: word-wrap;
