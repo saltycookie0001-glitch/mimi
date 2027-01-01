@@ -9,8 +9,15 @@ The music strip is the exception: 236 x 32, radius 16, face | cover | title | ba
 - Timer: "Focus" (bold), "of 25:00" (dim); right: LED window with the time left. Changes once a second.
 - Volume: speaker icon and bar left, number right. Stays 2 s after the last change. No lamp.
 - Music: face 52 wide at the left, the cover (a plain clay square without one), the title (bold, one line, "..."),
-  five still bars. No lamp. Only while a song with a title plays; it goes on pause or stop. The cover is decoded once per song,
+  five level bars. No lamp. Only while a song with a title plays; it goes on pause or stop. The cover is decoded once per song,
   off the UI thread. The data is the music panel's copy of the Windows media session.
+
+## Level bars
+The bars move at 20 fps from the speaker's one peak value (pet/bars.rs): fixed weights, a short history, a fast rise and a
+slow fall; silence settles them low. Only their rectangle is drawn again. No audio is captured. The clock and the meter run
+only while the music strip is visible and playing: they stop on pause, with a panel open, tucked, in full screen, during a
+ring and with reduced motion (the bars then stand still). A test run makes up a level with MIMI_TEST_LEVEL=1
+(debug and testhooks builds, core/src/audio.rs).
 
 ## When it shows, and priority
 ring > open panel or card > tucked (line only) > alarm > timer > volume > music > closed Mimi.
@@ -29,7 +36,7 @@ Eyes stay normal and open (she does not sleep while a strip shows). No digits in
 - Volume strip: any change of the system volume that Mimi did not make (1.2: only after the wheel over Mimi).
   A change of the speaker device or mute alone shows nothing. The wheel over closed Mimi turns the volume by 4 % a
   step (music.ts) and shows the strip.
-- Music strip: no moving bars, no tint, no hover or click of its own. No update pill (not in this job).
+- Music strip: no tint, no hover or click of its own. No update pill (not in this job).
   No title slide (marquee): "..." instead.
 - No eye-jobs (volume squint).
 

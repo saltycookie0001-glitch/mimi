@@ -1,5 +1,6 @@
 //! What Mimi is doing now: turns time, cursor moves and clicks into a pose. From mimi-rust/src/pet.rs.
 
+pub mod bars;
 mod draw;
 mod dress;
 pub mod layered;

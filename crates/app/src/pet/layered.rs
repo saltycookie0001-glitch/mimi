@@ -2,6 +2,7 @@
 //! No GPU device. At rest size the static picture is kept, and an eye move redraws only a small dirty rectangle.
 //! From mimi-rust/src/present/layered.rs.
 
+use super::bars::{self, Heights};
 use super::draw::{Painter, Pose, eye_box, face_dx};
 use super::strip;
 use crate::theme::Theme;
@@ -32,6 +33,10 @@ pub struct Surface {
     kept: Vec<u8>,
     kept_for: Option<Pose>,
     last: Option<Pose>,
+    /// The level bars of the music strip. They are not in the kept picture.
+    bars: Heights,
+    factory: ID2D1Factory,
+    theme: &'static Theme,
 }
 
 impl Surface {
@@ -68,13 +73,13 @@ impl Surface {
                 let _ = DeleteDC(dc);
             })?;
             let old = SelectObject(dc, bitmap.into());
-            Ok(Self { painter, rt, dc_rt, hwnd, dc, bitmap, old, layout, bits: bits.cast(), kept: Vec::new(), kept_for: None, last: None })
+            Ok(Self { painter, rt, dc_rt, hwnd, dc, bitmap, old, layout, bits: bits.cast(), kept: Vec::new(), kept_for: None, last: None, bars: bars::STILL, factory: factory.clone(), theme })
         }
     }
 
     /// New colours: the kept picture is dropped, the next present draws everything.
     pub fn set_theme(&mut self, theme: &'static Theme) -> Result<()> {
-        (self.kept_for, self.last) = (None, None);
+        (self.kept_for, self.last, self.theme) = (None, None, theme);
         self.painter.set_theme(&self.rt, theme)
     }
 
@@ -136,11 +141,45 @@ impl Surface {
     }
 
     fn redraw(&mut self, pose: Pose) -> Result<()> {
-        self.paint(&self.whole(), || self.painter.draw(&self.rt, pose))?;
+        self.paint(&self.whole(), || {
+            self.painter.draw(&self.rt, pose)?;
+            self.draw_bars(pose, Matrix3x2::identity());
+            Ok(())
+        })?;
         self.kept_for = None;
         self.last = Some(pose);
         // The position, size and pixels of the window change in one call.
         self.update(&self.whole())
+    }
+
+    fn draw_bars(&self, pose: Pose, shift: Matrix3x2) {
+        if pose.strip == 0 {
+            return;
+        }
+        // SAFETY: between BeginDraw and EndDraw (the callers are inside `paint`).
+        unsafe { self.rt.SetTransform(&(Matrix3x2::translation((self.layout.canvas_w - strip::W) / 2.0, 0.0) * shift)) };
+        strip::draw_bars(&self.rt, &self.factory, self.theme, strip::alpha(pose.body.0, pose.body.1, pose.face), self.bars);
+    }
+
+    /// The level bars moved: their rectangle alone is drawn again and shown.
+    pub fn bars(&mut self, heights: Heights) -> Result<()> {
+        if std::mem::replace(&mut self.bars, heights) == heights {
+            return Ok(());
+        }
+        let Some(pose) = self.last.filter(|p| p.strip != 0) else { return Ok(()) };
+        // No kept picture (the last frame was drawn whole): make one.
+        if self.kept_for.is_none() {
+            return self.present(pose);
+        }
+        let (x, y, w, h) = strip::BARS_AREA;
+        let area = self.device((x + (self.layout.canvas_w - strip::W) / 2.0, y, w, h));
+        self.copy(&area, false);
+        let shift = Matrix3x2::translation(-area.left as f32 / self.layout.scale, -area.top as f32 / self.layout.scale);
+        self.paint(&area, || {
+            self.draw_bars(pose, shift);
+            Ok(())
+        })?;
+        self.update(&area)
     }
 
     /// A rectangle of logical px as device px, inside the window. It starts on a multiple of 4 logical px: a whole
@@ -228,7 +267,8 @@ impl Surface {
         }
         self.last = Some(pose);
         let mut dirty = self.eye_area(pose.body, pose.face);
-        if self.kept_for != Some(key) {
+        let whole = self.kept_for != Some(key);
+        if whole {
             dirty = self.whole();
             self.paint(&dirty, || self.painter.draw_static(&self.rt, pose))?;
             // SAFETY: GDI is done with the bits, and `bits` is the whole DIB.
@@ -244,6 +284,10 @@ impl Surface {
         let shift = Matrix3x2::translation(-dirty.left as f32 / self.layout.scale, -dirty.top as f32 / self.layout.scale);
         self.paint(&dirty, || {
             self.painter.draw_top(&self.rt, pose, shift);
+            // The eyes never reach the bars: they are drawn with a new kept picture only.
+            if whole {
+                self.draw_bars(pose, shift);
+            }
             Ok(())
         })?;
         self.update(&dirty)
@@ -304,6 +348,45 @@ mod tests {
             let bounds = (at.iter().map(|p| p.0).min(), at.iter().map(|p| p.0).max(), at.iter().map(|p| p.1).min(), at.iter().map(|p| p.1).max(), far);
             assert_eq!(differ, 0, "at scale {scale}: {bounds:?}");
         }
+        // SAFETY: the window made above.
+        unsafe { DestroyWindow(window) }.unwrap();
+    }
+
+    /// The bars' own rectangle, and an eye move after it, must give the very picture of a whole drawing.
+    #[test]
+    fn moved_bars_draw_the_same_picture_as_a_whole_redraw() {
+        use crate::strip::View;
+        use windows::Win32::UI::WindowsAndMessaging::{CreateWindowExW, DestroyWindow, WS_EX_LAYERED, WS_POPUP};
+        // SAFETY: a factory used by this thread only, and a layered window that is never shown.
+        let factory: ID2D1Factory = unsafe { D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, None) }.unwrap();
+        let window = unsafe { CreateWindowExW(WS_EX_LAYERED, windows::core::w!("STATIC"), windows::core::w!(""), WS_POPUP, 0, 0, 1, 1, None, None, None, None) }.unwrap();
+        let revision = strip::set(&Some(View::Music { title: "Paper Lanterns".into(), cover: None }), 0);
+        let pose =
+            |look| Pose { look, lid: 0, asleep: false, squish: (1.0, 1.0), body: (strip::MUSIC_W, 32.0, 16.0), face: 0.0, wear: Default::default(), hat: (0, 0.0, 1.0), line: None, strip: revision };
+        for scale in [1.0f32, 1.25, 1.5, 2.0] {
+            let layout = Layout { x: 0, y: 0, w: (374.0 * scale) as i32, h: (60.0 * scale) as i32, scale, canvas_w: 374.0 };
+            let surface = || Surface::new(&factory, window, layout, &crate::theme::THEMES[0]).unwrap();
+            let mut moved = surface();
+            moved.present(pose((0.0, 0.0))).unwrap();
+            let before = moved.pixels().0.to_vec();
+            // Up, then down: what a high bar leaves behind must go.
+            for heights in [[36; 5], [6, 20, 9, 31, 12]] {
+                moved.bars(heights).unwrap();
+                let mut whole = surface();
+                whole.bars(heights).unwrap();
+                whole.present(pose((0.0, 0.0))).unwrap();
+                assert!(moved.pixels().0 == whole.pixels().0, "bars at scale {scale}: {heights:?}");
+            }
+            assert!(moved.pixels().0 != before, "the bars are on the picture");
+            moved.present(pose((3.0, 1.0))).unwrap();
+            // Against the same eye move on a surface whose bars never moved.
+            let mut still = surface();
+            still.bars([6, 20, 9, 31, 12]).unwrap();
+            still.present(pose((0.0, 0.0))).unwrap();
+            still.present(pose((3.0, 1.0))).unwrap();
+            assert!(moved.pixels().0 == still.pixels().0, "eyes at scale {scale}");
+        }
+        assert!(!strip::broken());
         // SAFETY: the window made above.
         unsafe { DestroyWindow(window) }.unwrap();
     }

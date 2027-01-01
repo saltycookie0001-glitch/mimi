@@ -2,18 +2,21 @@
 //! list on the core's "alarms" event, the focus round the pet already has, the volume from its listener. It runs
 //! after the panels' hooks and inside a catch: a ring never waits for it.
 
-use super::Island;
+use super::{Island, alarm_on};
 use crate::backend::Backend;
 use crate::log::note;
 use crate::motion::{CLOSED, MUSIC, STRIP, Shape};
 use crate::panels::alarm::whole_clock;
+use crate::pet::bars::{self, Bars};
 use crate::pet::strip as art;
 use crate::strip::{self, COVER_PX, Pick, Retry, Soon, VOLUME_MS, View};
 use mimi_core::alarms::{cmd, now_ms};
+use mimi_core::audio::{self, AudioCmd};
 use mimi_core::media::cover;
 use serde_json::Value;
 use std::cell::Cell;
 use std::sync::Arc;
+use std::time::Duration;
 
 #[derive(Default)]
 pub(super) struct Strips {
@@ -37,6 +40,9 @@ pub(super) struct Strips {
     /// The address of the cover, decoded once, and its pixels when they are ready.
     art: String,
     cover: Option<Arc<[u8]>>,
+    /// The level bars and their clock: it runs only while they move.
+    bars: Bars,
+    bar_clock: slint::Timer,
 }
 
 thread_local! {
@@ -55,6 +61,9 @@ fn cover_pixels(address: &str) -> Option<Arc<[u8]>> {
     }
     Some(pixels.into())
 }
+
+/// 20 frames a second.
+const BAR_STEP: Duration = Duration::from_millis(50);
 
 /// mimi-1.2 music.ts: a step of 4 %, at most one each 60 ms (a touchpad sends many small turns).
 const WHEEL_STEP: f32 = 0.04;
@@ -165,6 +174,40 @@ impl Island {
         });
     }
 
+    /// Starts or stops the bars' clock and the speaker meter with it.
+    fn bars_turn(&mut self, run: bool) {
+        if run == self.strip.bar_clock.running() {
+            return;
+        }
+        audio::meter(run);
+        if run {
+            // The volume thread may be in its long sleep: a question that changes nothing wakes it.
+            audio::send(AudioCmd::Get(std::sync::mpsc::channel().0));
+            self.strip.bar_clock.start(slint::TimerMode::Repeated, BAR_STEP, || crate::events::push(crate::events::Ev::Level));
+        } else {
+            self.strip.bar_clock.stop();
+            self.strip.bars = Bars::default();
+            self.show_bars(bars::STILL);
+        }
+        note!("bars run={run}");
+    }
+
+    pub(super) fn bars_step(&mut self) {
+        if !self.strip.bar_clock.running() {
+            return;
+        }
+        let heights = self.strip.bars.step(bars::heard());
+        self.show_bars(heights);
+    }
+
+    fn show_bars(&mut self, heights: bars::Heights) {
+        if let Err(e) = self.surface.bars(heights) {
+            // The next frame draws it all, and builds a lost surface again.
+            crate::log::keep!("bars lost: {:?}", e.code());
+            self.drawn = None;
+        }
+    }
+
     /// After each turn: the words, then the body and the wake that they ask for.
     pub(super) fn strip_turn(&mut self) {
         let now = self.now();
@@ -205,6 +248,8 @@ impl Island {
         if let Some(at) = self.strip.retry.due(art::broken(), now) {
             self.strip.due = Some(at);
         }
+        let music = matches!(self.strip.view, Some(View::Music { .. }));
+        self.bars_turn(bars::wanted(music, self.page.is_some(), self.tuck.on, self.host.covered, alarm_on(), self.calm));
         // She looks up when a strip comes, and does not sleep while it shows.
         let held = shows && self.strip.view.is_some();
         if held != self.pet.held {

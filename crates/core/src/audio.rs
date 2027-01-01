@@ -81,6 +81,11 @@ fn level(emit: &Emit, peak: f32) {
     crate::events::send(emit, "level", &peak);
 }
 
+/// The made-up peak of step `n` of a test run: 0..1 in uneven jumps.
+fn made_up_peak(n: u32) -> f32 {
+    (n.wrapping_mul(37) % 101) as f32 / 100.0
+}
+
 /// Does the host use the "level" events? Without them the thread sleeps long at rest.
 static METER: AtomicBool = AtomicBool::new(true);
 
@@ -153,6 +158,7 @@ pub fn spawn(dir: &Path, emit: Emit) {
         let mut opened = Instant::now();
         let mut last = 0.0f32;
         let quiet = hook!("MIMI_TEST_QUIET").is_some(); // test hook: the real sound must not change a CPU measurement
+        let mut made_up = hook!("MIMI_TEST_LEVEL").map(|_| 0u32); // test hook: a level that changes at each step; the speaker's is not read
         let mute_test = hook!("MIMI_TEST_MUTE").is_some(); // test hook: no boost, the siren and the voice have gain 0 (page side), so a test can run playback silently
         let dir = Some(dir);
         // Mimi died mid-ring last time: boost.json holds the old state. The recovery runs before ANY command (boost.rs Ctl): a Boost that waited in the queue then sees the real volume.
@@ -210,9 +216,15 @@ pub fn spawn(dir: &Path, emit: Emit) {
             if !METER.load(Ordering::Relaxed) {
                 continue;
             }
-            // SAFETY: plain COM call on a live meter.
-            let peak = dev.as_ref().and_then(|(m, _)| unsafe { m.GetPeakValue().ok() }).unwrap_or(0.0);
-            let peak = if quiet { 0.0 } else { peak };
+            let peak = match &mut made_up {
+                Some(step) => {
+                    *step = step.wrapping_add(1);
+                    made_up_peak(*step)
+                }
+                // SAFETY: plain COM call on a live meter.
+                None => dev.as_ref().and_then(|(m, _)| unsafe { m.GetPeakValue().ok() }).unwrap_or(0.0),
+            };
+            let peak = if quiet && made_up.is_none() { 0.0 } else { peak };
             let peak = (peak * 100.0).round() / 100.0;
             // Send only real changes; silence costs nothing after the first 0.
             if (peak - last).abs() >= 0.02 || (peak == 0.0 && last != 0.0) {

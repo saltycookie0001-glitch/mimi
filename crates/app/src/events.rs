@@ -23,6 +23,8 @@ pub enum Ev {
     Quit,
     /// One composed frame passed (the frame clock).
     Tick,
+    /// The level bars take their next step (20 a second while a song shows).
+    Level,
     /// The panel window is on screen with its first frame.
     PanelDrawn,
     Back,

@@ -95,7 +95,7 @@ fn now_ms() -> i64 {
 
 /// The core's alarm thread and the volume thread behind it, in this app's own data folder. Audio first (HOST-DUTIES).
 fn start(backend: &Backend) {
-    // Nothing here shows the sound level: the volume thread may sleep.
+    // The volume thread may sleep until the level bars ask for the sound level (island/strip.rs).
     audio::meter(false);
     audio::spawn(&backend.dir, backend.emit.clone());
     alarms::spawn(&backend.dir, &backend.emit);

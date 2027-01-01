@@ -79,8 +79,9 @@ impl Backend {
         // Before anything of the core can look for a login. A made-up run gets names that hold nothing.
         mimi_core::ask::cred::set_calendar_space(if crate::panels::meeting::is_fake() { "mimi-test." } else { CALENDAR_SPACE });
         let emit: Emit = Arc::new(|name, value| {
-            // The speaker level (up to 30 a second): the native pet does not dance yet.
+            // The speaker level (up to 30 a second) wakes nothing: the bars' own clock reads the last one.
             if name == "level" {
+                crate::pet::bars::hear(value.as_f64().unwrap_or(0.0) as f32);
                 return;
             }
             let name = name.to_owned();

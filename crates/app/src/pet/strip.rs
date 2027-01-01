@@ -1,6 +1,7 @@
 //! The words, chips and bar of a strip on the pet's body (mimi-1.2 strip.css). Logical px of a 324 x 44 body.
 //! A fault here (an error or a panic) turns the strips off and nothing else: a ring must never wait for a strip.
 
+use super::bars::Heights;
 use super::shapes::{pt, rect};
 use crate::font::Fonts;
 use crate::strip::{COVER_PX, View, widest_left};
@@ -23,8 +24,8 @@ const COVER: (f32, f32, f32) = (66.0, 5.0, 22.0);
 const TITLE_X: f32 = 96.0;
 const TITLE_W: f32 = 96.0;
 const BARS_X: f32 = 200.0;
-/// The five still level bars.
-const BARS: [f32; 5] = [9.0, 16.0, 12.0, 18.0, 7.0];
+/// All that the five level bars can reach, on the 324 px body (x, y, w, h).
+pub const BARS_AREA: (f32, f32, f32, f32) = ((W - MUSIC_W) / 2.0 + BARS_X, 7.0, 23.0, 18.0);
 /// The text column: from, width (the face plate starts at 131).
 const TEXT_X: f32 = 12.0;
 const TEXT_W: f32 = 111.0;
@@ -132,15 +133,27 @@ pub fn mend() {
 /// Everything of the strip but the face. The transform of `rt` is at the body's left top corner. No layer and no clip
 /// is pushed: a fault leaves the target as it was.
 pub fn draw(rt: &ID2D1RenderTarget, factory: &ID2D1Factory, theme: &Theme, alpha: f32) {
-    paint(rt, factory, theme, alpha, false);
+    paint(rt, factory, theme, alpha, Part::Words);
 }
 
 /// The digits of the LED window alone, over a picture that `draw` made (`tick_area`).
 pub fn draw_tick(rt: &ID2D1RenderTarget, factory: &ID2D1Factory, theme: &Theme) {
-    paint(rt, factory, theme, 1.0, true);
+    paint(rt, factory, theme, 1.0, Part::Tick);
 }
 
-fn paint(rt: &ID2D1RenderTarget, factory: &ID2D1Factory, theme: &Theme, alpha: f32, tick: bool) {
+/// The level bars of the music strip, over a picture that `draw` made (`BARS_AREA`). Other strips have none.
+pub fn draw_bars(rt: &ID2D1RenderTarget, factory: &ID2D1Factory, theme: &Theme, alpha: f32, heights: Heights) {
+    paint(rt, factory, theme, alpha, Part::Bars(heights));
+}
+
+enum Part {
+    /// All but the level bars.
+    Words,
+    Tick,
+    Bars(Heights),
+}
+
+fn paint(rt: &ID2D1RenderTarget, factory: &ID2D1Factory, theme: &Theme, alpha: f32, part: Part) {
     if broken() || alpha <= 0.0 {
         return;
     }
@@ -156,8 +169,10 @@ fn paint(rt: &ID2D1RenderTarget, factory: &ID2D1Factory, theme: &Theme, alpha: f
                     None => text.insert(Text::new()?),
                 };
                 let paint = Paint { rt, factory, theme, text, lang: s.lang, alpha };
-                match view {
-                    View::Timer { left, .. } if tick => paint.led(left, true),
+                match (view, &part) {
+                    (View::Timer { left, .. }, Part::Tick) => paint.led(left, true),
+                    (View::Music { .. }, Part::Bars(heights)) => paint.bars(*heights),
+                    (_, Part::Bars(_)) => Ok(()),
                     _ => paint.view(view),
                 }
             })
@@ -331,7 +346,7 @@ impl Paint<'_> {
         self.put(&digits(seconds)?, x + 4.0 + front + COLON, 7.0, self.theme.led)
     }
 
-    /// The cover, the title and the bars of the 236 px body, which lies in the middle of the 324 px one.
+    /// The cover and the title of the 236 px body, which lies in the middle of the 324 px one.
     fn music(&self, title: &str, cover: Option<&[u8]>) -> Result<()> {
         let left = (W - MUSIC_W) / 2.0;
         let (x, y, side) = (left + COVER.0, COVER.1, COVER.2);
@@ -347,12 +362,33 @@ impl Paint<'_> {
                     }
                 }
             }
-            None => self.fill(round(x, y, side, side, 6.0), self.theme.clay)?,
+            None => {
+                self.fill(round(x, y, side, side, 6.0), self.theme.clay)?;
+                self.note(x, y)?;
+            }
         }
         let layout = self.text.title(title)?;
-        self.put(&layout, left + TITLE_X, 7.0, self.theme.txt)?;
-        for (i, h) in BARS.into_iter().enumerate() {
-            self.fill(round(left + BARS_X + 5.0 * i as f32, 16.0 - h / 2.0, 3.0, h, 1.5), self.theme.am)?;
+        self.put(&layout, left + TITLE_X, 7.0, self.theme.txt)
+    }
+
+    /// Two joined notes on the square of a song with no cover, whose corner is at (x, y).
+    fn note(&self, x: f32, y: f32) -> Result<()> {
+        let ink = self.theme.am;
+        let brush = self.brush(ink)?;
+        for at in [8.0, 15.0] {
+            self.fill(round(x + at - 3.0, y + 13.5, 5.0, 4.0, 2.0), ink)?;
+            self.fill(round(x + at + 0.5, y + 5.0, 1.5, 10.5, 0.0), ink)?;
+        }
+        // SAFETY: between BeginDraw and EndDraw.
+        unsafe { self.rt.FillRectangle(&rect(x + 8.5, y + 4.5, 8.5, 2.5), &brush) };
+        Ok(())
+    }
+
+    fn bars(&self, heights: Heights) -> Result<()> {
+        let (left, ..) = BARS_AREA;
+        for (i, half) in heights.into_iter().enumerate() {
+            let h = f32::from(half) / 2.0;
+            self.fill(round(left + 5.0 * i as f32, 16.0 - h / 2.0, 3.0, h, 1.5), self.theme.am)?;
         }
         Ok(())
     }

@@ -226,7 +226,7 @@ impl Island {
     fn handle(&mut self, ev: Ev) {
         let now = self.now();
         match &ev {
-            Ev::Mouse | Ev::TestCursor(..) | Ev::Tick | Ev::HoverAway => {}
+            Ev::Mouse | Ev::TestCursor(..) | Ev::Tick | Ev::Level | Ev::HoverAway => {}
             // Payloads, typed text and picked colours stay out of the log.
             Ev::Host(Sig::Picked(_) | Sig::Copied(..)) => note!("event pick"),
             Ev::Core(name, _) => note!("event core {name}"),
@@ -394,6 +394,7 @@ impl Island {
                 self.fill();
             }
             Ev::Tick => self.ticked = true,
+            Ev::Level => self.bars_step(),
             Ev::PanelDrawn => self.panel_ready(),
             Ev::Theme(theme) if theme < THEMES.len() => {
                 self.set_theme(theme);
