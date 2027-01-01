@@ -1,7 +1,7 @@
 // The focus timer (mimi-1.2: the chip of the menu and the Focus rows of Settings, focus.ts, focus.css), 470 x 324.
 import { K, Chip, Trace } from "../shared/controls.slint";
 import { Fonts } from "../shared/fonts.slint";
-import { Header } from "../shared/header.slint";
+import { SectionRow } from "../shared/sections.slint";
 import { Reveal } from "../shared/reveal.slint";
 import { Depth } from "../shared/skin.slint";
 import { FocusWords } from "focus.words.slint";
@@ -87,33 +87,7 @@ export component Focus inherits FocusScope {
         triggered => { FocusData.tick(); }
     }
 
-    Header { x: 0; y: 0; title: FocusWords.strip-focus; }
-    if FocusData.unsaved: Rectangle {
-        x: 470px - 16px - self.width;
-        y: 12px;
-        width: min(166px, failed.preferred-width + 24px);
-        height: 32px;
-        border-radius: 16px;
-        border-width: 1.5px;
-        border-color: K.bad;
-        background: K.clay;
-        accessible-role: text;
-        accessible-label: FocusWords.focus-save-failed;
-        failed := Text {
-            x: 12px;
-            width: parent.width - 24px;
-            height: 100%;
-            vertical-alignment: center;
-            text: FocusWords.focus-save-failed;
-            font-size: 11px;
-            font-weight: 700;
-            color: K.txt;
-            wrap: word-wrap;
-            overflow: elide;
-            accessible-role: none;
-        }
-    }
-
+    SectionRow { x: 0; y: 0; section: "focus"; }
     // The clock.
     Card {
         opacity: Reveal.at(1);
@@ -151,6 +125,7 @@ export component Focus inherits FocusScope {
             horizontal-alignment: center;
             wrap: word-wrap;
             overflow: elide;
+            visible: !FocusData.unsaved;
             text: FocusData.running ? FocusWords.focus-running : FocusWords.focus-ready;
             font-family: Fonts.serif;
             font-size: 16px;
@@ -172,6 +147,33 @@ export component Focus inherits FocusScope {
                 border-radius: 5px;
                 background: K.jelly;
             }
+        }
+    }
+
+    // Over the clock card, in the place of its message.
+    if FocusData.unsaved: Rectangle {
+        x: 224px;
+        y: 88px;
+        width: 214px;
+        height: 32px;
+        border-radius: 16px;
+        border-width: 1.5px;
+        border-color: K.bad;
+        background: K.clay;
+        accessible-role: text;
+        accessible-label: FocusWords.focus-save-failed;
+        failed := Text {
+            x: 12px;
+            width: parent.width - 24px;
+            height: 100%;
+            vertical-alignment: center;
+            text: FocusWords.focus-save-failed;
+            font-size: 11px;
+            font-weight: 700;
+            color: K.txt;
+            wrap: word-wrap;
+            overflow: elide;
+            accessible-role: none;
         }
     }
 

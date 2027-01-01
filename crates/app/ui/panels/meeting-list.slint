@@ -1,6 +1,6 @@
 // The meetings of the next 2 days; Join shows only for a link that passes the core's rule.
 import { K, Chip, Nav } from "../shared/controls.slint";
-import { Header } from "../shared/header.slint";
+import { SectionRow } from "../shared/sections.slint";
 import { Fonts } from "../shared/fonts.slint";
 import { Icon } from "../shared/icons.slint";
 import { List } from "../shared/list.slint";
@@ -87,24 +87,7 @@ export component MeetingList inherits Rectangle {
         running: true;
         triggered => { MeetingData.tick(); }
     }
-    Header {
-        x: 0;
-        y: 0;
-        title: MeetingWords.gc-meetings;
-    }
-    Text {
-        x: 290px;
-        y: 16px;
-        width: 164px;
-        height: 24px;
-        horizontal-alignment: right;
-        vertical-alignment: center;
-        text: MeetingData.list-msg;
-        font-size: 11px;
-        font-weight: 700;
-        color: K.am;
-        overflow: elide;
-    }
+    SectionRow { x: 0; y: 0; section: "home"; title: MeetingWords.gc-meetings; back: true; }
     if MeetingData.rows.length > 0: List {
         opacity: Reveal.at(2);
         x: 16px;
@@ -192,5 +175,27 @@ export component MeetingList inherits Rectangle {
         color: K.bad;
         wrap: word-wrap;
         overflow: elide;
+    }
+    // What a Join key did, for 3.5 s: over the foot of the list, clear of that key.
+    if MeetingData.list-msg != "": Rectangle {
+        x: 16px;
+        y: root.height - 44px;
+        width: min(330px, said.preferred-width + 24px);
+        height: 32px;
+        border-radius: 16px;
+        border-width: 1px;
+        border-color: K.am;
+        background: K.clay;
+        said := Text {
+            x: 12px;
+            width: parent.width - 24px;
+            height: 100%;
+            vertical-alignment: center;
+            text: MeetingData.list-msg;
+            font-size: 11px;
+            font-weight: 700;
+            color: K.am;
+            overflow: elide;
+        }
     }
 }
