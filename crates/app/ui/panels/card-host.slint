@@ -5,10 +5,10 @@ import { CardHostWords } from "card-host.words.slint";
 
 export global CardHostData {
     in property <bool> shown;
-    /// Where the card starts in the window.
+    /// Where the card starts in the window: the foot of the open page, or a place on it.
     in property <length> top: 56px;
-    /// Its left edge: further right beside the code of the phone link.
-    in property <length> left: 16px;
+    /// The card lies on the page: the page hides what is under it (the Shelf). Else the page ends where the card starts.
+    in property <bool> over;
     in property <string> id;
     in property <string> text;
     in property <string> more;
@@ -20,11 +20,10 @@ export global CardHostData {
     callback answer(string, int);
 }
 
-/// At x CardHostData.left, y CardHostData.top of the window, over the page.
+/// At x 16, y CardHostData.top of the window.
 export component NoticeCard inherits Rectangle {
-    // A narrow card gives its words one line more.
-    property <length> words: CardHostData.left > 16px ? 68px : 48px;
-    width: 454px - CardHostData.left;
+    property <length> words: 48px;
+    width: 438px;
     height: CardHostData.keys.length > 0 ? self.words + 36px : self.words;
     border-radius: 16px;
     background: K.clay;

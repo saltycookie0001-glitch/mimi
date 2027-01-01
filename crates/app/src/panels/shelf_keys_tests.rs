@@ -82,6 +82,7 @@ impl Rig {
 
     fn card(&self) {
         self.ui.global::<CardHostData>().set_top(118.0);
+        self.ui.global::<CardHostData>().set_over(true);
         self.ui.global::<CardHostData>().set_shown(true);
         update_timers_and_animations();
     }

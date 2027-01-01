@@ -54,7 +54,8 @@ export component PanelWindow inherits Window {
     always-on-top: true;
     background: transparent;
     width: 470px;
-    height: PanelSizes.tallest;
+    // The tallest page, and below it a card with keys (notice.rs).
+    height: PanelSizes.tallest + 96px;
     default-font-family: Fonts.sans;
     default-font-weight: 500;
 
@@ -86,7 +87,7 @@ export component PanelWindow inherits Window {
                 x: -parent.x;
                 y: 0;
                 width: 470px;
-                height: PanelSizes.tallest;
+                height: PanelSizes.tallest + 96px;
                 opacity: Reveal.t < 0 ? 0 : Reveal.fade;
                 // Behind everything: a click on an empty part.
                 TouchArea {
@@ -103,36 +104,32 @@ export component PanelWindow inherits Window {
                     clicked => { Act.face-click(); }
                     pointer-event(e) => { Trace.pointer("face", e.kind); }
                 }
-                Pages {
+                // A card at the foot: the page ends where it starts, as it does without a card.
+                Rectangle {
                     x: 0;
                     y: 0;
                     width: 470px;
-                    height: PanelSizes.tallest;
-                    page: root.page;
-                    kept: root.kept;
+                    height: CardHostData.shown && !CardHostData.over ? CardHostData.top : PanelSizes.tallest;
+                    clip: true;
+                    Pages {
+                        x: 0;
+                        y: 0;
+                        width: 470px;
+                        height: PanelSizes.tallest;
+                        page: root.page;
+                        kept: root.kept;
+                    }
                 }
                 if CardHostData.shown: Rectangle {
-                    x: CardHostData.left - 16px;
-                    y: CardHostData.top - 6px;
-                    width: 486px - CardHostData.left;
-                    // The cut around the body keeps the fade off its rounded foot.
-                    height: card.height + 46px;
-                    // No half line of the panel shows around the card: its ground, then a fade below it.
-                    Rectangle {
-                        y: 0;
-                        height: card.height + 18px;
-                        background: K.ink;
-                        // What it hides takes no click.
-                        TouchArea { }
-                    }
-                    Rectangle {
-                        y: card.height + 18px;
-                        height: 28px;
-                        background: @linear-gradient(180deg, K.ink 0%, K.ink.with-alpha(0) 100%);
-                    }
+                    x: 0;
+                    y: CardHostData.top;
+                    width: 470px;
+                    height: card.height + 12px;
+                    // A near miss beside the card does not close Mimi.
+                    TouchArea { }
                     card := NoticeCard {
                         x: 16px;
-                        y: 6px;
+                        y: 0;
                     }
                 }
             }

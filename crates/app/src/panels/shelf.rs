@@ -6,7 +6,7 @@ use crate::backend::Backend;
 use crate::events::{self, Ev};
 use crate::host::Sig;
 use crate::log::note;
-use crate::{PanelWindow, ShelfData, ShelfNote, ShelfPic, notice};
+use crate::{PanelWindow, ShelfData, ShelfNote, ShelfPic};
 use serde_json::Value;
 use slint::{ComponentHandle, Image, Model, ModelRc, SharedString, Timer, TimerMode, VecModel};
 use std::cell::{Cell, RefCell};
@@ -348,15 +348,15 @@ fn dragged(d: mimi_shell::drop::Drag) {
     DROP_END.with(|t| t.start(TimerMode::SingleShot, Duration::from_secs(3), || job(|_| with(|s| s.drop_on = false))));
 }
 
-/// Where a card goes on this page: under the note field and its line. The phone link has no field there.
-pub fn card_top(keys: bool) -> f32 {
+/// Where a card lies on this page: under the note field and its line. None, the foot of the page: the phone link.
+pub fn card_top(keys: bool) -> Option<f32> {
     with(|s| match () {
-        _ if s.beam.is_some() => notice::TOP,
+        _ if s.beam.is_some() => None,
         // No pictures: under the note field, the notes go on below it.
-        _ if counts(s).0 == 0 => 118.0,
+        _ if counts(s).0 == 0 => Some(118.0),
         // The picture row is hidden whole: the card stands in the middle of its room, above the notes.
-        _ if keys => 128.0,
-        _ => 154.0,
+        _ if keys => Some(128.0),
+        _ => Some(154.0),
     })
 }
 
@@ -611,9 +611,9 @@ mod tests {
     #[test]
     fn a_card_stands_in_the_picture_row_and_above_a_list_of_notes_only() {
         with(|s| s.pics = vec![pic("note", "")]);
-        assert_eq!((card_top(false), card_top(true)), (118.0, 118.0), "a note is no picture");
+        assert_eq!((card_top(false), card_top(true)), (Some(118.0), Some(118.0)), "a note is no picture");
         with(|s| s.pics = vec![pic("note", ""), pic("shot", "a.png")]);
-        assert_eq!((card_top(false), card_top(true)), (154.0, 128.0));
+        assert_eq!((card_top(false), card_top(true)), (Some(154.0), Some(128.0)));
     }
 
     fn pic(kind: &str, file: &str) -> Pic {

@@ -41,9 +41,8 @@ const DRAW_WAIT_SECS: f64 = 0.4;
 
 /// The body of the panel in this row of panels.list, with the height its data asks for.
 fn shape_of(page: usize) -> Shape {
-    let p = &PANELS[page];
-    // No taller than the window, which takes the tallest row. A card over the page may need more than the page.
-    motion::panel(p.w, (p.def.height)().unwrap_or(p.h).max(notice::height()).min(PANELS.iter().fold(0.0, |m, p| p.h.max(m))))
+    // A card may need more than the page.
+    motion::panel(PANELS[page].w, table::page_height(page).max(notice::height()))
 }
 
 /// A panel that cannot be left (a ring) wants to be seen.
