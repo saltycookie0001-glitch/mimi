@@ -12,16 +12,16 @@ fn alarm(at: i64, off: bool) -> Alarm {
 #[test]
 fn the_list_grows_with_its_rows_and_folds_after_two() {
     let many: Vec<Alarm> = (1..=6).map(|i| alarm(i * 1000, false)).collect();
-    assert_eq!(list_height(&[], false, 0), 148.0);
-    assert_eq!(list_height(&many[..1], false, 0), 152.0);
-    assert_eq!(list_height(&many[..3], false, 0), 248.0);
-    assert_eq!(list_height(&many, false, 0), 280.0, "two rows and More");
-    assert_eq!(list_height(&many, true, 1), 364.0, "three rows, More and a warning");
+    assert_eq!(list_height(&[], false, 0), 150.0);
+    assert_eq!(list_height(&many[..1], false, 0), 182.0);
+    assert_eq!(list_height(&many[..3], false, 0), 262.0);
+    assert_eq!(list_height(&many, false, 0), 262.0, "two rows; More shares the New alarm line");
+    assert_eq!(list_height(&many, true, 1), 338.0, "three rows, More and a warning");
     assert_eq!(rows_shown(&many, true), (5, 3));
     // All switched off: no next card, the rows start at the top.
-    assert_eq!(list_height(&[alarm(1, true)], false, 0), 116.0);
+    assert_eq!(list_height(&[alarm(1, true)], false, 0), 150.0);
     let tallest = height_of(&State { expanded: true, ..Default::default() }, View::List, &many);
-    assert_eq!(tallest, 400.0, "the section row, three rows, More and the calendar line");
+    assert_eq!(tallest, 338.0, "three rows, the New alarm line and the calendar line");
     assert!(tallest <= super::super::PANELS[super::super::index(NAME).unwrap()].h, "the tallest fits its row");
     assert_eq!(height_of(&State::default(), View::Ring, &many), 232.0, "the ring has no section row");
 }

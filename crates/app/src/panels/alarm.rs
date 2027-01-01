@@ -147,26 +147,24 @@ fn rows_shown(list: &[Alarm], expanded: bool) -> (usize, usize) {
 
 /// The height of the list view; the places are those of alarm-list.slint. `lines`: the warnings under the rows.
 fn list_height(list: &[Alarm], expanded: bool, lines: usize) -> f32 {
-    let (rest, shown) = rows_shown(list, expanded);
+    let (_, shown) = rows_shown(list, expanded);
     let top = if alarm_text::pick_next(list).is_some() {
-        140
+        134
     } else if list.is_empty() {
-        136
+        102
     } else {
-        56
+        62
     };
-    (top + shown * 48 + if rest > FOLD { 32 } else { 0 } + lines * 36 + 12) as f32
+    // 36: the "+ New alarm" line, with the fold key at its right.
+    (top + shown * 40 + 36 + lines * 36 + 12) as f32
 }
-
-/// The list stands this far down, under the section row (ui/panels/alarm.slint).
-const ROW_H: f32 = 36.0;
 
 fn height_of(s: &State, view: View, list: &[Alarm]) -> f32 {
     let unsaved = alarms::unsaved();
     let warning = if unsaved { 40.0 } else { 0.0 };
     match view {
         // The calendar line (meeting-cal.slint) gives way when three rows and the warning fill the panel.
-        View::List => list_height(list, s.expanded, usize::from(unsaved)) + if unsaved && s.expanded { 0.0 } else { 36.0 } + ROW_H,
+        View::List => list_height(list, s.expanded, usize::from(unsaved)) + if unsaved && s.expanded { 0.0 } else { 36.0 },
         View::Edit => 330.0 + warning,
         View::Ring => 232.0 + warning,
     }
