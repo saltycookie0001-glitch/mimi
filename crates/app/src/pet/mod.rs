@@ -7,6 +7,7 @@ pub mod layered;
 pub mod maths;
 mod shapes;
 pub mod strip;
+pub mod tint;
 
 use crate::motion::Shape;
 pub use draw::{Pose, place};
@@ -217,7 +218,20 @@ impl Pet {
         let strip = if strip::alpha(shape.w, shape.h, shape.face) > 0.0 { self.strip } else { 0 };
         // The small face of a strip wears no hat (mimi-1.2 look.css).
         let hat = if strip == 0 { hat } else { (0, 0.0, 1.0) };
-        Pose { look: (x as f32, y as f32), lid, asleep, squish: (sx, sy), body: (shape.w, shape.h, shape.r), face: shape.face, wear: self.wear, hat, line, strip, perch: Default::default() }
+        Pose {
+            look: (x as f32, y as f32),
+            lid,
+            asleep,
+            squish: (sx, sy),
+            body: (shape.w, shape.h, shape.r),
+            face: shape.face,
+            wear: self.wear,
+            hat,
+            line,
+            strip,
+            perch: Default::default(),
+            tint: Default::default(),
+        }
     }
 
     /// True while a frame clock is needed. A lid moves in few steps: a timer is enough for it.

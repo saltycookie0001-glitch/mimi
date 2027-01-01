@@ -15,6 +15,8 @@ pub struct Theme {
     pub swatch: u32,
     pub ink: u32,
     pub band: u32,
+    /// The wash from the left of the body (pet/tint.rs).
+    pub tint: u32,
     pub clay: u32,
     pub raised: u32,
     pub groove: u32,
@@ -76,7 +78,7 @@ pub struct Theme {
 }
 
 pub const THEMES: [Theme; 8] = [
-    // Near-black body (design board C). The tint from a cover or wallpaper is not part of the theme.
+    // Near-black body (design board C). `tint` shows until a cover or wallpaper gives a colour.
     Theme {
         id: "night",
         name: "Night",
@@ -84,6 +86,7 @@ pub const THEMES: [Theme; 8] = [
         swatch: 0xFF77717D,
         ink: 0xFF0B0A0C,
         band: 0xFF0B0A0C,
+        tint: 0xFF193F41,
         clay: 0xFF1A181C,
         raised: 0xFF28252A,
         groove: 0xFF050406,
@@ -146,6 +149,7 @@ pub const THEMES: [Theme; 8] = [
         swatch: 0xFFB07A5C,
         ink: 0xFF2A1D19,
         band: 0xFF33241F,
+        tint: 0xFF200C06,
         clay: 0xFF3B2A24,
         raised: 0xFF4A352D,
         groove: 0xFF1E1410,
@@ -208,6 +212,7 @@ pub const THEMES: [Theme; 8] = [
         swatch: 0xFF7CE8C3,
         ink: 0xFF10261F,
         band: 0xFF173128,
+        tint: 0xFF08342A,
         clay: 0xFF1D3B31,
         raised: 0xFF294C40,
         groove: 0xFF091A14,
@@ -270,6 +275,7 @@ pub const THEMES: [Theme; 8] = [
         swatch: 0xFF8FB8FF,
         ink: 0xFF17264A,
         band: 0xFF1E3058,
+        tint: 0xFF15306E,
         clay: 0xFF243760,
         raised: 0xFF33497B,
         groove: 0xFF0F1A36,
@@ -332,6 +338,7 @@ pub const THEMES: [Theme; 8] = [
         swatch: 0xFFFF9EC4,
         ink: 0xFF371830,
         band: 0xFF43203B,
+        tint: 0xFF5F1045,
         clay: 0xFF4E2846,
         raised: 0xFF633558,
         groove: 0xFF260F21,
@@ -394,6 +401,7 @@ pub const THEMES: [Theme; 8] = [
         swatch: 0xFFFFC861,
         ink: 0xFFFFD6A5,
         band: 0xFFFFDAB0,
+        tint: 0xFFFFC68F,
         clay: 0xFFFFE7C8,
         raised: 0xFFFFF3E2,
         groove: 0xFFF2BB7C,
@@ -456,6 +464,7 @@ pub const THEMES: [Theme; 8] = [
         swatch: 0xFFC4A8FF,
         ink: 0xFF2A2145,
         band: 0xFF342A53,
+        tint: 0xFF341970,
         clay: 0xFF392F5C,
         raised: 0xFF504377,
         groove: 0xFF1C1531,
@@ -518,6 +527,7 @@ pub const THEMES: [Theme; 8] = [
         swatch: 0xFFF4F1F8,
         ink: 0xFFF3F4FC,
         band: 0xFFF4F5FD,
+        tint: 0xFFFBDDD5,
         clay: 0xFFE9EAF6,
         raised: 0xFFFFFFFF,
         groove: 0xFFDDDAEA,

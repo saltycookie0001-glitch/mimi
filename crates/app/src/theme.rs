@@ -123,6 +123,20 @@ mod tests {
         }
     }
 
+    /// The wash is strongest at its left edge, where it is the colour itself; the sheen and the pill may lie on it.
+    #[test]
+    fn text_reads_on_the_strongest_tint_of_every_theme() {
+        for t in &THEMES {
+            let lit = flat(t.sheen, t.tint);
+            let picked = flat(t.pill, lit);
+            for (what, text, under, least) in [("txt", t.txt, t.tint, 75.0), ("dim", t.dim, t.tint, 60.0), ("lit txt", t.txt, lit, 75.0), ("lit dim", t.dim, lit, 60.0), ("pill", t.txt, picked, 75.0)]
+            {
+                let (ratio, lc) = (contrast(text, under), apca(text, under));
+                assert!(ratio >= 4.5 && lc >= least, "{} {what} on {under:08X}: {ratio:.2} Lc {lc:.1}", t.id);
+            }
+        }
+    }
+
     #[test]
     fn night_is_first_and_the_default() {
         assert_eq!((index("night"), index(""), index("nothing"), index("cocoa")), (0, 0, 0, 1));

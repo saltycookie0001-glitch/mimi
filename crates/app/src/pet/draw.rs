@@ -6,6 +6,7 @@ use super::dress::Pictures;
 use super::maths::LID_STEPS;
 use super::shapes::{Body, Face, Rings, brushes::Brushes, pt, rect};
 use super::strip;
+use super::tint::{Tint, Wash};
 use crate::motion::{CLOSED, Perch};
 use crate::theme::Theme;
 use std::cell::RefCell;
@@ -35,6 +36,7 @@ pub struct Pose {
     pub strip: u32,
     /// The seat of a section row, and the pill on it (motion.rs).
     pub perch: Perch,
+    pub tint: Tint,
 }
 
 /// The face on the body: its centre (x from the middle of the canvas, y from the top) and the `k` and size of the plate
@@ -146,13 +148,14 @@ pub struct Painter {
     body: RefCell<Body>,
     canvas_w: f32,
     pictures: Pictures,
+    wash: Wash,
 }
 
 impl Painter {
     pub fn new(factory: &ID2D1Factory, rt: &ID2D1RenderTarget, canvas_w: f32, scale: f32, theme: &'static Theme) -> Result<Self> {
         let face = Face::new(factory, shade(theme.face_shadow), theme.light)?;
         let body = RefCell::new(Body::new(factory, (CLOSED.w, CLOSED.h, CLOSED.r), shade(theme.body_shadow))?);
-        Ok(Self { factory: factory.clone(), theme, brushes: Brushes::new(rt, theme)?, face, body, canvas_w, pictures: Pictures::new(scale) })
+        Ok(Self { factory: factory.clone(), theme, brushes: Brushes::new(rt, theme)?, face, body, canvas_w, pictures: Pictures::new(scale), wash: Wash::default() })
     }
 
     /// New colours and shadows; the caller draws everything again.
@@ -217,6 +220,7 @@ impl Painter {
             self.rings(rt, &body.shadow, &b.body_shadow);
             rt.FillGeometry(&body.drop, &b.drop, None);
             rt.FillGeometry(&body.body, &b.body, None);
+            self.wash.fill(rt, &body.body, (w, h), pose.tint, (self.theme.tint, self.theme.ink), self.pictures.scale)?;
             b.sheen.SetCenter(pt(0.2 * w, 0.0));
             b.sheen.SetRadiusX(0.7 * w);
             b.sheen.SetRadiusY(0.5 * h.min(96.0));

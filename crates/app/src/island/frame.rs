@@ -34,7 +34,8 @@ impl Island {
             self.pet.keep_awake(now);
         }
         self.pet.scale = self.layout.scale;
-        let pose = Pose { perch: self.slide.at(now), ..self.pet.pose(now, shape) };
+        let mut pose = Pose { perch: self.slide.at(now), ..self.pet.pose(now, shape) };
+        pose.tint.off = super::alarm_on() || mimi_core::alarms::RINGING.load(std::sync::atomic::Ordering::SeqCst);
         let layout = match win::place(self.offset, self.motion.canvas(now)) {
             Ok(l) => l,
             Err(_) => self.layout,

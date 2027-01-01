@@ -334,6 +334,7 @@ mod tests {
                 line: Some(line),
                 strip: revision,
                 perch: Default::default(),
+                tint: Default::default(),
             };
             let mut ticked = surface();
             ticked.present(pose(view("24:38"), 10)).unwrap();
@@ -374,6 +375,7 @@ mod tests {
             line: None,
             strip: revision,
             perch: Default::default(),
+            tint: Default::default(),
         };
         for scale in [1.0f32, 1.25, 1.5, 2.0] {
             let layout = Layout { x: 0, y: 0, w: (374.0 * scale) as i32, h: (60.0 * scale) as i32, scale, canvas_w: 374.0 };
@@ -412,8 +414,20 @@ mod tests {
         let factory: ID2D1Factory = unsafe { D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, None) }.unwrap();
         let window = unsafe { CreateWindowExW(WS_EX_LAYERED, windows::core::w!("STATIC"), windows::core::w!(""), WS_POPUP, 0, 0, 1, 1, None, None, None, None) }.unwrap();
         let seat = |x| Perch { seat: Seat { x, y: 27.5, left: -29.0, top: -15.5, w: 120.0, h: 32.0 }, on: 1.0 };
-        let pose =
-            |perch, look| Pose { look, lid: 0, asleep: false, squish: (1.0, 1.0), body: (470.0, 224.0, 32.0), face: 1.0, wear: Default::default(), hat: (0, 0.0, 1.0), line: None, strip: 0, perch };
+        let pose = |perch, look| Pose {
+            look,
+            lid: 0,
+            asleep: false,
+            squish: (1.0, 1.0),
+            body: (470.0, 224.0, 32.0),
+            face: 1.0,
+            wear: Default::default(),
+            hat: (0, 0.0, 1.0),
+            line: None,
+            strip: 0,
+            perch,
+            tint: Default::default(),
+        };
         for scale in [1.0f32, 1.25, 1.5, 2.0] {
             let layout = Layout { x: 0, y: 0, w: (520.0 * scale) as i32, h: (257.0 * scale) as i32, scale, canvas_w: 520.0 };
             let surface = || Surface::new(&factory, window, layout, &crate::theme::THEMES[0]).unwrap();
@@ -430,6 +444,56 @@ mod tests {
                 before = moved.pixels().0.to_vec();
             }
         }
+        // SAFETY: the window made above.
+        unsafe { DestroyWindow(window) }.unwrap();
+    }
+
+    #[test]
+    fn the_tint_is_baked_once_stays_off_a_ring_and_the_shoulders_lie_outside_the_body() {
+        use windows::Win32::UI::WindowsAndMessaging::{CreateWindowExW, DestroyWindow, WS_EX_LAYERED, WS_POPUP};
+        // SAFETY: a factory used by this thread only, and a layered window that is never shown.
+        let factory: ID2D1Factory = unsafe { D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, None) }.unwrap();
+        let window = unsafe { CreateWindowExW(WS_EX_LAYERED, windows::core::w!("STATIC"), windows::core::w!(""), WS_POPUP, 0, 0, 1, 1, None, None, None, None) }.unwrap();
+        let theme = &crate::theme::THEMES[0];
+        let layout = Layout { x: 0, y: 0, w: 520, h: 257, scale: 1.0, canvas_w: 520.0 };
+        let pose = |h, off| Pose {
+            look: (0.0, 0.0),
+            lid: 0,
+            asleep: false,
+            squish: (1.0, 1.0),
+            body: (400.0, h, 16.0),
+            face: 0.0,
+            wear: Default::default(),
+            hat: (0, 0.0, 1.0),
+            line: None,
+            strip: 0,
+            perch: Default::default(),
+            tint: crate::pet::tint::Tint { off, ..Default::default() },
+        };
+        // (red, green, blue, alpha) of a pixel.
+        let at = |s: &Surface, x: usize, y: usize| {
+            let p = &s.pixels().0[(y * 520 + x) * 4..][..4];
+            [p[2], p[1], p[0], p[3]]
+        };
+        let mut surface = Surface::new(&factory, window, layout, theme).unwrap();
+        surface.present(pose(100.0, false)).unwrap();
+        let (left, right) = (at(&surface, 64, 50), at(&surface, 450, 50));
+        assert!(left[1] > right[1] + 20, "the colour comes from the left: {left:?} {right:?}");
+        // The body spans 60..460: a shoulder lies just outside, in the colour of the edge beside it, and not lower.
+        let shoulder = at(&surface, 59, 0);
+        assert!(shoulder[3] > 200 && shoulder[1].abs_diff(at(&surface, 61, 0)[1]) <= 3, "{shoulder:?}");
+        assert!(at(&surface, 460, 0)[3] > 200 && at(&surface, 53, 0)[3] < 40 && at(&surface, 55, 5)[3] < 40);
+        let baked = crate::pet::tint::bakes();
+        surface.present(pose(101.0, false)).unwrap();
+        let mut second = Surface::new(&factory, window, layout, theme).unwrap();
+        second.present(pose(90.0, false)).unwrap();
+        assert_eq!(crate::pet::tint::bakes(), baked, "nothing changed");
+        surface.present(pose(100.0, true)).unwrap();
+        let (left, right) = (at(&surface, 64, 50), at(&surface, 450, 50));
+        assert!(left[1].abs_diff(right[1]) <= 6, "no tint while ringing: {left:?} {right:?}");
+        // The tucked line has no shoulders.
+        surface.present(pose(7.0, false)).unwrap();
+        assert!(at(&surface, 58, 0)[3] < 40);
         // SAFETY: the window made above.
         unsafe { DestroyWindow(window) }.unwrap();
     }
