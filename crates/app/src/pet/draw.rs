@@ -35,9 +35,25 @@ pub struct Pose {
     pub strip: u32,
 }
 
-/// The face sits in the middle of a closed body: 2 px lower on the 44 px strip.
-pub fn lift(height: f32, face: f32) -> f32 {
-    ((height - CLOSED.h) / 2.0).clamp(0.0, 2.0) * (1.0 - face)
+/// The height of a body on which the closed plate has its full 62 x 30, its centre 20 px down.
+const FULL_H: f32 = 40.0;
+/// The plate of the closed pet against that full size (board C).
+const SMALL: f32 = 0.84;
+
+/// How much of the way from the closed body to a full size plate: 0 closed, 1 from FULL_H up (the strips, the panels).
+fn full(height: f32) -> f32 {
+    ((height - CLOSED.h) / (FULL_H - CLOSED.h)).clamp(0.0, 1.0)
+}
+
+/// The size of the plate and of all on it.
+fn face_size(height: f32) -> f32 {
+    SMALL + (1.0 - SMALL) * full(height)
+}
+
+/// Centre of the face plate, in canvas y: 15.5 on the closed body, 22 on the 44 px strip, 28 on a panel.
+pub fn face_y(height: f32, k: f32) -> f32 {
+    let lift = ((height - FULL_H) / 2.0).clamp(0.0, 2.0) * (1.0 - k);
+    15.5 + 4.5 * full(height) + 8.0 * k + lift
 }
 
 /// The alpha of a theme colour.
@@ -47,7 +63,7 @@ fn shade(argb: u32) -> f64 {
 
 /// How much of the face shows: none on the tucked line, all of it on the closed body and its squash.
 fn face_shown(height: f32) -> f32 {
-    ((height - 14.0) / (CLOSED.h - 6.0 - 14.0)).clamp(0.0, 1.0)
+    ((height - 14.0) / (CLOSED.h - 4.0 - 14.0)).clamp(0.0, 1.0)
 }
 
 /// While the body shrinks to the line: what follows is cut to the body and faded, until this is dropped.
@@ -84,14 +100,9 @@ impl Drop for Fade<'_> {
     }
 }
 
-/// Centre of the face plate, in canvas y.
-fn face_y(k: f32) -> f32 {
-    20.0 + 8.0 * k
-}
-
 /// Half width, top and bottom of the area the eyes can reach.
-pub fn eye_box(k: f32) -> (f32, f32, f32) {
-    let y = face_y(k);
+pub fn eye_box(height: f32, k: f32) -> (f32, f32, f32) {
+    let y = face_y(height, k);
     (24.0 + 9.0 * k, y - 11.0 - 5.0 * k, y + 11.0 + 5.0 * k)
 }
 
@@ -123,7 +134,7 @@ impl Painter {
     /// The squish of the face, from its top centre.
     fn squish(&self, pose: Pose) -> Matrix3x2 {
         let (sx, sy) = pose.squish;
-        let top = face_y(pose.face) + lift(pose.body.1, pose.face) - 15.0 - 5.0 * pose.face;
+        let top = face_y(pose.body.1, pose.face) - (15.0 + 5.0 * pose.face) * face_size(pose.body.1);
         Matrix3x2 { m11: sx, m12: 0.0, m21: 0.0, m22: sy, m31: self.canvas_w / 2.0 * (1.0 - sx), m32: top * (1.0 - sy) }
     }
 
@@ -150,12 +161,13 @@ impl Painter {
         }
     }
 
-    /// The 62 x 30 plate (drawn around (66, 20) of a 132 px body) grows to 84 x 40 around (66, 28).
+    /// The plate is built 62 x 30 around (66, 20). Closed it shows at SMALL of that; on a panel it is 84 x 40.
     fn plate(&self, pose: Pose) -> Matrix3x2 {
         let k = pose.face;
-        let (sx, sy) = (1.0 + k * (84.0 / 62.0 - 1.0), 1.0 + k * (40.0 / 30.0 - 1.0));
-        let plate = Matrix3x2 { m11: sx, m12: 0.0, m21: 0.0, m22: sy, m31: 66.0 * (1.0 - sx), m32: 20.0 * (1.0 - sy) + 8.0 * k + lift(pose.body.1, k) };
-        plate * Matrix3x2::translation(self.canvas_w / 2.0 - 66.0, 0.0) * self.squish(pose)
+        let s = face_size(pose.body.1);
+        let (sx, sy) = (s * (1.0 + k * (84.0 / 62.0 - 1.0)), s * (1.0 + k * (40.0 / 30.0 - 1.0)));
+        let plate = Matrix3x2 { m11: sx, m12: 0.0, m21: 0.0, m22: sy, m31: self.canvas_w / 2.0 - 66.0 * sx, m32: face_y(pose.body.1, k) - 20.0 * sy };
+        plate * self.squish(pose)
     }
 
     /// Everything except the eyes.
@@ -263,12 +275,13 @@ impl Painter {
         // Closed: 10x13 beads 23 apart. Panel: 14x20 beads 36 apart, and a longer look (panels.css --bw, --bh, --cd, --p).
         let shut = f32::from(pose.lid) / f32::from(LID_STEPS);
         // Sleeping eyes sit a little further apart.
-        let half_sep = 11.5 + if pose.asleep { shut } else { 0.0 } + 6.5 * k;
-        let reach = 1.0 + k / 3.0;
-        let size = (1.0 + 0.4 * k, 1.0 + 7.0 / 13.0 * k);
+        let small = face_size(pose.body.1);
+        let half_sep = (11.5 + if pose.asleep { shut } else { 0.0 } + 6.5 * k) * small;
+        let reach = (1.0 + k / 3.0) * small;
+        let size = (small * (1.0 + 0.4 * k), small * (1.0 + 7.0 / 13.0 * k));
         for side in [-1.0, 1.0] {
             let x = self.canvas_w / 2.0 + side * half_sep + pose.look.0 * reach;
-            let y = face_y(k) + lift(pose.body.1, k) + pose.look.1 * reach;
+            let y = face_y(pose.body.1, k) + pose.look.1 * reach;
             // The lid: the eye gets flat and a little wider; a sleeping eye ends as an arc.
             let arc = pose.asleep && pose.lid == LID_STEPS;
             let squash = if arc { (1.0, 1.0) } else { (1.0 + 0.25 * shut, 1.0 - 0.85 * shut) };

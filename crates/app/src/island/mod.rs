@@ -477,7 +477,8 @@ impl Island {
     /// A screen point as the eyes use it: from the face, in logical px.
     fn face_offset(&self, at: (i32, i32), now: f64) -> (f64, f64) {
         let l = self.layout;
-        let face_y = 20.0 + 8.0 * f64::from(self.motion.at(now).face);
+        let shape = self.motion.at(now);
+        let face_y = f64::from(crate::pet::face_y(shape.h, shape.face));
         let dx = f64::from(at.0 - l.x) / f64::from(l.scale) - f64::from(l.canvas_w / 2.0);
         let dy = f64::from(at.1 - l.y) / f64::from(l.scale) - face_y;
         (dx, dy)

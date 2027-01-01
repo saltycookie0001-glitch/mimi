@@ -1,5 +1,5 @@
 //! Direct2D geometries, in logical px. The body is built for its size with (0, 0) at its top left;
-//! the face plate is relative to a 132 px wide body, so it is placed with a transform.
+//! the face plate is built 62 x 30 around (66, 20), and a transform places it.
 
 pub mod brushes;
 

@@ -8,7 +8,7 @@ mod shapes;
 pub mod strip;
 
 use crate::motion::Shape;
-pub use draw::Pose;
+pub use draw::{Pose, face_y};
 use maths::{Blink, Follow, HAT_OFF_SECS, LID_FRAME_SECS, LID_STEPS, NOD_SECS, PUT_ON_SECS, SLEEP_SECS, SQUISH_SECS, WAKE_SECS, hat_drop, hat_off, look, quantise, squash, squish};
 
 /// What Mimi wears from the Kiln. hat: 0 none, 1 beret, 2 sprout, 3 teapot. glaze: 0, 1 celadon, 2 honey.
@@ -328,9 +328,9 @@ mod tests {
         // Half of a round of 25 minutes is left.
         p.set_round(Some((unix_ms() + 750_000, 25)));
         let line = p.pose(0.0, CLOSED).line.unwrap();
-        assert!((65..=66).contains(&line), "{line}");
+        assert!((34..=35).contains(&line), "{line}");
         let wait = p.line(CLOSED.w).unwrap().1;
-        assert!(wait > 0.0 && wait <= 1500.0 / 132.0 + 0.01, "{wait}");
+        assert!(wait > 0.0 && wait <= 1500.0 / 70.0 + 0.01, "{wait}");
         p.no_sleep = false;
         assert!(p.next_change(100.0).is_some(), "a sleeping pet still moves the line");
     }

@@ -124,7 +124,7 @@ fn drivers(args: &args::Args) -> Vec<Timer> {
             300,
             TimerMode::SingleShot,
             Box::new(move || {
-                push(Ev::PetClick(66, 20));
+                push(Ev::PetClick(35, 16));
                 if page != "home" {
                     let page = page.clone();
                     Timer::single_shot(Duration::from_millis(900), move || push(Ev::Open(page)));
@@ -139,7 +139,7 @@ fn drivers(args: &args::Args) -> Vec<Timer> {
             TimerMode::Repeated,
             Box::new(move || {
                 if turns > 0 {
-                    push(if turns % 2 == 0 { Ev::PetClick(66, 20) } else { Ev::Esc(false) });
+                    push(if turns % 2 == 0 { Ev::PetClick(35, 16) } else { Ev::Esc(false) });
                     turns -= 1;
                 }
             }),

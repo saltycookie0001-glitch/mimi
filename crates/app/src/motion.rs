@@ -8,12 +8,12 @@ pub struct Shape {
     pub h: f32,
     /// Radius of the bottom corners.
     pub r: f32,
-    /// 0 = the closed face (62 x 30), 1 = the panel face (84 x 40).
+    /// 0 = the closed face (52 x 25), 1 = the panel face (84 x 40).
     pub face: f32,
 }
 
-/// consts.ts SIZE.
-pub const CLOSED: Shape = Shape { w: 132.0, h: 40.0, r: 20.0, face: 0.0 };
+/// Board C of the approved design.
+pub const CLOSED: Shape = Shape { w: 70.0, h: 32.0, r: 16.0, face: 0.0 };
 
 /// The closed body as a strip: words, the face and a time (strip.css). STRIPS.md.
 pub const STRIP: Shape = Shape { w: crate::pet::strip::W, h: 44.0, r: 22.0, face: 0.0 };
@@ -32,8 +32,8 @@ pub const CLOSED_CANVAS: (f32, f32) = (160.0, 56.0);
 
 /// The window that holds a shape at rest, with room for the shadow.
 pub fn canvas(s: Shape) -> (f32, f32) {
-    // The tucked line lives in the window of the closed pet.
-    if s.w <= CLOSED.w && s.h <= CLOSED.h { CLOSED_CANVAS } else { (s.w + 50.0, (s.h * 1.09 + 12.0).ceil()) }
+    // The tucked line lives in the window of the closed pet, though it is wider than her.
+    if s.w <= CLOSED_CANVAS.0 - 50.0 && s.h <= CLOSED.h { CLOSED_CANVAS } else { (s.w + 50.0, (s.h * 1.09 + 12.0).ceil()) }
 }
 
 /// Spring strength (rad/s) and damping ratio.
@@ -41,7 +41,7 @@ const GROW: (f64, f64) = (20.0, 0.74);
 const SHRINK: (f64, f64) = (20.0, 1.0);
 /// The squash before the pet opens: how long, and by how much (width, height).
 const SQUASH_SECS: f64 = 0.06;
-const SQUASH: (f32, f32) = (8.0, -5.0);
+const SQUASH: (f32, f32) = (8.0, -4.0);
 
 /// One value on its way to `to`, from the distance `d` and the speed `v` at its start.
 #[derive(Clone, Copy)]
@@ -275,7 +275,8 @@ mod tests {
             let mut last = m.at(0.0);
             for (t, s) in frames(&m, 0.0) {
                 assert!((s.h - last.h).abs() < 12.0 && (s.w - last.w).abs() < 14.0, "a jump {from:?} {to:?} at {t}: {last:?} {s:?}");
-                assert!(s.h >= TUCKED.h && s.w >= TUCKED.w && s.r >= TUCKED.r);
+                // The closed body is a little narrower than the line.
+                assert!(s.h >= TUCKED.h && s.w >= TUCKED.w.min(CLOSED.w) && s.r >= TUCKED.r);
                 let (cw, ch) = m.canvas(t);
                 assert!(!m.moving(t) || s.w + 12.0 <= cw && s.h + 8.0 <= ch, "{t} {s:?} in {cw}x{ch}");
                 last = s;
