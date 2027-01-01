@@ -16,8 +16,14 @@ use std::cell::Cell;
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::Graphics::Dwm::{DWMWA_TRANSITIONS_FORCEDISABLED, DwmSetWindowAttribute};
 use windows::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass};
-use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, IsWindow, SetForegroundWindow, WM_MOUSEACTIVATE, WM_NCDESTROY};
+use windows::Win32::UI::WindowsAndMessaging::{
+    GWL_STYLE, GetForegroundWindow, GetWindowLongPtrW, IsWindow, STYLESTRUCT, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SetForegroundWindow, SetWindowLongPtrW,
+    SetWindowPos, WM_MOUSEACTIVATE, WM_NCDESTROY, WM_STYLECHANGING, WS_CAPTION, WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_SYSMENU, WS_THICKFRAME,
+};
 use windows::core::BOOL;
+
+/// winit gives every window a caption and only hides it. Under our window region Windows can paint it over the content.
+const FRAME: u32 = WS_CAPTION.0 | WS_SYSMENU.0 | WS_MINIMIZEBOX.0 | WS_MAXIMIZEBOX.0 | WS_THICKFRAME.0;
 
 /// The window in logical px: as wide as a panel and as tall as the tallest one. Its region is the body.
 pub const WIDTH: f32 = 470.0;
@@ -51,9 +57,20 @@ pub fn drawing(window: HWND) {
         let off = BOOL::from(true);
         // SAFETY: our own window, on its thread; the value lives for the call.
         unsafe {
-            let _ = SetWindowSubclass(window, Some(subclass), 1, 0);
+            frameless(window);
             let _ = DwmSetWindowAttribute(window, DWMWA_TRANSITIONS_FORCEDISABLED, (&raw const off).cast(), size_of::<BOOL>() as u32);
         }
+    }
+}
+
+/// Takes the frame styles off the window and keeps them off: the subclass clears them when winit writes them again.
+fn frameless(window: HWND) {
+    // SAFETY: our own window, on its thread.
+    unsafe {
+        let _ = SetWindowSubclass(window, Some(subclass), 1, 0);
+        let style = GetWindowLongPtrW(window, GWL_STYLE);
+        SetWindowLongPtrW(window, GWL_STYLE, style & !(FRAME as isize));
+        let _ = SetWindowPos(window, None, 0, 0, 0, 0, SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
     }
 }
 
@@ -66,6 +83,9 @@ unsafe extern "system" fn subclass(hwnd: HWND, msg: u32, wparam: WPARAM, lparam:
             if now != hwnd {
                 BEFORE.set(now.0 as isize);
             }
+        }
+        if msg == WM_STYLECHANGING && wparam.0 as i32 == GWL_STYLE.0 {
+            (*(lparam.0 as *mut STYLESTRUCT)).styleNew &= !FRAME;
         }
         if msg == WM_NCDESTROY {
             let _ = RemoveWindowSubclass(hwnd, Some(subclass), 1);
@@ -183,5 +203,41 @@ impl Drop for Panel {
     fn drop(&mut self) {
         let _ = self.ui.hide();
         HWND_NOW.set(0);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use windows::Win32::Foundation::RECT;
+    use windows::Win32::UI::WindowsAndMessaging::{CreateWindowExW, DestroyWindow, GetClientRect, GetWindowRect, WINDOW_EX_STYLE, WS_POPUP};
+    use windows::core::w;
+
+    #[test]
+    fn the_frame_styles_go_and_stay_gone() {
+        let framed = WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_THICKFRAME;
+        // SAFETY: a window of our own that is never shown, with valid out-structures.
+        unsafe {
+            let window = CreateWindowExW(WINDOW_EX_STYLE(0), w!("STATIC"), w!(""), framed, 10, 20, 300, 200, None, None, None, None).unwrap();
+            let style = || GetWindowLongPtrW(window, GWL_STYLE) as u32;
+            let rect = || {
+                let mut r = RECT::default();
+                GetWindowRect(window, &mut r).unwrap();
+                r
+            };
+            let before = rect();
+            assert_eq!(style() & FRAME, FRAME);
+
+            frameless(window);
+            assert_eq!(style() & FRAME, 0);
+            SetWindowLongPtrW(window, GWL_STYLE, framed.0 as isize);
+            assert_eq!(style() & FRAME, 0, "written again");
+
+            let mut client = RECT::default();
+            GetClientRect(window, &mut client).unwrap();
+            assert_eq!(rect(), before);
+            assert_eq!((client.right, client.bottom), (before.right - before.left, before.bottom - before.top));
+            DestroyWindow(window).unwrap();
+        }
     }
 }
