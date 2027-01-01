@@ -166,6 +166,12 @@ impl Away {
     }
 }
 
+/// The open page holds typed text that closing would drop or hide.
+fn typed_on(page: Option<usize>) -> bool {
+    let on = |name| page == table::index(name);
+    (on("today") || on("today-all")) && table::today::unkept() || on("meeting") && table::meeting::typed() || on("alarm") && table::alarm::typed() || on("shelf") && table::shelf::typed()
+}
+
 /// A song plays, also when the strip shows something that ranks above it.
 fn music() -> bool {
     crate::panels::spotify::media_now().is_some_and(|(title, playing, _)| crate::strip::song(&title, playing).is_some())
@@ -238,11 +244,9 @@ impl Island {
     }
 
     fn keeps(&self) -> Keeps {
-        let on = |name| self.page == table::index(name);
-        let typed = (on("today") || on("today-all")) && table::today::unkept() || on("meeting") && table::meeting::typed();
         Keeps {
             typing: self.panel.as_ref().is_some_and(|p| p.ui.global::<Nav>().get_in_field()),
-            unsaved: self.parked.is_some() || self.page.is_some_and(|p| (PANELS[p].def.hold)()) || typed,
+            unsaved: self.parked.is_some() || self.page.is_some_and(|p| (PANELS[p].def.hold)()) || typed_on(self.page),
             pinned: alarm_on() || mimi_core::alarms::RINGING.load(SeqCst),
             button: win::button_held(),
             drag: table::shelf::dragging(),
@@ -433,6 +437,29 @@ mod tests {
             assert_eq!(a.over(true, keeps), Verdict::Wait(why), "still there at the next look");
             assert_eq!(a.over(true, none), Verdict::Close, "{why}");
         }
+    }
+
+    /// The pointer leaves the page of this name: what the panel does.
+    fn leave(name: &str) -> Verdict {
+        left().over(true, Keeps { unsaved: typed_on(table::index(name)), ..Keeps::default() })
+    }
+
+    #[test]
+    fn a_new_alarm_form_keeps_the_alarm_page_open() {
+        table::alarm::test_form(true);
+        assert_eq!(leave("alarm"), Verdict::Wait("unsaved work"));
+        assert_eq!(leave("home"), Verdict::Close, "the form is not on this page");
+        table::alarm::test_form(false);
+        assert_eq!(leave("alarm"), Verdict::Close);
+    }
+
+    #[test]
+    fn an_unsaved_quick_note_keeps_the_shelf_open() {
+        table::shelf::test_draft("milk");
+        assert_eq!(leave("shelf"), Verdict::Wait("unsaved work"));
+        assert_eq!(leave("home"), Verdict::Close, "the note is not on this page");
+        table::shelf::drop_draft();
+        assert_eq!(leave("shelf"), Verdict::Close);
     }
 
     #[test]

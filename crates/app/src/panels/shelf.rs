@@ -142,6 +142,12 @@ pub fn typed() -> bool {
     with(|s| !s.draft.trim().is_empty())
 }
 
+/// A typed quick note, for the tests of island/hover.rs.
+#[cfg(test)]
+pub fn test_draft(line: &str) {
+    with(|s| s.draft = line.into());
+}
+
 /// The phone link is on: a restart would cut a transfer.
 pub fn linked() -> bool {
     with(|s| s.beam.is_some())

@@ -112,6 +112,12 @@ pub fn typed() -> bool {
     STATE.with_borrow(|s| s.draft.is_some() && s.parked.is_none_or(|at| now_ms() - at <= PARKED_MS))
 }
 
+/// A new form, or none, for the tests of island/hover.rs.
+#[cfg(test)]
+pub fn test_form(open: bool) {
+    STATE.with_borrow_mut(|s| (s.draft, s.parked) = (open.then(|| Draft::new(None, Local::now())), None));
+}
+
 pub fn ringing() -> bool {
     alarms::RINGING.load(std::sync::atomic::Ordering::SeqCst)
 }
