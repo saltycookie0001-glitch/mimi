@@ -29,7 +29,7 @@ pub const DEF: Def = Def { start, wire, fill, event, height: || Some(height()), 
 
 const NAME: &str = "alarm";
 /// A form that was left open comes back within this time (mimi-1.2: Ctrl+Alt+T parks it).
-const PARKED_MS: i64 = 10 * 60_000;
+pub(super) const PARKED_MS: i64 = 10 * 60_000;
 /// The list shows 2 rows, "More" 3, then it scrolls.
 const FOLD: usize = 2;
 const ROWS: usize = 3;

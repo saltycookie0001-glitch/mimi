@@ -267,3 +267,40 @@ fn a_typed_title_holds_an_update_until_the_event_is_made() {
     STATE.with_borrow_mut(|s| (s.result, s.title) = (None, "  ".into()));
     assert!(!crate::panels::update::typed());
 }
+
+#[test]
+fn a_typed_event_is_kept_for_10_minutes_after_the_panel_is_left() {
+    let base = NaiveDate::from_ymd_opt(2026, 9, 17).unwrap();
+    let when = Some(When { day: 2, mins: 600 });
+    STATE.with_borrow_mut(|s| (s.title, s.when, s.base, s.length, s.meet, s.named) = ("Team".into(), when, base, 60, false, true));
+    closed_at(1_000);
+    STATE.with_borrow_mut(|s| {
+        assert!(s.unsaved(1_000 + PARKED_MS), "an update waits");
+        s.revive(1_000 + PARKED_MS);
+        assert_eq!((s.title.as_str(), s.when, s.base, s.length, s.meet), ("Team", when, base, 60, false));
+        assert!(!s.named, "the new window gets the text");
+        assert_eq!((s.parked, s.form), (None, 1));
+    });
+
+    closed_at(2_000);
+    STATE.with_borrow_mut(|s| {
+        assert!(!s.unsaved(2_001 + PARKED_MS), "an update does not wait");
+        s.revive(2_001 + PARKED_MS);
+        assert_eq!((s.title.as_str(), s.when, s.length, s.parked), ("", None, 30, None));
+    });
+}
+
+#[test]
+fn a_saved_event_leaves_no_draft() {
+    STATE.with_borrow_mut(|s| (s.title, s.length, s.result) = ("Team".into(), 60, Some((String::new(), None))));
+    closed_at(0);
+    STATE.with_borrow(|s| assert_eq!((s.title.as_str(), s.length, s.parked, s.result.is_some()), ("", 30, None, false)));
+
+    // The answer comes after the panel was left: a failure keeps the form, success drops it.
+    let mut s = State { title: "Team".into(), form: 2, saving: true, parked: Some(0), ..Default::default() };
+    act::reply(&mut s, &serde_json::json!({"op": "create", "tag": 1, "err": "Could not reach Google."}));
+    assert_eq!(s.title, "Team");
+    s.saving = true;
+    act::reply(&mut s, &serde_json::json!({"op": "create", "tag": 1, "data": {"link": "x", "meet": null}}));
+    assert_eq!((s.title.as_str(), s.parked), ("", None));
+}

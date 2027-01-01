@@ -100,6 +100,7 @@ pub(super) fn fill(ui: &PanelWindow, ctx: &Ctx) {
     let w = Words::of(ui, ctx.lang);
     let meetings = mimi_core::meeting::meetings_list();
     STATE.with_borrow_mut(|s| {
+        s.revive(mimi_core::alarms::now_ms());
         if d.get_view() != s.view as i32 {
             d.set_view(s.view as i32);
             // The focused control of the old view is gone: the keys go to the window again.
