@@ -1,4 +1,4 @@
-// The keys, the cover, the seek groove and the rows of the music panel.
+// The keys, the cover, the seek bar and the rows of the music panel.
 import { K, FocusBox, Trace } from "../shared/controls.slint";
 import { Depth } from "../shared/skin.slint";
 import { Reveal } from "../shared/reveal.slint";
@@ -13,8 +13,6 @@ export global MusicIcons {
     out property <string> repeat: "M 5 11 V 9 a 2 2 0 0 1 2 -2 h 11 l -3 -3 M 19 13 v 2 a 2 2 0 0 1 -2 2 H 6 l 3 3";
     out property <string> list: "M 4 6 h 16 M 4 12 h 16 M 4 18 h 10";
     out property <string> moon: "M 20 14.5 A 8 8 0 0 1 9.5 4 A 8 8 0 1 0 20 14.5 Z";
-    out property <string> alarm: "M 4 13 a 8 8 0 1 0 16 0 a 8 8 0 1 0 -16 0 M 12 9 v 4 l 2.5 2 M 5 3 L 2 6 M 19 3 l 3 3";
-    out property <string> convert: "M 4 8 h 13 l -3 -3 M 20 16 H 7 l 3 3";
     out property <string> note: "M 9 18 V 5 l 11 -2 v 13 M 3 18 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 M 14 16 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0";
     out property <string> speaker: "M 4 9.5 v 5 h 4 l 5 4 v -13 l -5 4 Z M 16.5 9 a 4 4 0 0 1 0 6";
     out property <string> disc: "M 3 12 a 9 9 0 1 0 18 0 a 9 9 0 1 0 -18 0 M 9.5 12 a 2.5 2.5 0 1 0 5 0 a 2.5 2.5 0 1 0 -5 0";
@@ -33,7 +31,7 @@ export component Glyph inherits Path {
     fill: root.solid ? root.tint : transparent;
 }
 
-/// A round key: raised clay; main: the amber jelly; on: pressed in with an amber icon.
+/// A round key: bare with a hover ground; main: filled with the main key colour; on: an amber icon on a groove.
 export component MusicKey inherits Rectangle {
     in property <string> label;
     in property <string> icon;
@@ -47,12 +45,9 @@ export component MusicKey inherits Rectangle {
     width: root.size;
     height: root.size;
     border-radius: root.size / 2;
-    background: root.main ? K.jelly : touch.pressed ? K.txt : root.on ? K.groove : touch.has-hover ? K.hover : K.raised;
+    background: root.main ? K.jelly : touch.pressed ? K.txt : root.on ? K.groove : touch.has-hover ? K.hover : transparent;
     border-width: root.main && touch.has-hover && !touch.pressed ? 2px : 0px;
     border-color: K.am-hi;
-    drop-shadow-offset-y: root.on || touch.pressed ? 0px : 2px;
-    drop-shadow-blur: 0px;
-    drop-shadow-color: root.main ? K.jelly-lip : K.lip;
     function fire() {
         Trace.clicked(root.label);
         root.clicked();
@@ -62,7 +57,6 @@ export component MusicKey inherits Rectangle {
     accessible-checkable: root.toggle;
     accessible-checked: root.on;
     accessible-action-default => { root.fire(); }
-    Depth { kind: root.on || touch.pressed ? 1 : root.main ? 2 : 0; radius: root.size / 2; }
     FocusBox {
         name: root.label;
         radius: root.size / 2;
@@ -84,43 +78,30 @@ export component MusicKey inherits Rectangle {
     }
 }
 
-/// The cover on a clay plate, with a warm window when there is no picture.
+/// The cover, with a warm window when there is no picture.
 export component Cover inherits Rectangle {
     in property <image> picture;
     in property <bool> has-picture;
-    in property <length> inset: 6px;
-    border-radius: self.width / 4;
-    background: K.raised;
-    drop-shadow-offset-y: 2px;
-    drop-shadow-blur: 0px;
-    drop-shadow-color: K.lip;
+    border-radius: 12px;
+    background: @linear-gradient(180deg, K.am-hi 0%, K.am 100%);
     accessible-role: none;
-    Depth { radius: root.width / 4; }
-    Rectangle {
-        x: root.inset;
-        y: root.inset;
-        width: root.width - 2 * root.inset;
+    if !root.has-picture: Glyph {
+        x: (root.width - self.width) / 2;
+        y: (root.height - self.height) / 2;
+        width: root.width / 3;
         height: self.width;
-        border-radius: self.width * 0.22;
-        background: @linear-gradient(180deg, K.am-hi 0%, K.am 100%);
-        if !root.has-picture: Glyph {
-            x: (parent.width - self.width) / 2;
-            y: (parent.height - self.height) / 2;
-            width: parent.width / 3;
-            height: self.width;
-            commands: MusicIcons.disc;
-            tint: K.on-accent;
-        }
-        // The corners are cut in the picture itself (media/cover.rs).
-        if root.has-picture: Image {
-            width: parent.width;
-            height: parent.height;
-            source: root.picture;
-        }
+        commands: MusicIcons.disc;
+        tint: K.on-accent;
+    }
+    // The corners are cut in the picture itself (media/cover.rs).
+    if root.has-picture: Image {
+        width: parent.width;
+        height: parent.height;
+        source: root.picture;
     }
 }
 
-/// The groove of the song: click or drag to a time; arrows move 5 s.
+/// The line of the song, 4 px in a 20 px hit area: click or drag to a time; arrows move 5 s.
 export component SeekBar inherits Rectangle {
     in property <float> progress;
     in property <bool> can;
@@ -144,21 +125,21 @@ export component SeekBar inherits Rectangle {
     accessible-action-increment => { root.step(1); }
     accessible-action-decrement => { root.step(-1); }
     Rectangle {
-        y: 4px;
-        height: 12px;
-        border-radius: 6px;
+        y: 8px;
+        height: 4px;
+        border-radius: 2px;
         background: K.groove;
-        Depth { kind: 1; radius: 6px; }
     }
     Rectangle {
-        x: 2px;
-        y: 6px;
-        height: 8px;
-        width: root.can ? max(8px, root.shown * (root.width - 4px)) : 0px;
-        border-radius: 4px;
-        background: K.am;
+        x: 0px;
+        y: 8px;
+        height: 4px;
+        width: root.can ? root.shown * root.width : 0px;
+        border-radius: 2px;
+        background: K.txt;
     }
-    if root.can: FocusBox {
+    box := FocusBox {
+        enabled: root.can;
         name: root.label;
         radius: 8px;
         arrow(d) => {
@@ -166,19 +147,13 @@ export component SeekBar inherits Rectangle {
             true
         }
     }
-    if root.can: Rectangle {
-        x: clamp(root.shown * root.width - 12px, -4px, root.width - 20px);
-        y: -2px;
-        width: 24px;
-        height: 24px;
-        border-radius: 12px;
-        background: K.vknob;
-        border-width: touch.pressed ? 4px : touch.has-hover ? 2px : 0px;
-        border-color: K.am;
-        drop-shadow-offset-y: 2px;
-        drop-shadow-blur: 3px;
-        drop-shadow-color: K.lip;
-        Depth { radius: 12px; }
+    if root.can && (touch.has-hover || root.drag >= 0 || box.has-focus): Rectangle {
+        x: clamp(root.shown * root.width - 6px, 0px, root.width - 12px);
+        y: 4px;
+        width: 12px;
+        height: 12px;
+        border-radius: 6px;
+        background: K.txt;
     }
     touch := TouchArea {
         enabled: root.can;
@@ -350,6 +325,49 @@ export component SourceChip inherits Rectangle {
         font-size: 12px;
         font-weight: 700;
         color: K.txt;
+        overflow: elide;
+        accessible-role: none;
+    }
+    touch := TouchArea {
+        enabled: root.can;
+        mouse-cursor: pointer;
+        clicked => { root.fire(); }
+        pointer-event(e) => { Trace.pointer("source", e.kind); }
+    }
+}
+
+/// The source of the music as small dim text; a key when it is Spotify.
+export component SourceKey inherits Rectangle {
+    in property <string> text;
+    in property <bool> can;
+    callback clicked();
+    width: min(110px, caption.preferred-width + 12px);
+    height: 32px;
+    border-radius: 8px;
+    background: root.can && touch.pressed ? K.tile-press : root.can && touch.has-hover ? K.hover : transparent;
+    opacity: Reveal.at(3);
+    function fire() {
+        Trace.clicked("source");
+        root.clicked();
+    }
+    accessible-role: button;
+    accessible-enabled: root.can;
+    accessible-label: root.text;
+    accessible-action-default => { if root.can { root.fire(); } }
+    if root.can: FocusBox {
+        name: root.text;
+        radius: 8px;
+        activate => { root.fire(); }
+    }
+    caption := Text {
+        x: 6px;
+        width: parent.width - 12px;
+        height: 100%;
+        vertical-alignment: center;
+        text: root.text;
+        font-size: 12px;
+        font-weight: 600;
+        color: K.dim;
         overflow: elide;
         accessible-role: none;
     }

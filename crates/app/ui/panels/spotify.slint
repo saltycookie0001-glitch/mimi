@@ -15,7 +15,7 @@ export component Spotify inherits Rectangle {
     width: 470px;
     height: SpotifyData.tall;
     property <int> view: SpotifyData.view;
-    // Card and Player carry the section row and stand 36 px lower, under it. The setup views have Back.
+    // Card and Player carry the section row over them. The setup views have Back.
     property <bool> sectioned: SpotifyData.view <= 1;
     // The focused control went with its page: keep the keys.
     changed view => { sink.focus(); }
@@ -61,13 +61,13 @@ export component Spotify inherits Rectangle {
         }
         if SpotifyData.view == 0: Card {
             x: 0px;
-            y: 36px;
-            height: parent.height - 36px;
+            y: 0px;
+            height: parent.height;
         }
         if SpotifyData.view == 1: Player {
             x: 0px;
-            y: 36px;
-            height: parent.height - 36px;
+            y: 0px;
+            height: parent.height;
         }
         if SpotifyData.view == 2: Choice {
             x: 0px;

@@ -123,22 +123,21 @@ fn lyric(s: &State, pos: f64) -> (Option<&str>, Option<f64>) {
     (line, next)
 }
 
-// The section row over Card and Player (spotify.slint).
-const ROW: f32 = 36.0;
-const NAP: f32 = 100.0;
+// Card and Player count from the top of the panel, with the section row.
+const NAP: f32 = 110.0;
 // The host cuts 10 px off the bottom of a panel (rounded corners): every page keeps that much room under its last row.
-const CARD: f32 = 228.0;
-const LYRIC: f32 = 32.0;
-const PLAYER: f32 = 200.0;
+const CARD: f32 = 218.0;
+const LYRIC: f32 = 24.0;
+const PLAYER: f32 = 218.0;
 const LIST: f32 = 114.0;
 const STEPS: f32 = 272.0;
 
 fn tall(s: &State) -> f32 {
     let list = if s.list_open && has_extras(s) { LIST } else { 0.0 };
     match s.view {
-        View::Card if s.media.is_none() => ROW + NAP,
-        View::Card => ROW + CARD + list + if lyric(s, now_position(s).0).0.is_some() { LYRIC } else { 0.0 },
-        View::Player => ROW + PLAYER + list,
+        View::Card if s.media.is_none() => NAP,
+        View::Card => CARD + list + if lyric(s, now_position(s).0).0.is_some() { LYRIC } else { 0.0 },
+        View::Player => PLAYER + list,
         // Two or three ways, and a line under them.
         View::Choice => (if s.media.is_some() { 240.0 } else { 180.0 }) + (if s.say.is_some() { 36.0 } else { 0.0 }),
         View::Wait => 124.0 + if s.say.is_some() { 36.0 } else { 0.0 },
@@ -188,7 +187,7 @@ fn put(ui: &PanelWindow, ctx: &Ctx, s: &mut State) {
         let artist = media.map(|m| SharedString::from(&m.artist)).unwrap_or_default();
         let sub = if artist.is_empty() { name.clone().unwrap_or_default() } else { artist };
         let spotify = state::is_spotify_app(media);
-        // "12 up next" on the card's list key, only with real data: the chip beside the face has no room for it.
+        // "12 up next" names the queue key, only with real data.
         let count = (spotify && s.connected && s.queued > 0).then(|| w.with(W::QueueN, "{n}", &s.queued.to_string()));
         d.set_queue_count(count.unwrap_or_default());
         d.set_source(name.unwrap_or_else(|| w.get(W::Music)));

@@ -122,6 +122,8 @@ pub(super) fn toggle_list(s: &mut State) {
 }
 
 pub(super) fn pick_tab(s: &mut State, tab: usize) {
+    // The key of a list opens it.
+    s.list_open = true;
     s.tab = tab;
     load_tab(s);
 }
