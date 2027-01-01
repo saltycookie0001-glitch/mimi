@@ -12,7 +12,7 @@ pub const ALARM_RED: u32 = 0xFFFF4B2E;
 const SPOTIFY: u32 = 0xFF1ED760;
 const SPOTIFY_INK: u32 = 0xFF191414;
 
-/// The theme of this id; Cocoa (the first) for an unknown one.
+/// The theme of this id; the default (the first) for no choice or an unknown one.
 pub fn index(id: &str) -> usize {
     THEMES.iter().position(|t| t.id == id).unwrap_or(0)
 }
@@ -112,8 +112,56 @@ mod tests {
     }
 
     #[test]
-    fn cocoa_is_first_and_the_default() {
-        assert_eq!((index("cocoa"), index("amber"), index("nothing")), (0, 4, 0));
+    fn night_is_first_and_the_default() {
+        assert_eq!((index("night"), index(""), index("nothing"), index("cocoa")), (0, 0, 0, 1));
+        assert_eq!(THEMES[0].id, "night");
+    }
+
+    /// APCA 0.0.98G: the lightness contrast (Lc) of text on an opaque background, as a positive number.
+    fn apca(text: u32, under: u32) -> f64 {
+        let y = |argb: u32| {
+            let channel = |shift: u32| (f64::from((argb >> shift) & 0xFF) / 255.0).powf(2.4);
+            let y = 0.212_672_9 * channel(16) + 0.715_152_2 * channel(8) + 0.072_175 * channel(0);
+            if y < 0.022 { y + (0.022 - y).powf(1.414) } else { y }
+        };
+        let (text, under) = (y(text), y(under));
+        let raw = if under > text { (under.powf(0.56) - text.powf(0.57)) * 1.14 } else { (under.powf(0.65) - text.powf(0.62)) * 1.14 };
+        if raw.abs() < 0.1 { 0.0 } else { (raw.abs() - 0.027) * 100.0 }
+    }
+
+    /// A see-through colour over an opaque one.
+    fn flat(over: u32, under: u32) -> u32 {
+        let a = over >> 24;
+        [16, 8, 0].iter().fold(0xFF00_0000, |out, s| out | ((((over >> s) & 0xFF) * a + ((under >> s) & 0xFF) * (255 - a)) / 255) << s)
+    }
+
+    #[test]
+    fn the_default_theme_passes_wcag_and_apca() {
+        // The reference values of APCA: black on white and white on black.
+        assert!((apca(0xFF00_0000, 0xFFFF_FFFF) - 106.0).abs() < 0.1 && (apca(0xFFFF_FFFF, 0xFF00_0000) - 107.9).abs() < 0.1);
+        let t = &THEMES[0];
+        let fields = [flat(t.fill, t.clay), flat(t.fill_hi, t.clay)];
+        let backs = [t.ink, t.clay, t.raised, t.groove, t.tile_hi, t.tile_hover, t.tile_press, t.hover, fields[0], fields[1]];
+        // (text, its backgrounds, least APCA Lc). Every pair also needs the WCAG 4.5:1 of small text.
+        let pairs: [(&str, u32, &[u32], f64); 11] = [
+            ("txt", t.txt, &backs, 75.0),
+            ("on accent", t.on_accent, &[t.jelly_hi, t.jelly_lo, t.sel_hi], 75.0),
+            ("dim", t.dim, &backs, 60.0),
+            ("am", t.am, &backs, 60.0),
+            ("bad", t.bad, &[t.ink, t.clay, t.raised, t.groove], 60.0),
+            ("jelly_hi", t.jelly_hi, &[t.on_accent], 75.0),
+            ("led", t.led, &[t.win], 75.0),
+            ("ink on txt", t.ink, &[t.txt], 75.0),
+            ("ink on am", t.ink, &[t.am], 60.0),
+            ("ink on bad", t.ink, &[t.bad], 60.0),
+            ("clay on bad", t.clay, &[t.bad], 60.0),
+        ];
+        for (what, text, unders, least) in pairs {
+            for &under in unders {
+                let (ratio, lc) = (contrast(text, under), apca(text, under));
+                assert!(ratio >= 4.5 && lc >= least, "{what} on {under:08X}: {ratio:.2} Lc {lc:.1}");
+            }
+        }
     }
 
     /// Hex colours of a Slint file that are not black shading.

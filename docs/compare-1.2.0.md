@@ -41,7 +41,7 @@ Counts (42 rows): PARTLY 11, MISSING 22, UNEXPLAINED 6, INTENTIONAL 3.
 | Notices | First-start tour and Show again | MISSING | O src/tour.ts:37 | N app/ui/panels/settings-accounts.slint:77 (hidden) | New users get no tips | M |
 | Notices | What's new after update (only when UPDATES is set) | PARTLY | O src/whatsnew.ts:6 | N app/src/panels/update.rs:151 | Off in trial; not verified in a real update | S |
 | Settings | Eye colour (6 swatches) | MISSING | O src/eyecolor.ts:22 | N shell/src/prefs.rs:24 read, no setting | Chosen eye colour is lost | S |
-| Settings | Mimi colour, 7 themes | INTENTIONAL | O none | N app/ui/panels/settings.slint:241 (owner: colour setting) | New | S |
+| Settings | Mimi colour, 7 themes of 1.2.0 plus Night (the new default) | INTENTIONAL | O none | N app/ui/panels/settings.slint:241 (owner: colour setting) | New | S |
 | Settings | Weather: Use my location | MISSING | O src/weather-settings.ts:68 | N app/ui/panels/settings-accounts.slint:48 | Must type the city | S |
 | Settings | Weather unit: F for US, LR, MM; Rust always C | PARTLY | O src/weather-util.ts:51 | N app/src/panels/settings.rs:208 | Wrong unit for US users; saved unit not imported (not verified) | S |
 | Settings | Weather search messages (searching, none found, error) | PARTLY | O src/weather-settings.ts:37 | N app/src/panels/settings.rs:191-201 sends only the list | Empty list gives no reason (slint text not verified) | S |

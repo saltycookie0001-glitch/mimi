@@ -6,7 +6,7 @@ This branch is a rewrite of Mimi in native Rust: Direct2D for the closed pet, [S
 
 ## Current state
 
-- Works from code and tests: eyes (follow, blink, sleep, window glance), tuck away, alarms and ring, Today and tasks, focus, Kiln, meeting and calendar link, shelf, file converter, system, music and Spotify, settings, colour picker, strips on closed Mimi (alarm countdown, focus timer, volume), 7 colour themes, EN/RU/AZ.
+- Works from code and tests: eyes (follow, blink, sleep, window glance), tuck away, alarms and ring, Today and tasks, focus, Kiln, meeting and calendar link, shelf, file converter, system, music and Spotify, settings, colour picker, strips on closed Mimi (alarm countdown, focus timer, volume), 8 colour themes, EN/RU/AZ.
 - Many real clicks, hotkeys, tray, drag, DPI, second monitor, sound, logins and media are **not verified** by hand.
 - Ask Mimi is not connected to the UI. The core module is in `crates/core/src/ask`; the panel is not part of this branch.
 
@@ -100,7 +100,7 @@ bun gen-words.ts
 
 ### Themes
 
-`crates/app/src/themes.rs` is the source of the colour themes: edit it by hand. The first theme is the default for a user with no saved choice; a saved choice is kept by its `id`, so do not change or reuse an id. The tests in `theme.rs` check the text contrast.
+`crates/app/src/themes.rs` is the source of the colour themes: edit it by hand. The first theme (Night) is the default for a user with no saved choice; a saved choice is kept by its `id`, so do not change or reuse an id. The tests in `theme.rs` check the text contrast.
 
 ## Known gaps
 

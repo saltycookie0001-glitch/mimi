@@ -1,7 +1,7 @@
 //! The colour themes of Mimi. Edit this file by hand. Colours are 0xAARRGGBB.
 //!
-//! The first theme is the default. The saved choice is the `id`: do not change or reuse one. `theme.rs` has the
-//! contrast tests.
+//! The first theme is the default for a user with no saved choice. The saved choice is the `id`: do not change or
+//! reuse one. `theme.rs` has the contrast tests.
 
 /// One colour of Mimi: the pet and the panels. Token names of the mockup and of mimi-1.2 tokens.css.
 #[derive(PartialEq, Debug)]
@@ -73,7 +73,69 @@ pub struct Theme {
     pub lamp: u32,
 }
 
-pub const THEMES: [Theme; 7] = [
+pub const THEMES: [Theme; 8] = [
+    // Near-black body (design board C). The tint from a cover or wallpaper is not part of the theme.
+    Theme {
+        id: "night",
+        name: "Night",
+        light: false,
+        swatch: 0xFF77717D,
+        ink: 0xFF0B0A0C,
+        band: 0xFF0B0A0C,
+        clay: 0xFF1A181C,
+        raised: 0xFF28252A,
+        groove: 0xFF050406,
+        lip: 0xFF000000,
+        txt: 0xFFFFF1E2,
+        dim: 0xFFD2C4B8,
+        rim: 0x1FFFF1E2,
+        am: 0xFFFFB020,
+        win: 0xFF000000,
+        led: 0xFFFFF1E2,
+        jelly_hi: 0xFFFBEBDB,
+        jelly_lo: 0xFFF1DAC4,
+        jelly_lip: 0xFF8C6E58,
+        sel_hi: 0xFFF6E3CF,
+        am_hi: 0xFFFFD98E,
+        clay_hi: 0xFF242227,
+        tile_hi: 0xFF28252A,
+        tile_hover: 0xFF242127,
+        tile_press: 0xFF121014,
+        slot_press: 0xFF000000,
+        hover: 0xFF332F35,
+        switch_off: 0xFF2F2B31,
+        knob_off: 0xFFA79C93,
+        knob_on: 0xFF2A1D19,
+        vknob: 0xFFFFB020,
+        sw_ring: 0x66FFF1E2,
+        on_accent: 0xFF2A1D19,
+        fill: 0x14FFF1E2,
+        fill_hi: 0x21FFF1E2,
+        hair: 0x38FFF1E2,
+        hair_soft: 0x1FFFF1E2,
+        slot_dash: 0x52FFF1E2,
+        bad: 0xFFFFA390,
+        alarm_back: 0xFF3D120B,
+        inset_hi: 0x14FFF1E2,
+        inset_shade: 0x47000000,
+        press_shade: 0x80000000,
+        press_hi: 0x0FFFF1E2,
+        hl: 0x0FFFF1E2,
+        sheen: 0x0AFFF1E2,
+        body_lip: 0x47000000,
+        body_shadow: 0x59000000,
+        face: 0xFFFBEBDB,
+        face_lo: 0xFFF1DAC4,
+        face_ring: 0x00000000,
+        face_top: 0xCCFFFFFF,
+        face_edge: 0x47966042,
+        face_drop: 0xFF000000,
+        face_shadow: 0x59000000,
+        cheek: 0xCCFF7060,
+        bead: 0xFF1A0F0B,
+        bead_glow: 0xFF4A3128,
+        lamp: 0xFFFFB020,
+    },
     Theme {
         id: "cocoa",
         name: "Cocoa",

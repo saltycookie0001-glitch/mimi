@@ -365,6 +365,20 @@ mod tests {
     }
 
     #[test]
+    fn a_saved_colour_is_kept_and_no_choice_gives_the_default() {
+        use crate::theme::{THEMES, index};
+        let dir = std::env::temp_dir().join(format!("mimi-colour-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let b = Backend { dir: dir.clone(), local: dir.clone(), emit: Arc::new(|_, _| {}), failed: Cell::new(0) };
+        assert_eq!(THEMES[index(&b.saved_theme())].id, "night");
+        for id in ["cocoa", "white", "night"] {
+            b.save_theme(id);
+            assert_eq!(THEMES[index(&b.saved_theme())].id, id);
+        }
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
     fn the_break_switch_is_off_until_it_is_saved_on() {
         let dir = std::env::temp_dir().join(format!("mimi-breaks-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();

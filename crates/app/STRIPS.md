@@ -18,7 +18,7 @@ The "soon"/"near" cards come first; the strip follows them.
 Alarm strip: the Alarms panel (before any Kiln reward). Timer and volume strip: Home. A drag up tucks.
 
 ## Look
-Theme tokens only, 7 themes, EN/RU/AZ. A long label ends with "...". Fixed slots on the right: no layout jump.
+Theme tokens only, 8 themes, EN/RU/AZ. A long label ends with "...". Fixed slots on the right: no layout jump.
 Eyes stay normal and open (she does not sleep while a strip shows). No digits in or behind the eyes. No worn hat.
 
 ## Differences from 1.2 (on purpose)
