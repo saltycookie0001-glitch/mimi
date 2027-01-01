@@ -13,11 +13,11 @@ use mimi_core::events::{self as core_events, Emit};
 use mimi_core::focus;
 use serde_json::Value;
 use slint::{ComponentHandle, Model, SharedString, Timer, TimerMode};
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
 use std::time::Duration;
 
-pub const DEF: Def = Def { start, wire, fill, event, card, answer, ..Def::NONE };
+pub const DEF: Def = Def { start, wire, fill, event, card, answer, height, ..Def::NONE };
 
 /// The name in panels.list, and the id of the one card.
 const NAME: &str = "focus";
@@ -38,6 +38,8 @@ struct State {
 
 thread_local! {
     static STATE: RefCell<State> = RefCell::default();
+    /// The height that the last fill gave the panel; 0: not filled yet.
+    static TALL: Cell<f32> = const { Cell::new(0.0) };
     static RETRY: Timer = Timer::default();
 }
 
@@ -211,6 +213,10 @@ fn words_of(data: &FocusData) -> Vec<String> {
     data.get_words().iter().map(|w: SharedString| w.into()).collect()
 }
 
+fn height() -> Option<f32> {
+    Some(TALL.get()).filter(|tall| *tall > 0.0)
+}
+
 fn fill(ui: &PanelWindow, ctx: &Ctx) {
     let data = ui.global::<FocusData>();
     let words = words_of(&data);
@@ -231,6 +237,7 @@ fn fill(ui: &PanelWindow, ctx: &Ctx) {
     data.set_has_history(snap.streak > 0 || snap.best > 0);
     data.set_crown(snap.crown);
     data.set_unsaved(STATE.with_borrow(|s| s.round_unsaved || s.length_unsaved));
+    TALL.set(data.get_tall());
 }
 
 fn streak_of(words: &[String], lang: i32, snap: &Snap) -> String {

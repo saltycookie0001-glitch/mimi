@@ -5,7 +5,7 @@ export { TodayData }
 
 export component Today inherits Rectangle {
     width: 470px;
-    height: 366px;
+    height: TodayData.tall;
     property <int> want: -1;
     property <length> from-x;
     property <length> from-y;
@@ -14,9 +14,6 @@ export component Today inherits Rectangle {
     property <bool> run: TodayData.phase == 3;
     property <bool> ask: TodayData.phase == 4;
     property <bool> solo: TodayData.solo;
-    property <length> card: root.solo ? 216px : 122px;
-    property <color> on: root.due ? K.on-accent : K.txt;
-    property <color> soft: root.due ? K.on-accent : K.dim;
     function launch(x: length, y: length, title: string) {
         if !Reveal.calm {
             root.from-x = x;
@@ -89,62 +86,50 @@ export component Today inherits Rectangle {
             }
         }
         SectionRow { x: 0; y: 0; page: "today"; }
-        // The one thing.
+        // The list, flat on the body: the one thing first, then the next two.
         Rectangle {
-            x: 16px;
-            y: 56px;
-            width: 438px;
-            height: root.card;
+            x: 0;
+            y: 62px;
+            width: 470px;
+            height: TodayData.list-height;
             opacity: Reveal.at(1);
-            border-radius: 20px;
-            background: root.due ? K.jelly : K.clay;
-            drop-shadow-offset-y: 2px;
-            drop-shadow-blur: 0px;
-            drop-shadow-color: root.due ? K.jelly-lip : K.lip;
             accessible-role: groupbox;
             accessible-label: TodayData.why != "" ? TodayData.why : TodayData.phase == 0 ? TodayWords.today-empty : TodayWords.today-hero;
-            Depth { kind: root.due ? 2 : 0; radius: 20px; }
-            // ---- nothing planned, or all done ----
+            accessible-description: TodayData.why == "" && TodayData.phase == 0 && TodayData.done == 0 ? TodayWords.today-empty2 : "";
             // The file cannot be read: say so, this is not an empty list.
             if TodayData.why != "": Text {
                 x: 16px;
-                width: parent.width - 32px;
+                width: 438px;
                 height: 100%;
                 vertical-alignment: center;
-                horizontal-alignment: center;
                 text: TodayData.why;
                 wrap: word-wrap;
-                font-family: Fonts.serif;
-                font-size: 20px;
-                font-weight: 800;
+                font-size: 14px;
+                font-weight: 700;
                 color: K.bad;
             }
-            if TodayData.phase == 0 && TodayData.done == 0 && TodayData.why == "": VerticalLayout {
-                padding: 16px;
-                padding-top: 18px;
-                spacing: 4px;
-                alignment: start;
+            // ---- nothing planned ----
+            if TodayData.phase == 0 && TodayData.done == 0 && TodayData.why == "": Rectangle {
                 Text {
+                    x: 16px;
+                    y: 0;
+                    height: 28px;
+                    vertical-alignment: center;
                     text: TodayWords.today-empty;
                     font-family: Fonts.serif;
-                    font-size: 24px;
+                    font-size: 20px;
                     font-weight: 800;
                     color: K.txt;
                 }
-                Text {
-                    text: TodayWords.today-empty2;
-                    font-size: 12px;
-                    font-weight: 600;
-                    color: K.dim;
-                    wrap: word-wrap;
-                }
-                Rectangle { height: 8px; }
-                for ex[i] in [TodayWords.today-ex1, TodayWords.today-ex2, TodayWords.today-ex3]: HorizontalLayout {
-                    alignment: start;
-                    // The preview bar of a typed line lies where the third one is.
-                    visible: i < 2 || (TodayData.preview == "" && TodayData.problem == "" && TodayData.when == "");
-                    Key {
-                        icon: Paths.plus;
+                // Two in the first line, one in the second; the preview of a typed line lies over the second.
+                HorizontalLayout {
+                    x: 16px;
+                    y: 34px;
+                    width: self.preferred-width;
+                    height: 26px;
+                    spacing: 8px;
+                    for ex[i] in [TodayWords.today-ex1, TodayWords.today-ex2]: Key {
+                        height: 26px;
                         text: ex;
                         note: "example " + i;
                         clicked => {
@@ -153,77 +138,60 @@ export component Today inherits Rectangle {
                         }
                     }
                 }
+                Key {
+                    x: 16px;
+                    y: 64px;
+                    height: 26px;
+                    visible: TodayData.preview == "" && TodayData.problem == "" && TodayData.when == "";
+                    text: TodayWords.today-ex3;
+                    note: "example 2";
+                    clicked => {
+                        TodayData.example(TodayWords.today-ex3);
+                        bar.grab();
+                    }
+                }
             }
-            if TodayData.phase == 0 && TodayData.done > 0: VerticalLayout {
-                alignment: center;
-                spacing: 6px;
+            // ---- all done ----
+            if TodayData.phase == 0 && TodayData.done > 0 && TodayData.why == "": VerticalLayout {
+                padding-left: 16px;
+                padding-right: 16px;
+                alignment: start;
                 Text {
                     text: TodayWords.today-all-done;
-                    horizontal-alignment: center;
                     font-family: Fonts.serif;
-                    font-size: 30px;
+                    font-size: 24px;
                     font-weight: 800;
                     color: K.txt;
                 }
-                Text {
-                    text: TodayWords.today-all-done2;
-                    horizontal-alignment: center;
-                    font-size: 12px;
-                    font-weight: 600;
-                    color: K.dim;
-                }
-                Rectangle { height: 8px; }
-                HorizontalLayout {
-                    alignment: center;
-                    spacing: 6px;
-                    for i in min(TodayData.done, 8): Rectangle {
-                        width: 34px;
-                        height: 22px;
-                        border-radius: 7px;
-                        background: K.jelly;
-                        Rectangle {
-                            x: 6px;
-                            y: 8.5px;
-                            width: 5px;
-                            height: 5px;
-                            border-radius: 2.5px;
-                            background: K.on-accent;
-                        }
-                    }
-                }
-                Text {
-                    text: TodayWords.today-with-mimi-pre + TodayData.done + TodayWords.today-with-mimi-post;
-                    horizontal-alignment: center;
+                for line in [TodayWords.today-all-done2, TodayWords.today-with-mimi-pre + TodayData.done + TodayWords.today-with-mimi-post]: Text {
+                    text: line;
+                    overflow: elide;
                     font-size: 12px;
                     font-weight: 600;
                     color: K.dim;
                 }
             }
             // ---- the one thing ----
-            if TodayData.phase > 0: Rectangle {
+            if TodayData.phase > 0 && TodayData.why == "": Rectangle {
                 // The line above the title.
-                HorizontalLayout {
-                    x: 14px;
-                    y: 8px;
-                    width: parent.width - 28px;
-                    height: 18px;
+                if TodayData.kicker: HorizontalLayout {
+                    x: 50px;
+                    y: 0;
+                    width: 404px;
+                    height: 20px;
                     spacing: 6px;
+                    alignment: start;
                     if root.run: VerticalLayout {
                         alignment: center;
                         Glyph { commands: Paths.flame; tint: K.am; }
                     }
-                    if root.due: VerticalLayout {
-                        alignment: center;
-                        Rectangle { width: 9px; height: 9px; border-radius: 4.5px; background: K.on-accent; }
-                    }
-                    Text {
-                        text: root.run ? TodayWords.today-focus : root.ask ? TodayWords.today-f-up : root.due ? TodayWords.today-due : TodayWords.today-hero;
+                    if root.run || root.due || root.ask: Text {
+                        text: root.run ? TodayWords.today-focus : root.ask ? TodayWords.today-f-up : TodayWords.today-due;
                         vertical-alignment: center;
                         font-size: 12px;
-                        font-weight: root.run || root.due ? 800 : 600;
-                        color: root.run ? K.am : root.soft;
+                        font-weight: 800;
+                        color: K.am;
                     }
-                    Rectangle { horizontal-stretch: 1; }
                     if root.run: Text {
                         text: TodayWords.today-f-kiln-pre + TodayData.focus-minutes + TodayWords.today-f-kiln-post;
                         vertical-alignment: center;
@@ -242,121 +210,114 @@ export component Today inherits Rectangle {
                         font-weight: 800;
                         color: K.am;
                     }
-                    if TodayData.hero.carried && (TodayData.phase < 3): VerticalLayout {
+                    if TodayData.hero.carried && TodayData.phase < 3: VerticalLayout {
                         alignment: center;
-                        Glyph { commands: Paths.carry; tint: root.soft; width: 12px; height: 12px; }
+                        Glyph { commands: Paths.carry; tint: K.dim; width: 12px; height: 12px; }
                     }
-                    if TodayData.hero.carried && (TodayData.phase < 3): Text {
+                    if TodayData.hero.carried && TodayData.phase < 3: Text {
                         text: TodayWords.today-moved;
                         vertical-alignment: center;
                         font-size: 12px;
                         font-weight: 600;
-                        color: root.soft;
-                    }
-                    // A long title leaves no room beside it: the time goes up here.
-                    if title.small: Text {
-                        text: TodayData.hero.time;
-                        vertical-alignment: center;
-                        font-family: Fonts.led;
-                        font-size: 17px;
-                        font-weight: 900;
-                        color: root.due ? K.on-accent : K.am;
-                    }
-                    if title.small && TodayData.hero.left != "": Text {
-                        text: TodayData.hero.left;
-                        vertical-alignment: center;
-                        font-size: 11px;
-                        font-weight: 600;
-                        color: root.soft;
+                        color: K.dim;
                     }
                 }
-                // The title and, beside it, the time or the countdown.
-                title := Rectangle {
-                    property <bool> timed: TodayData.hero.time != "" && !root.run && !root.ask;
-                    property <length> beside: root.run ? 140px : self.timed ? (root.solo ? 148px : 116px) : 0px;
-                    property <length> room: self.width - self.beside;
-                    // 1: one large line beside the time; 2: two lines; 3: small.
-                    property <int> size: root.run ? 2 : one.preferred-width <= self.room ? 1 : two.preferred-width <= self.room * 2 - 48px ? 2 : 3;
-                    out property <bool> small: self.timed && self.size > 1 && !TodayData.hero.editing;
-                    x: 14px;
-                    y: 28px;
-                    width: parent.width - 28px;
-                    // "Is it done?" keeps a gap above its keys.
-                    height: parent.height - 28px - (root.ask ? 50px : 44px);
-                    one := Text { visible: false; text: TodayData.hero.title; font-family: Fonts.serif; font-size: root.solo ? 42px : 30px; font-weight: 800; accessible-role: none; }
-                    two := Text { visible: false; text: TodayData.hero.title; font-family: Fonts.serif; font-size: root.solo ? 28px : 21px; font-weight: 800; accessible-role: none; }
-                    if !TodayData.hero.editing && !root.ask: Text {
-                        x: 0;
-                        width: title.small ? title.width : title.room;
-                        height: 100%;
-                        vertical-alignment: center;
-                        text: TodayData.hero.title;
-                        wrap: word-wrap;
-                        overflow: elide;
-                        font-family: title.size == 3 ? Fonts.sans : Fonts.serif;
-                        font-size: title.size == 1 ? (root.solo ? 42px : 30px) : title.size == 2 ? (root.solo ? 28px : 20px) : (root.solo ? 18px : 14px);
-                        font-weight: title.size == 3 ? 700 : 800;
-                        color: root.on;
-                    }
-                    if root.ask: VerticalLayout {
-                        alignment: center;
-                        Text {
-                            text: TodayWords.today-f-ask;
-                            font-family: Fonts.serif;
-                            font-size: root.solo ? 28px : 21px;
-                            font-weight: 800;
-                            color: K.txt;
+                // The tick, the title and the time or the countdown.
+                Rectangle {
+                    y: TodayData.head;
+                    height: 44px;
+                    // "Is it done?" has its own Done key.
+                    if !TodayData.hero.editing && !root.ask: tick := IconKey {
+                        x: 14px;
+                        y: 6px;
+                        icon: "";
+                        label: TodayWords.today-done;
+                        note: "hero done";
+                        clicked => {
+                            root.launch(48px, 70px, TodayData.hero.title);
+                            TodayData.act("done", TodayData.hero.id);
                         }
-                        Text {
-                            text: TodayData.hero.title;
-                            overflow: elide;
-                            font-size: 13px;
+                        Rectangle {
+                            x: 6px;
+                            y: 6px;
+                            width: 20px;
+                            height: 20px;
+                            border-radius: 7px;
+                            border-width: 2px;
+                            border-color: tick.hovered ? K.am : K.txt;
+                            if tick.hovered: Glyph {
+                                x: 4px;
+                                y: 4px;
+                                width: 12px;
+                                height: 12px;
+                                commands: Paths.check;
+                                tint: K.dim;
+                            }
+                        }
+                    }
+                    if !TodayData.hero.editing: HorizontalLayout {
+                        x: 50px;
+                        width: 404px;
+                        spacing: 10px;
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            alignment: center;
+                            Text {
+                                text: root.ask ? TodayWords.today-f-ask : TodayData.hero.title;
+                                wrap: word-wrap;
+                                overflow: elide;
+                                max-height: 44px;
+                                min-width: 0px;
+                                font-family: Fonts.serif;
+                                font-size: 17px;
+                                font-weight: 800;
+                                color: K.txt;
+                            }
+                            if root.ask: Text {
+                                text: TodayData.hero.title;
+                                overflow: elide;
+                                min-width: 0px;
+                                font-size: 12px;
+                                font-weight: 600;
+                                color: K.dim;
+                            }
+                        }
+                        if TodayData.hero.left != "" && !root.run && !root.ask: Text {
+                            text: TodayData.hero.left;
+                            vertical-alignment: center;
+                            font-size: 11px;
                             font-weight: 600;
                             color: K.dim;
                         }
+                        if TodayData.hero.time != "" && !root.run && !root.ask: Text {
+                            text: TodayData.hero.time;
+                            vertical-alignment: center;
+                            font-family: Fonts.led;
+                            font-size: 22px;
+                            font-weight: 900;
+                            color: root.due || TodayData.hero.left != "" ? K.am : K.dim;
+                        }
+                        if root.run: Text {
+                            text: TodayData.countdown;
+                            vertical-alignment: center;
+                            font-family: Fonts.led;
+                            font-size: 30px;
+                            font-weight: 900;
+                            color: K.am;
+                        }
                     }
                     if TodayData.hero.editing: EditLine {
-                        y: (parent.height - 34px) / 2;
-                        width: parent.width;
+                        x: 50px;
+                        y: 5px;
+                        width: 404px;
                         save => { TodayData.act("save", TodayData.hero.id); }
-                    }
-                    if title.timed && !title.small && !TodayData.hero.editing: VerticalLayout {
-                        x: parent.width - self.width;
-                        width: self.preferred-width;
-                        alignment: center;
-                        Text {
-                            text: TodayData.hero.time;
-                            horizontal-alignment: right;
-                            font-family: Fonts.led;
-                            font-size: root.solo ? 38px : 28px;
-                            font-weight: 900;
-                            color: root.due ? K.on-accent : K.am;
-                        }
-                        if TodayData.hero.left != "": Text {
-                            text: TodayData.hero.left;
-                            horizontal-alignment: right;
-                            font-size: 11px;
-                            font-weight: 600;
-                            color: root.soft;
-                        }
-                    }
-                    if root.run: Text {
-                        x: parent.width - self.width;
-                        width: self.preferred-width;
-                        height: 100%;
-                        vertical-alignment: center;
-                        text: TodayData.countdown;
-                        font-family: Fonts.led;
-                        font-size: 32px;
-                        font-weight: 900;
-                        color: K.am;
                     }
                 }
                 // The keys.
                 HorizontalLayout {
-                    x: 14px;
-                    y: parent.height - 40px;
-                    width: parent.width - 28px;
+                    x: 40px;
+                    y: TodayData.head + 44px;
+                    width: 414px;
                     height: 32px;
                     spacing: 8px;
                     if TodayData.hero.editing: Key {
@@ -364,29 +325,28 @@ export component Today inherits Rectangle {
                         note: "hero save";
                         icon: Paths.check;
                         main: true;
-                        on-due: root.due;
                         clicked => { TodayData.act("save", TodayData.hero.id); }
                     }
                     if TodayData.hero.editing: Key {
                         text: TodayWords.today-cancel;
                         note: "hero cancel";
-                        on-due: root.due;
+                        bare: true;
                         clicked => { TodayData.act("cancel", TodayData.hero.id); }
                     }
-                    if !TodayData.hero.editing: Key {
+                    if !TodayData.hero.editing && root.ask: Key {
                         text: TodayWords.today-done;
                         note: "hero done";
                         icon: Paths.check;
                         main: true;
-                        on-due: root.due;
                         clicked => {
-                            root.launch(30px, 90px, TodayData.hero.title);
+                            root.launch(48px, 70px, TodayData.hero.title);
                             TodayData.act("done", TodayData.hero.id);
                         }
                     }
                     if !TodayData.hero.editing && root.run: Key {
                         text: TodayWords.today-stop;
                         note: "hero stop";
+                        bare: true;
                         icon: Paths.stop;
                         solid: true;
                         clicked => { TodayData.act("stop", TodayData.hero.id); }
@@ -394,27 +354,29 @@ export component Today inherits Rectangle {
                     if !TodayData.hero.editing && root.ask: Key {
                         text: TodayWords.today-notyet;
                         note: "hero notyet";
+                        bare: true;
                         clicked => { TodayData.act("notyet", TodayData.hero.id); }
                     }
                     if !TodayData.hero.editing && TodayData.phase < 3: Key {
                         text: TodayWords.today-focus;
                         note: "hero focus";
+                        bare: true;
                         icon: Paths.play;
                         solid: true;
-                        on-due: root.due;
                         clicked => { TodayData.act("focus", TodayData.hero.id); }
                     }
                     if !TodayData.hero.editing && TodayData.phase == 1: Key {
                         text: TodayWords.today-later;
                         note: "hero later";
+                        bare: true;
                         icon: Paths.carry;
                         clicked => { TodayData.act("later", TodayData.hero.id); }
                     }
                     if !TodayData.hero.editing && root.due: Key {
                         text: TodayWords.today-later10;
                         note: "hero snooze";
+                        bare: true;
                         icon: Paths.clock;
-                        on-due: true;
                         clicked => { TodayData.act("snooze", TodayData.hero.id); }
                     }
                     Rectangle { horizontal-stretch: 1; }
@@ -422,7 +384,6 @@ export component Today inherits Rectangle {
                         icon: Paths.pen;
                         label: TodayWords.today-edit;
                         note: "hero edit";
-                        on-due: root.due;
                         clicked => { TodayData.act("edit", TodayData.hero.id); }
                     }
                     if !TodayData.hero.editing && TodayData.phase < 3: IconKey {
@@ -430,101 +391,57 @@ export component Today inherits Rectangle {
                         label: TodayWords.today-del;
                         note: "hero del";
                         hot: K.bad;
-                        on-due: root.due;
                         clicked => { TodayData.act("del", TodayData.hero.id); }
                     }
                 }
                 if root.run: Rectangle {
-                    x: 20px;
-                    y: parent.height - 4px;
-                    width: (parent.width - 40px) * TodayData.progress;
+                    x: 50px;
+                    y: TodayData.head + 41px;
+                    width: 404px * TodayData.progress;
                     height: 3px;
                     border-radius: 1.5px;
                     background: K.am;
                 }
             }
-        }
-        // Next: two whole rows.
-        if !root.solo && TodayData.rest > 0: Rectangle {
-            x: 16px;
-            y: 180px;
-            width: 438px;
-            height: 92px;
-            opacity: Reveal.at(2);
-            Text {
-                x: 4px;
-                y: 0;
-                height: 24px;
-                vertical-alignment: center;
-                text: TodayWords.today-next-pre + TodayData.rest + TodayWords.today-next-post;
-                font-size: 12px;
-                font-weight: 600;
-                color: K.dim;
-            }
-            if TodayData.rest > 2: Rectangle {
-                x: parent.width - self.width;
-                y: 0;
-                width: more.preferred-width + 20px;
-                height: 24px;
-                border-radius: 12px;
-                background: more-touch.pressed ? K.groove : more-touch.has-hover ? K.fill : transparent;
-                accessible-role: button;
-                accessible-label: more.text;
-                accessible-action-default => { Act.open("today-all"); }
-                FocusBox {
-                    name: "more";
-                    radius: 12px;
-                    activate => { Act.open("today-all"); }
-                }
-                more := Text {
-                    width: 100%;
-                    height: 100%;
-                    horizontal-alignment: center;
-                    vertical-alignment: center;
-                    text: TodayWords.today-more-pre + (TodayData.rest - 2) + TodayWords.today-more-post;
-                    font-size: 12px;
-                    font-weight: 700;
-                    color: K.am;
-                }
-                more-touch := TouchArea {
-                    mouse-cursor: pointer;
-                    clicked => {
-                        Trace.clicked("more");
-                        Act.open("today-all");
+            if !root.solo && TodayData.phase > 0 && TodayData.why == "": Rectangle {
+                for task[i] in TodayData.next: TaskLine {
+                    x: 14px;
+                    y: TodayData.head + 80px + i * 34px;
+                    width: 442px;
+                    task: task;
+                    at: i;
+                    want: root.want;
+                    move(to) => {
+                        root.want = -1;
+                        root.want = clamp(to, 0, TodayData.next.length - 1);
                     }
-                    pointer-event(e) => { Trace.pointer("more", e.kind); }
+                    fly(x, y, t) => { root.launch(x, y, t); }
                 }
-            }
-            for task[i] in TodayData.next: TaskLine {
-                y: 24px + i * 34px;
-                width: parent.width;
-                task: task;
-                at: i;
-                want: root.want;
-                move(to) => {
-                    root.want = -1;
-                    root.want = clamp(to, 0, TodayData.next.length - 1);
-                }
-                fly(x, y, t) => { root.launch(x, y, t); }
             }
         }
         bar := Bar {
-            y: 274px;
+            y: TodayData.tall - 50px;
+            flat: true;
+            tail: end.preferred-width > 0px ? end.preferred-width + 4px : 0px;
         }
-        // Under the input bar: the save mark, and See all or nothing when there is nothing to see.
-        if TodayData.save-failed: SaveMark {
-            x: 16px;
-            y: 332px;
-        }
-        if TodayData.open + TodayData.done > 0: Key {
-            opacity: Reveal.at(1);
+        // At the right end of the input line: the save mark, and See all or nothing when there is nothing to see.
+        end := HorizontalLayout {
             x: 454px - self.width;
-            y: 328px;
-            icon: Paths.list;
-            text: TodayData.open > 0 ? TodayWords.today-see-n-pre + TodayData.open + TodayWords.today-see-n-post : TodayWords.today-see;
-            label: TodayWords.today-see;
-            note: "see all";
-            clicked => { Act.open("today-all"); }
+            y: TodayData.tall - 45px;
+            width: self.preferred-width;
+            height: 32px;
+            spacing: 4px;
+            if TodayData.save-failed: VerticalLayout {
+                alignment: center;
+                SaveMark {}
+            }
+            if TodayData.open + TodayData.done > 0: Key {
+                bare: true;
+                text: TodayData.open > 0 ? TodayWords.today-see-n-pre + TodayData.open + TodayWords.today-see-n-post : TodayWords.today-see;
+                label: TodayWords.today-see;
+                note: "see all";
+                clicked => { Act.open("today-all"); }
+            }
         }
         if root.flying != "": FlyTag {
             from-x: root.from-x;

@@ -21,7 +21,7 @@ mod notice_card;
 #[path = "today_view.rs"]
 mod view;
 
-pub const DEF: Def = Def { start, wire, fill, event, card: notice_card::card, answer: notice_card::answer, closed, ..Def::NONE };
+pub const DEF: Def = Def { start, wire, fill, event, card: notice_card::card, answer: notice_card::answer, closed, height, ..Def::NONE };
 
 thread_local! {
     /// The parser's patterns are built (they take about 25 MB, so only while Today shows).
@@ -38,6 +38,16 @@ fn fill(ui: &crate::PanelWindow, ctx: &super::Ctx) {
         std::thread::spawn(parse::warm);
     }
     view::fill(ui, ctx);
+    TALL.set(ui.global::<crate::TodayData>().get_tall());
+}
+
+thread_local! {
+    /// The height that the last fill gave the main page; 0: not filled yet.
+    static TALL: std::cell::Cell<f32> = const { std::cell::Cell::new(0.0) };
+}
+
+fn height() -> Option<f32> {
+    Some(TALL.get()).filter(|tall| *tall > 0.0)
 }
 
 /// The panel goes away. Not at once: "See all" and back come through here too.

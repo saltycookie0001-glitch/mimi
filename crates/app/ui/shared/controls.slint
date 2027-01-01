@@ -157,11 +157,13 @@ export component RoundKey inherits Rectangle {
     in property <string> label;
     in property <string> icon: "M 15 5 L 8 12 L 15 19";
     in property <length> size: 32px;
+    /// The one strong key of its section: filled with the accent.
+    in property <bool> main;
     callback clicked();
     width: root.size;
     height: root.size;
     border-radius: root.size / 2;
-    background: touch.pressed || root.on ? K.am : touch.has-hover ? K.hover : K.raised;
+    background: touch.pressed || root.on ? K.am : root.main ? (touch.has-hover ? K.key-hover : K.jelly) : touch.has-hover ? K.hover : K.raised;
     function fire() {
         Trace.clicked(root.label);
         root.clicked();
@@ -182,7 +184,7 @@ export component RoundKey inherits Rectangle {
         viewbox-width: 24;
         viewbox-height: 24;
         commands: root.icon;
-        stroke: touch.pressed || root.on ? K.on-accent : K.txt;
+        stroke: touch.pressed || root.on || root.main ? K.on-accent : K.txt;
         // mimi-1.2: 2.2 on the 24 px grid, drawn at 16 px.
         stroke-width: 1.5px;
         fill: transparent;
