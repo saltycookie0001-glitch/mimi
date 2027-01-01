@@ -13,8 +13,8 @@ shelf    470 372 home
 card-host 470 176
 # The window takes the tallest row: spotify, the card with the section row.
 spotify  470 412 home
-convert  470 312 home
-system   470 288 home
+convert  470 136 home
+system   470 224 home
 # After alarm: the calendar reader writes into the alarm store.
 meeting  470 372 home
 update 470 354 home

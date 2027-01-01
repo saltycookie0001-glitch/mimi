@@ -6,7 +6,6 @@ import { K, Chip, RoundKey, FocusBox, Trace } from "../shared/controls.slint";
 import { Icon } from "../shared/icons.slint";
 import { Fonts } from "../shared/fonts.slint";
 import { Reveal } from "../shared/reveal.slint";
-import { Depth } from "../shared/skin.slint";
 import { ConvertWords } from "convert.words.slint";
 
 export struct ConvTile {
@@ -60,18 +59,18 @@ export global ConvertData {
     callback tick();
 }
 
-/// A format (or the wide key that installs the tools).
+/// A format (or the wide key that installs the tools): flat, but for the main one.
 component FormatKey inherits Rectangle {
     in property <string> big;
     in property <string> small;
     in property <bool> enabled: true;
+    in property <bool> main;
     callback clicked();
-    height: 52px;
-    border-radius: 14px;
-    background: touch.pressed ? K.tile-press : touch.has-hover ? K.tile-hover : K.clay;
-    drop-shadow-offset-y: touch.pressed ? 0px : 2px;
-    drop-shadow-blur: 0px;
-    drop-shadow-color: K.lip;
+    height: 44px;
+    border-radius: 12px;
+    background: touch.pressed && root.enabled ? (root.main ? K.key-hover : K.tile-press)
+        : touch.has-hover && root.enabled ? (root.main ? K.key-hover : K.tile-hover)
+        : root.main ? K.jelly : transparent;
     accessible-role: button;
     accessible-label: root.big + ", " + root.small;
     accessible-enabled: root.enabled;
@@ -82,37 +81,33 @@ component FormatKey inherits Rectangle {
             root.clicked();
         }
     }
-    Depth { kind: touch.pressed ? 1 : 0; radius: 14px; }
     FocusBox {
         enabled: root.enabled;
         name: root.big;
-        radius: 14px;
+        radius: 12px;
         activate => { root.fire(); }
     }
-    Rectangle {
-        y: touch.pressed ? 1.5px : 0px;
-        Text {
-            x: 12px; y: 8px;
-            width: parent.width - 20px; height: 20px;
-            vertical-alignment: center;
-            text: root.big;
-            font-size: 14px;
-            font-weight: 800;
-            color: K.txt;
-            overflow: elide;
-            accessible-role: none;
-        }
-        Text {
-            x: 12px; y: 29px;
-            width: parent.width - 20px; height: 15px;
-            vertical-alignment: center;
-            text: root.small;
-            font-size: 11px;
-            font-weight: 600;
-            color: K.dim;
-            overflow: elide;
-            accessible-role: none;
-        }
+    Text {
+        x: 8px; y: 4px;
+        width: parent.width - 16px; height: 20px;
+        vertical-alignment: center;
+        text: root.big;
+        font-size: 14px;
+        font-weight: 800;
+        color: root.main ? K.on-accent : K.txt;
+        overflow: elide;
+        accessible-role: none;
+    }
+    Text {
+        x: 8px; y: 25px;
+        width: parent.width - 16px; height: 15px;
+        vertical-alignment: center;
+        text: root.small;
+        font-size: 11px;
+        font-weight: 600;
+        color: root.main ? K.on-accent : K.dim;
+        overflow: elide;
+        accessible-role: none;
     }
     touch := TouchArea {
         enabled: root.enabled;
@@ -122,7 +117,7 @@ component FormatKey inherits Rectangle {
     }
 }
 
-/// The name of the file on a clay strip, with its type on an LED tag and one line under it.
+/// The name of the file, flat, with its type before it and one line under it.
 component FileCard inherits Rectangle {
     in property <string> line;
     /// Room kept free at the right, for a key.
@@ -131,35 +126,24 @@ component FileCard inherits Rectangle {
     y: 56px;
     width: 438px;
     height: 52px;
-    border-radius: 16px;
-    background: K.clay;
-    drop-shadow-offset-y: 2px;
-    drop-shadow-blur: 0px;
-    drop-shadow-color: K.lip;
     accessible-role: text;
     accessible-label: ConvertData.file + ". " + root.line;
-    Depth { radius: 16px; }
-    Rectangle {
-        x: 8px; y: 8px;
-        width: 52px; height: 36px;
-        border-radius: 10px;
-        background: K.win;
-        Depth { kind: 1; radius: 10px; }
-        Text {
-            width: 100%; height: 100%;
-            horizontal-alignment: center;
-            vertical-alignment: center;
-            text: ConvertData.file-ext;
-            font-size: 11px;
-            font-weight: 800;
-            color: K.led;
-            overflow: elide;
-            accessible-role: none;
-        }
+    Text {
+        x: 0; y: 8px;
+        width: 48px; height: 36px;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        text: ConvertData.file-ext;
+        font-family: Fonts.serif;
+        font-size: 12px;
+        font-weight: 800;
+        color: K.am;
+        overflow: elide;
+        accessible-role: none;
     }
     Text {
-        x: 70px; y: 8px;
-        width: parent.width - 80px - root.tail; height: 18px;
+        x: 58px; y: 8px;
+        width: parent.width - 58px - root.tail; height: 18px;
         vertical-alignment: center;
         text: ConvertData.file;
         font-size: 14px;
@@ -169,8 +153,8 @@ component FileCard inherits Rectangle {
         accessible-role: none;
     }
     Text {
-        x: 70px; y: 28px;
-        width: parent.width - 80px - root.tail; height: 16px;
+        x: 58px; y: 28px;
+        width: parent.width - 58px - root.tail; height: 16px;
         vertical-alignment: center;
         text: root.line;
         font-size: 11px;
@@ -183,7 +167,7 @@ component FileCard inherits Rectangle {
 
 export component Convert inherits Rectangle {
     width: 470px;
-    height: 312px;
+    height: 136px;
     property <int> phase: ConvertData.phase;
     // A state takes its focused key with it: the keys of the panel stay here.
     changed phase => { scope.focus(); }
@@ -208,20 +192,20 @@ export component Convert inherits Rectangle {
         // ---- no file yet: the drop box ----
         if root.phase == 0: Rectangle {
             opacity: Reveal.at(1);
-            x: 16px;
+            x: 8px;
             y: 56px;
-            width: 438px;
-            height: 108px;
-            border-radius: 18px;
-            background: ConvertData.hot ? K.tile-hover : K.groove;
+            width: 454px;
+            height: 72px;
+            border-radius: 16px;
+            // Only a file over Mimi gives it a ground and a line.
+            background: ConvertData.hot ? K.tile-hover : transparent;
             border-width: ConvertData.hot ? 2px : 0px;
             border-color: K.am;
             accessible-role: text;
             accessible-label: ConvertData.hot ? ConvertWords.conv-yum : ConvertWords.conv-drop-hint;
-            Depth { kind: 1; radius: 18px; }
             Icon {
-                x: (parent.width - self.width) / 2;
-                y: 14px;
+                x: 14px;
+                y: (parent.height - self.height) / 2;
                 width: 30px;
                 height: 30px;
                 commands: "M 12 3 v 11 m -4 -4 l 4 4 l 4 -4 M 4 15 v 3 a 3 3 0 0 0 3 3 h 10 a 3 3 0 0 0 3 -3 v -3";
@@ -229,26 +213,25 @@ export component Convert inherits Rectangle {
                 stroke-width: 1.8px;
             }
             Text {
-                y: 50px;
-                width: parent.width; height: 24px;
-                horizontal-alignment: center;
+                x: 58px; y: 10px;
+                width: parent.width - 174px; height: 22px;
                 vertical-alignment: center;
                 text: ConvertData.hot ? ConvertWords.conv-yum : ConvertWords.conv-feed-me;
                 font-family: Fonts.serif;
                 font-size: 18px;
                 font-weight: 800;
                 color: K.txt;
+                overflow: elide;
                 accessible-role: none;
             }
             Text {
-                x: 12px; y: 78px;
-                width: parent.width - 24px; height: 18px;
-                horizontal-alignment: center;
-                vertical-alignment: center;
+                x: 58px; y: 34px;
+                width: parent.width - 174px; height: 32px;
                 text: ConvertData.hot ? ConvertWords.conv-drop-it : ConvertWords.conv-drop-hint;
                 font-size: 12px;
                 font-weight: 600;
                 color: K.dim;
+                wrap: word-wrap;
                 overflow: elide;
                 accessible-role: none;
             }
@@ -265,11 +248,10 @@ export component Convert inherits Rectangle {
             x: 0;
             y: 0;
             width: 470px;
-            height: 312px;
             for t[i] in ConvertData.tiles: FormatKey {
-                x: 16px + mod(i, 3) * 149px;
-                y: 116px + floor(i / 3) * 60px;
-                width: 140px;
+                x: 8px + mod(i, 3) * 152px;
+                y: 112px + floor(i / 3) * 48px;
+                width: 150px;
                 big: t.more ? ConvertWords.conv-more : t.big;
                 small: t.why >= 0 ? ConvertData.whys[t.why] : t.small;
                 clicked => { ConvertData.act(t.more ? "more" : "pick", t.key); }
@@ -280,6 +262,7 @@ export component Convert inherits Rectangle {
             x: 16px;
             y: 116px;
             width: 438px;
+            main: true;
             enabled: !ConvertData.installing;
             big: ConvertData.installing ? ConvertWords.conv-installing : ConvertWords.conv-install;
             small: ConvertData.install-note;
@@ -294,28 +277,36 @@ export component Convert inherits Rectangle {
         if root.phase == 3: Rectangle {
             opacity: Reveal.at(2);
             x: 16px;
-            y: 116px;
+            y: 112px;
             width: 438px;
-            height: 32px;
-            // The time on an LED screen, like the CPU figure of System.
+            height: 42px;
+            // The converters give no percentage: a piece of the bar runs along it.
             Rectangle {
-                width: 76px; height: 32px;
-                border-radius: 10px;
-                background: K.win;
-                Depth { kind: 1; radius: 10px; }
-                Text {
-                    width: 100%; height: 100%;
-                    horizontal-alignment: center;
-                    vertical-alignment: center;
-                    text: ConvertData.elapsed;
-                    font-family: Fonts.led;
-                    font-size: 20px;
-                    font-weight: 900;
-                    color: K.led;
+                y: 0;
+                height: 4px;
+                border-radius: 2px;
+                background: K.groove;
+                clip: true;
+                Rectangle {
+                    x: Reveal.calm ? 0 : (parent.width + self.width) * (mod(animation-tick(), 1400ms) / 1400ms) - self.width;
+                    width: parent.width / 4;
+                    border-radius: 2px;
+                    background: K.jelly;
                 }
+            }
+            Text {
+                x: 0; y: 10px;
+                width: 120px; height: 32px;
+                vertical-alignment: center;
+                text: ConvertData.elapsed;
+                font-family: Fonts.led;
+                font-size: 24px;
+                font-weight: 900;
+                color: K.txt;
             }
             Chip {
                 x: parent.width - self.width;
+                y: 10px;
                 height: 32px;
                 font-size: 13px;
                 pad: 16px;
@@ -332,34 +323,23 @@ export component Convert inherits Rectangle {
             y: 56px;
             width: 438px;
             height: 88px;
-            border-radius: 18px;
-            background: K.clay;
-            drop-shadow-offset-y: 2px;
-            drop-shadow-blur: 0px;
-            drop-shadow-color: K.lip;
             accessible-role: text;
             accessible-label: ConvertData.result-name + ". " + ConvertData.result-sub;
-            Depth { radius: 18px; }
-            Rectangle {
-                x: 10px; y: 12px;
-                width: 48px; height: 64px;
-                border-radius: 10px;
-                background: ConvertData.ok ? K.red : K.bad;
-                Text {
-                    width: 100%; height: 100%;
-                    horizontal-alignment: center;
-                    vertical-alignment: center;
-                    text: ConvertData.ok ? ConvertData.result-ext : "!";
-                    font-size: ConvertData.ok ? 12px : 24px;
-                    font-weight: 800;
-                    // Dark text on the light failure colour, white on the deep red tag.
-                    color: ConvertData.ok ? white : K.light ? white : K.ink;
-                    accessible-role: none;
-                }
+            Text {
+                x: 0; y: 12px;
+                width: 48px; height: 48px;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                text: ConvertData.ok ? ConvertData.result-ext : "!";
+                font-family: Fonts.serif;
+                font-size: ConvertData.ok ? 12px : 28px;
+                font-weight: 800;
+                color: ConvertData.ok ? K.am : K.bad;
+                accessible-role: none;
             }
             Text {
-                x: 70px; y: ConvertData.ok ? 22px : 10px;
-                width: parent.width - 82px; height: 20px;
+                x: 58px; y: ConvertData.ok ? 22px : 10px;
+                width: parent.width - 58px; height: 20px;
                 vertical-alignment: center;
                 text: ConvertData.ok ? ConvertData.result-name : ConvertWords.conv-failed;
                 font-size: 15px;
@@ -369,8 +349,8 @@ export component Convert inherits Rectangle {
                 accessible-role: none;
             }
             Text {
-                x: 70px; y: ConvertData.ok ? 46px : 33px;
-                width: parent.width - 82px; height: 46px;
+                x: 58px; y: ConvertData.ok ? 46px : 33px;
+                width: parent.width - 58px; height: 46px;
                 text: ConvertData.result-sub;
                 wrap: word-wrap;
                 overflow: elide;
@@ -414,11 +394,11 @@ export component Convert inherits Rectangle {
             }
         }
 
-        // Last, so that it lies over the drop box and the file card.
+        // Last, so that it lies over the drop row and the file row.
         if root.phase != 3: Chip {
             opacity: Reveal.at(1);
-            x: (root.phase == 0 ? 444px : root.phase == 4 ? 414px : 446px) - self.width;
-            y: root.phase == 4 ? 154px : 66px;
+            x: (root.phase == 4 ? 414px : 454px) - self.width;
+            y: root.phase == 4 ? 154px : root.phase == 0 ? 76px : 66px;
             height: 32px;
             font-size: 13px;
             pad: 14px;

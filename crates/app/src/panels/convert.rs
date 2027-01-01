@@ -25,16 +25,16 @@ mod rules;
 
 pub const DEF: Def = Def { start, wire, fill, event, closed, card, answer, height, ..Def::NONE };
 
-/// The body heights: the drop box, the wide Install key, the working line and the ticket.
-const H_EMPTY: f32 = 180.0;
-const H_TOOLS: f32 = 180.0;
+/// The body heights: the drop row, the wide Install key, the working line and the ticket.
+const H_EMPTY: f32 = 136.0;
+const H_TOOLS: f32 = 172.0;
 const H_BUSY: f32 = 164.0;
 const H_DONE: f32 = 200.0;
 
 /// The body with this many format keys, three in a row.
 fn h_pick(tiles: usize) -> f32 {
     // A type with no route has the file card only.
-    124.0 + tiles.div_ceil(3) as f32 * 60.0
+    120.0 + tiles.div_ceil(3) as f32 * 48.0
 }
 
 fn height() -> Option<f32> {
@@ -627,6 +627,6 @@ mod tests {
 
     #[test]
     fn the_body_has_room_for_its_keys() {
-        assert_eq!([h_pick(0), h_pick(1), h_pick(6), h_pick(9)], [124.0, 184.0, 244.0, 304.0]);
+        assert_eq!([h_pick(0), h_pick(1), h_pick(6), h_pick(9)], [120.0, 168.0, 216.0, 264.0]);
     }
 }
