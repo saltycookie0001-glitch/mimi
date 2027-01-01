@@ -3,18 +3,28 @@
 
 use super::shapes::{pt, rect};
 use crate::font::Fonts;
-use crate::strip::{View, widest_left};
+use crate::strip::{COVER_PX, View, widest_left};
 use crate::theme::Theme;
 use std::cell::{Cell, RefCell};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use windows::Win32::Graphics::Direct2D::Common::*;
 use windows::Win32::Graphics::Direct2D::*;
 use windows::Win32::Graphics::DirectWrite::*;
+use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM;
 use windows::core::{Result, w};
 use windows_numerics::Vector2;
 
 /// The body of a strip.
 pub const W: f32 = 324.0;
+/// The body of the music strip (board C).
+pub const MUSIC_W: f32 = 236.0;
+/// Its parts, from the left edge of that body: the cover and its side, the title's fixed slot, the first bar.
+const COVER: (f32, f32, f32) = (66.0, 5.0, 22.0);
+const TITLE_X: f32 = 96.0;
+const TITLE_W: f32 = 96.0;
+const BARS_X: f32 = 200.0;
+/// The five still level bars.
+const BARS: [f32; 5] = [9.0, 16.0, 12.0, 18.0, 7.0];
 /// The text column: from, width (the face plate starts at 131).
 const TEXT_X: f32 = 12.0;
 const TEXT_W: f32 = 111.0;
@@ -28,6 +38,8 @@ struct Shown {
     revision: u32,
     /// The revision that this one differs from in the digits of the LED window only; 0: none.
     ticked_from: u32,
+    /// The words before these were of the music strip: the face may still be on its way from the left.
+    was_music: bool,
 }
 
 /// Only the time left of the same round changed, and the window keeps its size.
@@ -48,6 +60,7 @@ pub fn set(view: &Option<View>, lang: usize) -> u32 {
     SHOWN.with_borrow_mut(|s| {
         if s.view != *view || s.lang != lang {
             s.ticked_from = if s.lang == lang && is_tick(&s.view, view) { s.revision } else { 0 };
+            s.was_music = matches!(s.view, Some(View::Music { .. }));
             (s.view, s.lang) = (view.clone(), lang);
             s.revision = s.revision.wrapping_add(1).max(1);
         }
@@ -66,16 +79,23 @@ pub fn broken() -> bool {
     BROKEN.get()
 }
 
-/// The volume strip has no mood lamp: its bar says it.
-pub fn volume_shown() -> bool {
-    SHOWN.with_borrow(|s| matches!(s.view, Some(View::Volume { .. })))
+/// No mood lamp on the volume strip (its bar says it) and on the music strip (it would underline the title).
+pub fn no_lamp() -> bool {
+    SHOWN.with_borrow(|s| matches!(s.view, Some(View::Volume { .. } | View::Music { .. })))
+}
+
+/// True while the music strip shows, and until other words follow the next ones: the face then sits at the left of
+/// a wide, low body.
+pub fn face_left() -> bool {
+    SHOWN.with_borrow(|s| s.was_music || matches!(s.view, Some(View::Music { .. })))
 }
 
 /// How much of the words shows over a body of this size: none before it is wide, none as a panel grows.
 pub fn alpha(w: f32, h: f32, face: f32) -> f32 {
     let part = |v: f32| v.clamp(0.0, 1.0);
+    let full = SHOWN.with_borrow(|s| if matches!(s.view, Some(View::Music { .. })) { MUSIC_W } else { W });
     // Nothing before the body covers the outermost word (8 px in from each side): no clip is needed.
-    part((w - (W - 16.0)) / 16.0) * part(1.0 - 4.0 * face) * part((70.0 - h) / 26.0)
+    part((w - (full - 16.0)) / 16.0) * part(1.0 - 4.0 * face) * part((70.0 - h) / 26.0)
 }
 
 /// Runs strip work; false (and no more strips) when it failed or panicked.
@@ -174,6 +194,19 @@ impl Text {
         self.make(&self.fonts.format(family, weight, size)?, text, width, height)
     }
 
+    /// A song's title in its slot: one line with "..." where it does not fit. Nunito has the Cyrillic letters.
+    fn title(&self, title: &str) -> Result<IDWriteTextLayout> {
+        let cyrillic = title.chars().any(|c| ('\u{400}'..='\u{52f}').contains(&c));
+        let layout = self.layout(title, usize::from(cyrillic), true, 13.0, TITLE_W, 18.0)?;
+        // SAFETY: a live layout and its factory.
+        unsafe {
+            layout.SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP)?;
+            let dots = self.fonts.factory.CreateEllipsisTrimmingSign(&layout)?;
+            layout.SetTrimming(&DWRITE_TRIMMING { granularity: DWRITE_TRIMMING_GRANULARITY_CHARACTER, ..Default::default() }, &dots)?;
+        }
+        Ok(layout)
+    }
+
     fn make(&self, format: &IDWriteTextFormat, text: &str, width: f32, height: f32) -> Result<IDWriteTextLayout> {
         let text: Vec<u16> = text.encode_utf16().collect();
         // SAFETY: a new layout of a live format.
@@ -255,6 +288,7 @@ impl Paint<'_> {
                 self.led(left, false)
             }
             View::Volume { percent } => self.volume(*percent),
+            View::Music { title, cover } => self.music(title, cover.as_deref()),
         }
     }
 
@@ -295,6 +329,32 @@ impl Paint<'_> {
             self.fill(round(colon - 1.3, y - 1.3, 2.6, 2.6, 1.3), self.theme.led)?;
         }
         self.put(&digits(seconds)?, x + 4.0 + front + COLON, 7.0, self.theme.led)
+    }
+
+    /// The cover, the title and the bars of the 236 px body, which lies in the middle of the 324 px one.
+    fn music(&self, title: &str, cover: Option<&[u8]>) -> Result<()> {
+        let left = (W - MUSIC_W) / 2.0;
+        let (x, y, side) = (left + COVER.0, COVER.1, COVER.2);
+        match cover {
+            Some(pixels) => {
+                let props = D2D1_BITMAP_PROPERTIES { pixelFormat: D2D1_PIXEL_FORMAT { format: DXGI_FORMAT_B8G8R8A8_UNORM, alphaMode: D2D1_ALPHA_MODE_PREMULTIPLIED }, dpiX: 96.0, dpiY: 96.0 };
+                let size = D2D_SIZE_U { width: COVER_PX, height: COVER_PX };
+                if pixels.len() == (COVER_PX * COVER_PX * 4) as usize {
+                    // SAFETY: the pixels are as long as the size says; drawn between BeginDraw and EndDraw.
+                    unsafe {
+                        let bitmap = self.rt.CreateBitmap(size, Some(pixels.as_ptr().cast()), COVER_PX * 4, &props)?;
+                        self.rt.DrawBitmap(&bitmap, Some(&rect(x, y, side, side)), self.alpha, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, None);
+                    }
+                }
+            }
+            None => self.fill(round(x, y, side, side, 6.0), self.theme.clay)?,
+        }
+        let layout = self.text.title(title)?;
+        self.put(&layout, left + TITLE_X, 7.0, self.theme.txt)?;
+        for (i, h) in BARS.into_iter().enumerate() {
+            self.fill(round(left + BARS_X + 5.0 * i as f32, 16.0 - h / 2.0, 3.0, h, 1.5), self.theme.am)?;
+        }
+        Ok(())
     }
 
     /// A speaker, a bar and the number.
@@ -364,6 +424,25 @@ mod tests {
         }
         // The closed pet, the tucked line, an open panel.
         assert_eq!((alpha(132.0, 40.0, 0.0), alpha(72.0, 7.0, 0.0), alpha(470.0, 224.0, 1.0)), (0.0, 0.0, 0.0));
+    }
+
+    #[test]
+    fn a_long_title_is_cut_to_its_slot_on_one_line() {
+        let text = Text::new().unwrap();
+        for title in ["Paper Lanterns and a very long tail of words", "Очень длинное название песни о далёких огнях"] {
+            let layout = text.title(title).unwrap();
+            let mut m = DWRITE_TEXT_METRICS::default();
+            let mut trim = DWRITE_TRIMMING::default();
+            let mut sign = None;
+            // SAFETY: a live layout and valid out-values.
+            unsafe {
+                layout.GetMetrics(&mut m).unwrap();
+                layout.GetTrimming(&mut trim, &mut sign).unwrap();
+            }
+            assert!(m.lineCount == 1 && m.width <= TITLE_W && sign.is_some(), "{title}: {} {}", m.lineCount, m.width);
+        }
+        // The slot ends before the bars.
+        const { assert!(TITLE_X + TITLE_W < BARS_X && BARS_X + 23.0 < MUSIC_W) };
     }
 
     #[test]

@@ -2,6 +2,7 @@
 //! Pure: no windows and no core calls. STRIPS.md has the rules.
 
 use mimi_core::alarms::Alarm;
+use std::sync::Arc;
 
 /// The volume strip stays this long after the last change.
 pub const VOLUME_MS: i64 = 2000;
@@ -34,11 +35,26 @@ pub enum Pick {
     Volume {
         percent: u8,
     },
+    /// A new number each time the title or the cover changes.
+    Music {
+        song: u32,
+    },
+}
+
+/// A text on one line: a line break must not push anything out.
+fn one_line(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// The title that the music strip shows: only while a song with a name plays.
+pub fn song(title: &str, playing: bool) -> Option<String> {
+    Some(one_line(title)).filter(|t| playing && !t.is_empty())
 }
 
 /// The strip to show now, and the ms until it reads differently (None: only an event changes it).
-/// Priority: alarm, timer, volume. `round`: (end, minutes). `volume`: (percent, shows until). Times are Unix ms.
-pub fn pick(soon: Option<&Soon>, round: Option<(i64, u32)>, volume: Option<(u8, i64)>, now: i64) -> Option<(Pick, Option<i64>)> {
+/// Priority: alarm, timer, volume, music. `round`: (end, minutes). `volume`: (percent, shows until). Times are Unix ms.
+/// `music`: the song's number while one plays.
+pub fn pick(soon: Option<&Soon>, round: Option<(i64, u32)>, volume: Option<(u8, i64)>, music: Option<u32>, now: i64) -> Option<(Pick, Option<i64>)> {
     if let Some(a) = soon {
         let left = a.at - now;
         // "<1m" starts just under a minute; "2m" becomes "1m" at exactly one minute, and so on.
@@ -50,17 +66,37 @@ pub fn pick(soon: Option<&Soon>, round: Option<(i64, u32)>, volume: Option<(u8, 
         let left = end - now;
         return Some((Pick::Timer { seconds: (left + 999) / 1000, length }, Some((left - 1) % 1000 + 1)));
     }
-    let (percent, until) = volume.filter(|v| v.1 > now)?;
-    Some((Pick::Volume { percent }, Some(until - now)))
+    if let Some((percent, until)) = volume.filter(|v| v.1 > now) {
+        return Some((Pick::Volume { percent }, Some(until - now)));
+    }
+    music.map(|song| (Pick::Music { song }, None))
 }
 
 /// The words of a strip.
 #[derive(Clone, PartialEq, Debug)]
 pub enum View {
-    Alarm { label: String, clock: String, left: String },
-    Timer { title: &'static str, of: String, left: String },
-    Volume { percent: u8 },
+    Alarm {
+        label: String,
+        clock: String,
+        left: String,
+    },
+    Timer {
+        title: &'static str,
+        of: String,
+        left: String,
+    },
+    Volume {
+        percent: u8,
+    },
+    /// `cover`: premultiplied BGRA, `COVER_PX` square; None: no picture.
+    Music {
+        title: String,
+        cover: Option<Arc<[u8]>>,
+    },
 }
+
+/// The side of a decoded cover, in its own pixels (22 logical px, up to 290 % scale).
+pub const COVER_PX: u32 = 64;
 
 /// "Focus", "of {t}", less than a minute, "{n}m": EN, RU, AZ (mimi-1.2 i18n).
 const WORDS: [[&str; 4]; 3] = [["Focus", "of {t}", "<1m", "{n}m"], ["Фокус", "из {t}", "<1м", "{n}м"], ["Fokus", "cəmi {t}", "<1 dəq", "{n} dəq"]];
@@ -70,17 +106,17 @@ pub fn clock(seconds: i64) -> String {
     format!("{:02}:{:02}", seconds / 60, seconds % 60)
 }
 
-/// `lang`: 0 EN, 1 RU, 2 AZ. `label` and `at_clock` belong to the alarm.
+/// `lang`: 0 EN, 1 RU, 2 AZ. `label` is the alarm's name or the song's title; `at_clock` belongs to the alarm.
 pub fn view(pick: Pick, lang: usize, label: &str, at_clock: impl FnOnce(i64) -> String) -> View {
     let [focus, of, less, minutes] = WORDS[lang.min(2)];
     match pick {
         Pick::Alarm { at, minutes: n } => {
             let left = if n == 0 { less.to_owned() } else { minutes.replace("{n}", &n.to_string()) };
-            // One line: a line break in a name must not push the time out.
-            View::Alarm { label: label.split_whitespace().collect::<Vec<_>>().join(" "), clock: at_clock(at), left }
+            View::Alarm { label: one_line(label), clock: at_clock(at), left }
         }
         Pick::Timer { seconds, length } => View::Timer { title: focus, of: of.replace("{t}", &clock(i64::from(length) * 60)), left: clock(seconds) },
         Pick::Volume { percent } => View::Volume { percent },
+        Pick::Music { .. } => View::Music { title: one_line(label), cover: None },
     }
 }
 
@@ -136,14 +172,25 @@ mod tests {
     }
 
     #[test]
-    fn alarm_before_timer_before_volume() {
+    fn music_shows_while_it_plays_and_goes_on_pause_or_stop() {
+        let shown = |title, playing| pick(None, None, None, song(title, playing).map(|_| 1), 0).is_some();
+        assert!(shown("Song", true));
+        assert!(!shown("Song", false), "paused");
+        assert!(!shown("  ", true), "no name");
+        assert_eq!(song(" Paper\n Lanterns ", true).as_deref(), Some("Paper Lanterns"));
+    }
+
+    #[test]
+    fn alarm_before_timer_before_volume_before_music() {
         let a = Soon { label: "x".into(), at: 600_000 };
         let (round, volume) = (Some((90_000, 25)), Some((40, 2000)));
-        assert!(matches!(pick(Some(&a), round, volume, 0), Some((Pick::Alarm { minutes: 10, .. }, _))));
-        assert_eq!(pick(None, round, volume, 0), Some((Pick::Timer { seconds: 90, length: 25 }, Some(1000))));
-        assert_eq!(pick(None, None, volume, 500), Some((Pick::Volume { percent: 40 }, Some(1500))));
+        assert!(matches!(pick(Some(&a), round, volume, Some(1), 0), Some((Pick::Alarm { minutes: 10, .. }, _))));
+        assert_eq!(pick(None, round, volume, Some(1), 0), Some((Pick::Timer { seconds: 90, length: 25 }, Some(1000))));
+        assert_eq!(pick(None, None, volume, Some(1), 500), Some((Pick::Volume { percent: 40 }, Some(1500))));
         // Both over: nothing.
-        assert_eq!(pick(None, Some((90_000, 25)), volume, 90_000), None);
+        assert_eq!(pick(None, Some((90_000, 25)), volume, None, 90_000), None);
+        // Music comes last, and asks for no wake.
+        assert_eq!(pick(None, Some((90_000, 25)), volume, Some(1), 90_000), Some((Pick::Music { song: 1 }, None)));
     }
 
     /// The wait ends exactly where the words change: never early enough to spin, never late.
@@ -152,9 +199,9 @@ mod tests {
         for now in [0i64, 1, 999, 1000, 4_321, 59_999, 60_000, 60_001, 124_000, 179_999] {
             let a = Soon { label: "x".into(), at: 180_000 };
             for (soon, round) in [(Some(&a), None), (None, Some((180_000, 3)))] {
-                let Some((first, Some(wait))) = pick(soon, round, None, now) else { continue };
+                let Some((first, Some(wait))) = pick(soon, round, None, None, now) else { continue };
                 assert!(wait > 0);
-                let at = |t| pick(soon, round, None, t).map(|p| p.0);
+                let at = |t| pick(soon, round, None, None, t).map(|p| p.0);
                 assert_eq!(at(now + wait - 1), Some(first), "{now} {wait}");
                 assert_ne!(at(now + wait), Some(first), "{now} {wait}");
             }

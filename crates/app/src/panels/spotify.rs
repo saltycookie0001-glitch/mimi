@@ -280,6 +280,11 @@ pub fn glance() -> (bool, bool, bool) {
     with(|s| (s.media.is_some(), s.media.as_ref().is_some_and(|m| m.playing), s.connected))
 }
 
+/// For the music strip of closed Mimi: title, playing, cover address.
+pub fn media_now() -> Option<(String, bool, String)> {
+    with(|s| s.media.as_ref().map(|m| (m.title.clone(), m.playing, m.art.clone())))
+}
+
 /// Seconds of music today, for the Home music tile while nothing plays.
 pub fn listened_secs() -> u64 {
     match io::fake() {

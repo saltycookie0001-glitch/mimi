@@ -2,7 +2,7 @@
 //! No GPU device. At rest size the static picture is kept, and an eye move redraws only a small dirty rectangle.
 //! From mimi-rust/src/present/layered.rs.
 
-use super::draw::{Painter, Pose, eye_box};
+use super::draw::{Painter, Pose, eye_box, face_dx};
 use super::strip;
 use crate::theme::Theme;
 use crate::win::Layout;
@@ -92,8 +92,9 @@ impl Surface {
     }
 
     /// Every pixel the eyes can reach, in any state.
-    fn eye_area(&self, height: f32, face: f32) -> RECT {
-        let (s, mid) = (self.layout.scale, self.layout.canvas_w / 2.0);
+    fn eye_area(&self, body: (f32, f32, f32), face: f32) -> RECT {
+        let (s, mid) = (self.layout.scale, self.layout.canvas_w / 2.0 + face_dx(body, face));
+        let height = body.1;
         let (half_w, top, bottom) = eye_box(height, face);
         RECT {
             left: (((mid - half_w) * s).floor() as i32).max(0),
@@ -226,7 +227,7 @@ impl Surface {
             return Ok(());
         }
         self.last = Some(pose);
-        let mut dirty = self.eye_area(pose.body.1, pose.face);
+        let mut dirty = self.eye_area(pose.body, pose.face);
         if self.kept_for != Some(key) {
             dirty = self.whole();
             self.paint(&dirty, || self.painter.draw_static(&self.rt, pose))?;

@@ -56,6 +56,16 @@ pub fn face_y(height: f32, k: f32) -> f32 {
     15.5 + 4.5 * full(height) + 8.0 * k + lift
 }
 
+/// How far left of the middle the face sits: on the music strip its centre is 32 px from the body's left edge
+/// (board C). It follows the body, so a strip that comes or goes slides it.
+pub fn face_dx((w, h, _): (f32, f32, f32), k: f32) -> f32 {
+    if !super::strip::face_left() {
+        return 0.0;
+    }
+    let wide = ((w - CLOSED.w) / (super::strip::MUSIC_W - CLOSED.w)).clamp(0.0, 1.0);
+    -(super::strip::MUSIC_W / 2.0 - 32.0) * wide * face_shown(h) * (1.0 - full(h)) * (1.0 - k)
+}
+
 /// The alpha of a theme colour.
 fn shade(argb: u32) -> f64 {
     f64::from(argb >> 24) / 255.0
@@ -135,7 +145,7 @@ impl Painter {
     fn squish(&self, pose: Pose) -> Matrix3x2 {
         let (sx, sy) = pose.squish;
         let top = face_y(pose.body.1, pose.face) - (15.0 + 5.0 * pose.face) * face_size(pose.body.1);
-        Matrix3x2 { m11: sx, m12: 0.0, m21: 0.0, m22: sy, m31: self.canvas_w / 2.0 * (1.0 - sx), m32: top * (1.0 - sy) }
+        Matrix3x2 { m11: sx, m12: 0.0, m21: 0.0, m22: sy, m31: (self.canvas_w / 2.0 + face_dx(pose.body, pose.face)) * (1.0 - sx), m32: top * (1.0 - sy) }
     }
 
     /// The whole picture. Call between BeginDraw and EndDraw.
@@ -166,7 +176,7 @@ impl Painter {
         let k = pose.face;
         let s = face_size(pose.body.1);
         let (sx, sy) = (s * (1.0 + k * (84.0 / 62.0 - 1.0)), s * (1.0 + k * (40.0 / 30.0 - 1.0)));
-        let plate = Matrix3x2 { m11: sx, m12: 0.0, m21: 0.0, m22: sy, m31: self.canvas_w / 2.0 - 66.0 * sx, m32: face_y(pose.body.1, k) - 20.0 * sy };
+        let plate = Matrix3x2 { m11: sx, m12: 0.0, m21: 0.0, m22: sy, m31: self.canvas_w / 2.0 + face_dx(pose.body, k) - 66.0 * sx, m32: face_y(pose.body.1, k) - 20.0 * sy };
         plate * self.squish(pose)
     }
 
@@ -203,7 +213,7 @@ impl Painter {
                 rt.PushAxisAlignedClip(&rect(0.0, h - 3.0, width, 3.0), D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
                 rt.FillGeometry(&body.body, &b.line, None);
                 rt.PopAxisAlignedClip();
-            } else if k == 0.0 && !(pose.strip != 0 && strip::volume_shown()) {
+            } else if k == 0.0 && !(pose.strip != 0 && strip::no_lamp()) {
                 // Tucked: the lamp takes 60 % of the line, a little faint (styles.css #mimi.tucked::after).
                 let lamp = 26.0 + (0.6 * w - 26.0) * (1.0 - shown);
                 b.lamp.SetOpacity(0.9 + 0.1 * shown);
@@ -280,7 +290,7 @@ impl Painter {
         let reach = (1.0 + k / 3.0) * small;
         let size = (small * (1.0 + 0.4 * k), small * (1.0 + 7.0 / 13.0 * k));
         for side in [-1.0, 1.0] {
-            let x = self.canvas_w / 2.0 + side * half_sep + pose.look.0 * reach;
+            let x = self.canvas_w / 2.0 + face_dx(pose.body, k) + side * half_sep + pose.look.0 * reach;
             let y = face_y(pose.body.1, k) + pose.look.1 * reach;
             // The lid: the eye gets flat and a little wider; a sleeping eye ends as an arc.
             let arc = pose.asleep && pose.lid == LID_STEPS;

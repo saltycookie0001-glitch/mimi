@@ -18,6 +18,9 @@ pub const CLOSED: Shape = Shape { w: 70.0, h: 32.0, r: 16.0, face: 0.0 };
 /// The closed body as a strip: words, the face and a time (strip.css). STRIPS.md.
 pub const STRIP: Shape = Shape { w: crate::pet::strip::W, h: 44.0, r: 22.0, face: 0.0 };
 
+/// Closed while music plays: the face, the cover, the title and the bars (board C).
+pub const MUSIC: Shape = Shape { w: crate::pet::strip::MUSIC_W, h: CLOSED.h, r: CLOSED.r, face: 0.0 };
+
 /// The body of an open panel of this size (panels.list).
 pub const fn panel(w: f32, h: f32) -> Shape {
     Shape { w, h, r: 32.0, face: 1.0 }

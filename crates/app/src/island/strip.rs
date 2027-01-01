@@ -5,12 +5,15 @@
 use super::Island;
 use crate::backend::Backend;
 use crate::log::note;
-use crate::motion::{CLOSED, STRIP, Shape};
+use crate::motion::{CLOSED, MUSIC, STRIP, Shape};
 use crate::panels::alarm::whole_clock;
 use crate::pet::strip as art;
-use crate::strip::{self, Pick, Retry, Soon, VOLUME_MS, View};
+use crate::strip::{self, COVER_PX, Pick, Retry, Soon, VOLUME_MS, View};
 use mimi_core::alarms::{cmd, now_ms};
+use mimi_core::media::cover;
 use serde_json::Value;
+use std::cell::Cell;
+use std::sync::Arc;
 
 #[derive(Default)]
 pub(super) struct Strips {
@@ -27,6 +30,30 @@ pub(super) struct Strips {
     wheel: Option<f64>,
     /// A test run's volume: the owner's is never turned.
     made_up: Option<f32>,
+    /// The title while a song plays.
+    song: Option<String>,
+    /// A new number for each change of the title or the cover.
+    song_number: u32,
+    /// The address of the cover, decoded once, and its pixels when they are ready.
+    art: String,
+    cover: Option<Arc<[u8]>>,
+}
+
+thread_local! {
+    /// A decoded cover on its way to the island: (address, pixels).
+    static ISLAND_COVER: Cell<Option<(String, Arc<[u8]>)>> = const { Cell::new(None) };
+}
+
+/// A data: address as premultiplied BGRA, `COVER_PX` square with round corners.
+fn cover_pixels(address: &str) -> Option<Arc<[u8]>> {
+    // 6 px of the 22 px square.
+    let mut pixels = cover::square(&cover::data_url_bytes(address)?, COVER_PX, COVER_PX * 6 / 22)?;
+    for p in pixels.as_chunks_mut::<4>().0 {
+        let a = u16::from(p[3]);
+        let part = |c: u8| (u16::from(c) * a / 255) as u8;
+        (p[0], p[1], p[2]) = (part(p[2]), part(p[1]), part(p[0]));
+    }
+    Some(pixels.into())
 }
 
 /// mimi-1.2 music.ts: a step of 4 %, at most one each 60 ms (a touchpad sends many small turns).
@@ -47,7 +74,11 @@ impl Strips {
 impl Island {
     /// The body of closed Mimi: the strip, or the face alone.
     pub(super) fn closed_shape(&self) -> Shape {
-        if self.strip.view.is_some() { STRIP } else { CLOSED }
+        match self.strip.view {
+            Some(View::Music { .. }) => MUSIC,
+            Some(_) => STRIP,
+            None => CLOSED,
+        }
     }
 
     pub(super) fn strip_event(&mut self, name: &str, value: &Value) {
@@ -58,8 +89,45 @@ impl Island {
                     self.strip.volume = Some(((level * 100.0).round().clamp(0.0, 100.0) as u8, now_ms() + VOLUME_MS));
                 }
             }
+            // After the music panel has taken the event: its state is the one source (also of a test's made-up song).
+            "media" => self.read_music(),
+            "strip-cover" => {
+                // A cover of an earlier song is dropped.
+                if let Some((_, pixels)) = ISLAND_COVER.take().filter(|c| c.0 == self.strip.art) {
+                    self.strip.cover = Some(pixels);
+                    self.strip.song_number = self.strip.song_number.wrapping_add(1);
+                }
+            }
             _ => {}
         }
+    }
+
+    /// The title and the cover of the song that plays. The cover is decoded once, on its own thread.
+    pub(super) fn read_music(&mut self) {
+        art::guarded(|| {
+            let media = crate::panels::spotify::media_now();
+            let (title, playing, address) = media.unwrap_or_default();
+            let song = strip::song(&title, playing);
+            let mut changed = song != self.strip.song;
+            self.strip.song = song;
+            // A pause keeps the decoded cover for the resume.
+            if self.strip.song.is_some() && address != self.strip.art {
+                (self.strip.art, self.strip.cover, changed) = (address.clone(), None, true);
+                if !address.is_empty() {
+                    std::thread::spawn(move || {
+                        let Some(pixels) = cover_pixels(&address) else { return };
+                        let _ = slint::invoke_from_event_loop(move || {
+                            ISLAND_COVER.set(Some((address, pixels)));
+                            crate::events::push(crate::events::Ev::Core("strip-cover".into(), Value::Null));
+                        });
+                    });
+                }
+            }
+            if changed {
+                self.strip.song_number = self.strip.song_number.wrapping_add(1);
+            }
+            Ok(())
+        });
     }
 
     /// The wheel over closed Mimi turns the Windows volume. The listener leaves out Mimi's own changes, so the new
@@ -111,12 +179,19 @@ impl Island {
         self.strip.due = None;
         art::guarded(|| {
             let lang = Backend::words(self.lang) as usize;
-            let picked = if art::broken() { None } else { strip::pick(self.strip.soon.as_ref(), self.pet.round(), self.strip.volume, now_ms()) };
+            let picked =
+                if art::broken() { None } else { strip::pick(self.strip.soon.as_ref(), self.pet.round(), self.strip.volume, self.strip.song.as_ref().map(|_| self.strip.song_number), now_ms()) };
             let made = picked.map(|p| (p.0, lang));
             if made != self.strip.made {
                 self.strip.made = made;
-                let label = self.strip.soon.as_ref().map_or("", |s| s.label.as_str());
-                self.strip.view = picked.map(|p| strip::view(p.0, lang, label, |at| whole_clock(at, self.lang)));
+                let label = match picked {
+                    Some((Pick::Music { .. }, _)) => self.strip.song.as_deref(),
+                    _ => self.strip.soon.as_ref().map(|s| s.label.as_str()),
+                };
+                self.strip.view = picked.map(|p| strip::view(p.0, lang, label.unwrap_or(""), |at| whole_clock(at, self.lang)));
+                if let Some(View::Music { cover, .. }) = &mut self.strip.view {
+                    cover.clone_from(&self.strip.cover);
+                }
                 note!("strip {:?}", picked.map(|p| p.0));
             }
             revision = art::set(&self.strip.view, lang);

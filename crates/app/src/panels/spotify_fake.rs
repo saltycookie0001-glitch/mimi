@@ -6,24 +6,32 @@ use serde_json::{Value, json};
 
 const LONG: &str = "Everything In Its Right Place (Extended Anniversary Remaster) and Other Very Long Words";
 
+const DOT: &str = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==";
+
 /// The media session and the page of a scene.
 pub fn scene(name: &str) -> (Option<Media>, bool, Option<View>) {
     let playing = !matches!(name, "nap" | "listened" | "choice" | "wait" | "steps" | "expired");
     let spotify = matches!(name, "spotify" | "queue" | "playlists" | "devices" | "empty" | "offline" | "player");
     let media = playing.then(|| Media {
-        title: if name == "long" { LONG } else { "Weightless" }.into(),
+        title: match name {
+            "long" => LONG,
+            "cyrillic" => "Очень длинное название песни о далёких огнях",
+            _ => "Weightless",
+        }
+        .into(),
         artist: if name == "long" { LONG } else { "Marconi Union" }.into(),
         app: if spotify { "Spotify.exe" } else { "msedge.exe" }.into(),
         playing: true,
         position: 72.0,
         duration: 214.0,
-        art: String::new(),
+        // One pixel, as a player's picture: the strip decodes it.
+        art: if name == "cyrillic" { DOT } else { "" }.into(),
     });
     let view = match name {
         "choice" | "expired" => Some(View::Choice),
         "wait" => Some(View::Wait),
         "steps" => Some(View::Steps),
-        "nap" | "card" | "long" | "nocover" | "lyrics" | "spotify" => Some(View::Card),
+        "nap" | "card" | "long" | "cyrillic" | "nocover" | "lyrics" | "spotify" => Some(View::Card),
         _ => None,
     };
     let connected = matches!(name, "player" | "queue" | "playlists" | "devices" | "empty" | "offline" | "spotify");

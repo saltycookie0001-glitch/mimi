@@ -165,6 +165,7 @@ pub fn init(windows: Windows, o: Options, backend: Backend) -> Result<(), Box<dy
     island.dress(false);
     island.set_calm();
     island.read_alarms();
+    island.read_music();
     island.strip_turn();
     island.frame();
     windows.show_visual();
