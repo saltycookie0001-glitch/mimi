@@ -177,7 +177,10 @@ fn browse() {
     let Some(emit) = emit() else { return };
     // The dialog is owned by the panel window: it stays above it, and a click in it is a click on Mimi.
     let owner = crate::panel::hwnd().map(|h| h.0 as isize);
-    let fake = testing().then(|| std::env::var("MIMI_CONVERT_PICK").ok());
+    // A test run opens no dialog. MIMI_CONVERT_DIALOG (ring-all.ps1) shows the real one for "Another file", and only on
+    // a desktop that nobody sees.
+    let real = test_var("MIMI_CONVERT_DIALOG").is_some() && with(|s| s.file.is_some()) && crate::host::desktop() != "Default";
+    let fake = (testing() && !real).then(|| std::env::var("MIMI_CONVERT_PICK").ok());
     std::thread::spawn(move || {
         let path = match fake {
             Some(path) => path,
@@ -411,16 +414,20 @@ fn wire(ui: &PanelWindow) {
 }
 
 fn closed() {
-    with(|s| {
-        s.open = false;
-        s.hot = false;
-        // mimi-1.2 leftPick: a half-done pick is dropped. A job goes on, and its ticket comes as a card.
-        s.done = None;
-        if s.work.is_none() && !s.browsing {
-            (s.file, s.more) = (None, false);
-            s.install_error.clear();
-        }
-    });
+    with(|s| leave(s, super::alarm::ringing()));
+}
+
+/// The page goes away.
+fn leave(s: &mut State, ringing: bool) {
+    s.open = false;
+    s.hot = false;
+    // mimi-1.2 leftPick: a half-done pick is dropped. A job goes on, and its ticket comes as a card. A ring takes the
+    // page without the owner's word: the chosen file stays.
+    s.done = None;
+    if s.work.is_none() && !s.browsing && !ringing {
+        (s.file, s.more) = (None, false);
+        s.install_error.clear();
+    }
 }
 
 /// The words with a name or a number in them, in the order of ConvertData.words.
@@ -579,6 +586,15 @@ mod tests {
 
     fn file() -> Option<String> {
         with(|s| s.file.clone())
+    }
+
+    #[test]
+    fn a_ring_keeps_the_chosen_file() {
+        let mut s = State { open: true, file: Some("a.png".into()), ..State::default() };
+        leave(&mut s, true);
+        assert_eq!(s.file.as_deref(), Some("a.png"));
+        leave(&mut s, false);
+        assert_eq!(s.file, None, "left by the owner, a half-done pick is dropped");
     }
 
     #[test]

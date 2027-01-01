@@ -84,7 +84,7 @@ pub fn fake() -> bool {
     })
 }
 
-fn desktop() -> String {
+pub fn desktop() -> String {
     let mut name = [0u16; 64];
     // SAFETY: the desktop handle of this thread is not closed by us; the buffer size is given in bytes.
     unsafe {
