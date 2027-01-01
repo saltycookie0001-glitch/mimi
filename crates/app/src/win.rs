@@ -243,6 +243,16 @@ pub fn monitor() -> Result<(i32, i32, i32, f32)> {
     }
 }
 
+/// The height of the primary monitor, logical px; infinite when it cannot be read.
+pub fn screen_height() -> f32 {
+    // SAFETY: a plain query.
+    let px = unsafe { GetSystemMetrics(SM_CYSCREEN) };
+    match monitor() {
+        Ok((.., scale)) if px > 0 => px as f32 / scale,
+        _ => f32::INFINITY,
+    }
+}
+
 /// Where a canvas of this logical size goes: the top edge of the primary monitor, its centre `offset` logical px
 /// right of the screen centre.
 pub fn place(offset: f32, canvas: (f32, f32)) -> Result<Layout> {

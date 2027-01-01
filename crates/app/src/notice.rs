@@ -1,10 +1,11 @@
 //! Cards that open by themselves over whatever Mimi shows. A panel posts a card with its own id; its `Def` gives the
 //! words (`card`) and takes the answer (`answer`). app.slint draws the card below the open page (on the Shelf: on the
-//! page), which stays as it is, or on the blank page "card-host" over a closed Mimi. All of it runs on the UI thread.
+//! page), which stays as it is, or on the blank page "card-host" over a closed Mimi. On a screen too small for both it
+//! lies over the end of the page. All of it runs on the UI thread.
 
 use crate::events::{self, Ev};
 use crate::panels::{self, Ctx, PANELS};
-use crate::{CardHostData, PanelWindow};
+use crate::{CardHostData, PanelWindow, win};
 use slint::{ComponentHandle, ModelRc, SharedString, Timer, TimerMode, VecModel};
 use std::cell::{Cell, RefCell};
 use std::time::Duration;
@@ -178,7 +179,7 @@ pub fn fill(ui: &PanelWindow, ctx: &Ctx, hidden: bool) {
     let over = if on("shelf") { panels::shelf::card_top(keys) } else { None };
     // The blank page has no height of its own: it is as tall as the card asks.
     let foot = if on(HOST) { TOP } else { panels::page_height(page) };
-    let (top, body) = place(foot, over, keys);
+    let (top, body) = place(foot, over, keys, win::screen_height());
     data.set_top(top);
     data.set_over(over.is_some());
     HEIGHT.set(body);
@@ -196,10 +197,12 @@ pub fn fill(ui: &PanelWindow, ctx: &Ctx, hidden: bool) {
 }
 
 /// Where the card starts and the body height it needs: at the `foot` of the page, or `over` it at a place of its own.
-/// The sizes are those of card-host.slint: 48 px of text, then the keys, then 12 px.
-fn place(foot: f32, over: Option<f32>, keys: bool) -> (f32, f32) {
-    let top = over.unwrap_or(foot);
-    (top, top + if keys { 96.0 } else { 60.0 })
+/// A foot too low for the `screen` (its height) moves up, so that the whole card shows. The sizes are those of
+/// card-host.slint: 48 px of text, then the keys, then 12 px.
+fn place(foot: f32, over: Option<f32>, keys: bool, screen: f32) -> (f32, f32) {
+    let height = if keys { 96.0 } else { 60.0 };
+    let top = over.unwrap_or_else(|| foot.min((screen - height).floor()).max(TOP));
+    (top, top + height)
 }
 
 #[derive(Debug, PartialEq)]
@@ -241,10 +244,20 @@ mod tests {
 
     #[test]
     fn a_card_goes_below_the_page_unless_the_page_gives_it_a_place() {
-        assert_eq!(place(136.0, None, false), (136.0, 196.0));
-        assert_eq!(place(412.0, None, true), (412.0, 508.0), "the tallest page grows too");
-        assert_eq!(place(TOP, None, false), (56.0, 116.0), "over a closed Mimi, as before");
-        assert_eq!(place(372.0, Some(128.0), true), (128.0, 224.0));
+        assert_eq!(place(136.0, None, false, 1080.0), (136.0, 196.0));
+        assert_eq!(place(412.0, None, true, 1080.0), (412.0, 508.0), "the tallest page grows too");
+        assert_eq!(place(TOP, None, false, 1080.0), (56.0, 116.0), "over a closed Mimi, as before");
+        assert_eq!(place(372.0, Some(128.0), true, 1080.0), (128.0, 224.0));
+    }
+
+    #[test]
+    fn a_card_stays_on_a_small_screen() {
+        // Settings with keys on 1366x768 at 175 %, on 1080p at 250 % and on 1080p at 100 %.
+        assert_eq!(place(368.0, None, true, 768.0 / 1.75), (342.0, 438.0));
+        assert_eq!(place(368.0, None, true, 1080.0 / 2.5), (336.0, 432.0));
+        assert_eq!(place(368.0, None, true, 1080.0), (368.0, 464.0));
+        assert_eq!(place(412.0, None, false, 432.0), (372.0, 432.0), "the tallest page, a card without keys");
+        assert_eq!(place(368.0, None, true, f32::INFINITY), (368.0, 464.0), "a screen that cannot be read");
     }
 
     #[test]
