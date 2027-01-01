@@ -23,7 +23,7 @@ impl Island {
             Ok(l) => l,
             Err(e) => return note!("open failed: {e}"),
         };
-        self.hover.opened_by_hover = false;
+        self.hover_ends();
         // The second click of a double click on the pet lands on the panel at the same spot: it must not close it.
         self.button = Some(Press { at: now, pos: at, view: Some(page) });
         self.pet.keep_awake(now);

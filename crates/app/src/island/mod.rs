@@ -226,7 +226,7 @@ impl Island {
     fn handle(&mut self, ev: Ev) {
         let now = self.now();
         match &ev {
-            Ev::Mouse | Ev::TestCursor(..) | Ev::Tick => {}
+            Ev::Mouse | Ev::TestCursor(..) | Ev::Tick | Ev::HoverAway => {}
             // Payloads, typed text and picked colours stay out of the log.
             Ev::Host(Sig::Picked(_) | Sig::Copied(..)) => note!("event pick"),
             Ev::Core(name, _) => note!("event core {name}"),
@@ -291,6 +291,7 @@ impl Island {
             Ev::Untuck => self.untuck(true),
             Ev::Hover(over) => self.hover(over),
             Ev::HoverRest => self.dwell_over(),
+            Ev::HoverAway => self.away_over(),
             Ev::PanelDragUp(press_y) => self.panel_drag_up(press_y, now),
             Ev::Cards => {
                 // The ring is over and nothing is left to say: the page that was set aside comes back.

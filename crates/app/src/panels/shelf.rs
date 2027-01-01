@@ -13,7 +13,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 #[path = "shelf_beam.rs"]
 mod link;
@@ -75,6 +75,8 @@ thread_local! {
     static STATE: RefCell<State> = RefCell::default();
     /// Our own drag runs. Not in STATE: the drop target reads it from inside the drag.
     static DRAGGING: Cell<bool> = const { Cell::new(false) };
+    /// Files of another program are over Mimi: the last word of the drop target.
+    static OVER: Cell<Option<Instant>> = const { Cell::new(None) };
     static FREE: Timer = Timer::default();
     static PICS: Rc<VecModel<ShelfPic>> = Rc::default();
     static NOTES: Rc<VecModel<ShelfNote>> = Rc::default();
@@ -242,11 +244,19 @@ pub fn drop_draft() {
     with(|s| s.draft.clear());
 }
 
+/// A file is dragged out of the shelf or over Mimi.
+pub fn dragging() -> bool {
+    // "Over" repeats; a drag that ends with no "leave" wears off, as the drop box does.
+    DRAGGING.get() || OVER.get().is_some_and(|at| at.elapsed() < Duration::from_secs(3))
+}
+
 /// Mimi's drop target: the click window of the closed pet, the Shelf and the converter share it.
 pub fn drop_target(hwnd: isize) {
     // The callback runs inside the drag, on this thread: it only queues.
     // Our own drag is refused here, while it still runs: released over Mimi it is not a file to send.
     let on = |d| {
+        use mimi_shell::drop::Drag;
+        OVER.set(matches!(d, Drag::Enter(_) | Drag::Over).then(Instant::now));
         if !DRAGGING.get() {
             work::post(Reply::Drag(d));
         }

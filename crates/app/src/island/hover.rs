@@ -1,17 +1,21 @@
-//! Closed Mimi opens when the pointer rests on her. The decision is pure (`Dwell`); the timer runs only while the
-//! pointer is on her.
+//! Closed Mimi opens when the pointer rests on her, and a panel that came so closes when the pointer leaves it. The
+//! decisions are pure (`Dwell`, `Away`). The first timer runs only while the pointer is on closed Mimi, the second only
+//! while such a panel is open and the pointer is off it.
 
 use super::{Island, alarm_on};
 use crate::events::{self, Ev};
 use crate::log::note;
 use crate::panels::{self as table, PANELS};
-use crate::{notice, panel, win};
+use crate::{Nav, notice, panel, win};
+use slint::ComponentHandle;
 use slint::{Timer, TimerMode};
 use std::sync::atomic::Ordering::SeqCst;
 use std::time::Duration;
 
 /// How long the pointer stays on her, without a break, before she opens.
 const REST: Duration = Duration::from_millis(120);
+/// How long the pointer is off a panel that came by hover, without a break, before it closes.
+const GRACE: Duration = Duration::from_millis(300);
 /// The section of the first hover of a run.
 const FIRST: &str = "today";
 const MUSIC_PAGE: &str = "spotify";
@@ -91,6 +95,77 @@ impl Bars {
     }
 }
 
+/// What keeps a panel open that came by hover. While one holds, it is looked at again after each GRACE.
+#[derive(Default, Clone, Copy)]
+struct Keeps {
+    /// A text field has the focus.
+    typing: bool,
+    /// Def::hold, a page set aside, or typed text that closing would drop.
+    unsaved: bool,
+    /// A pinned page or a ringing alarm.
+    pinned: bool,
+    /// A mouse button is held, on a slider for one.
+    button: bool,
+    /// A file is dragged out of the shelf or over Mimi.
+    drag: bool,
+    /// A file dialog of Mimi.
+    dialog: bool,
+    card: bool,
+}
+
+impl Keeps {
+    fn why(self) -> Option<&'static str> {
+        let all = [
+            (self.typing, "a field has the focus"),
+            (self.unsaved, "unsaved work"),
+            (self.pinned, "pinned or ringing"),
+            (self.button, "a button is held"),
+            (self.drag, "a drag"),
+            (self.dialog, "a file dialog"),
+            (self.card, "a card"),
+        ];
+        all.into_iter().find_map(|(on, why)| on.then_some(why))
+    }
+}
+
+#[derive(PartialEq, Debug)]
+enum Verdict {
+    Stay,
+    /// The pointer is off, but something keeps the panel: look again.
+    Wait(&'static str),
+    Close,
+}
+
+/// The pointer and the open panel.
+#[derive(Default)]
+struct Away {
+    /// The panel came by hover, not by a click, a key, the tray, a card or a ring.
+    by_hover: bool,
+    /// The pointer is off it and the clock runs.
+    off: bool,
+}
+
+impl Away {
+    /// The pointer moved; `off`: it is not on the panel.
+    fn moved(&mut self, off: bool) -> Clock {
+        let off = self.by_hover && off;
+        match (std::mem::replace(&mut self.off, off), off) {
+            (false, true) => Clock::Start,
+            (true, false) => Clock::Stop,
+            _ => Clock::Keep,
+        }
+    }
+
+    /// The grace time is over.
+    fn over(&mut self, off: bool, keeps: Keeps) -> Verdict {
+        if !(self.by_hover && self.off && off) {
+            self.off = false;
+            return Verdict::Stay;
+        }
+        keeps.why().map_or(Verdict::Close, Verdict::Wait)
+    }
+}
+
 /// A song plays, also when the strip shows something that ranks above it.
 fn music() -> bool {
     crate::panels::spotify::media_now().is_some_and(|(title, playing, _)| crate::strip::song(&title, playing).is_some())
@@ -118,8 +193,10 @@ fn section(mut page: usize) -> Option<usize> {
 pub(super) struct Hover {
     dwell: Dwell,
     timer: Timer,
-    /// The open panel came by hover, not by a click or a key.
-    pub opened_by_hover: bool,
+    away: Away,
+    leave: Timer,
+    /// What kept the panel at the last look, for the log.
+    kept: Option<&'static str>,
     /// The last section used in this run.
     last: Option<usize>,
 }
@@ -145,8 +222,65 @@ impl Island {
         }
     }
 
+    /// The pointer is off the panel that came by hover.
+    fn off_panel(&self) -> bool {
+        self.hover.away.by_hover && self.page.is_some() && self.cursor.is_some_and(|at| !self.is_ours(at))
+    }
+
+    fn wait_to_close(&self) {
+        self.hover.leave.start(TimerMode::SingleShot, GRACE, || events::push(Ev::HoverAway));
+    }
+
+    /// The open panel is the owner's now: a click, a key, the tray, a card or a ring opened it, or they asked for it.
+    pub(super) fn hover_ends(&mut self) {
+        self.hover.leave.stop();
+        (self.hover.away, self.hover.kept) = (Away::default(), None);
+    }
+
+    fn keeps(&self) -> Keeps {
+        let on = |name| self.page == table::index(name);
+        let typed = (on("today") || on("today-all")) && table::today::unkept() || on("meeting") && table::meeting::typed();
+        Keeps {
+            typing: self.panel.as_ref().is_some_and(|p| p.ui.global::<Nav>().get_in_field()),
+            unsaved: self.parked.is_some() || self.page.is_some_and(|p| (PANELS[p].def.hold)()) || typed,
+            pinned: alarm_on() || mimi_core::alarms::RINGING.load(SeqCst),
+            button: win::button_held(),
+            drag: table::shelf::dragging(),
+            dialog: panel::hwnd().is_some_and(win::under_dialog),
+            card: notice::waiting() || notice::shown().is_some(),
+        }
+    }
+
+    /// The pointer has been off the panel for GRACE.
+    pub(super) fn away_over(&mut self) {
+        let (off, keeps) = (self.off_panel(), self.keeps());
+        match self.hover.away.over(off, keeps) {
+            Verdict::Wait(why) => {
+                if self.hover.kept.replace(why) != Some(why) {
+                    note!("hover: stays, {why}");
+                }
+                self.wait_to_close();
+            }
+            Verdict::Close => self.close("pointer left"),
+            Verdict::Stay => {}
+        }
+    }
+
     /// Each move of the pointer.
     pub(super) fn dwell_move(&mut self, at: (i32, i32)) {
+        let off = self.off_panel();
+        match self.hover.away.moved(off) {
+            Clock::Start => {
+                note!("hover: off the panel");
+                self.wait_to_close();
+            }
+            Clock::Stop => {
+                note!("hover: back on the panel");
+                self.hover.leave.stop();
+                self.hover.kept = None;
+            }
+            Clock::Keep => {}
+        }
         let on = self.page.is_none() && !self.tuck.on && self.on_body(at);
         match self.hover.dwell.moved(on) {
             Clock::Start => {
@@ -174,7 +308,7 @@ impl Island {
         let x = f64::from(panel::WIDTH) / 2.0 + f64::from(at.0 - l.x) / scale - f64::from(l.canvas_w) / 2.0;
         self.open(page, (x, f64::from(at.1 - l.y) / scale));
         if self.page.is_some() {
-            self.hover.opened_by_hover = true;
+            self.hover.away.by_hover = true;
             note!("opened by hover");
         }
     }
@@ -192,7 +326,7 @@ impl Island {
     /// Nothing opens by hover again until the pointer has left the body once.
     pub(super) fn dwell_closed(&mut self) {
         self.hover.timer.stop();
-        self.hover.opened_by_hover = false;
+        self.hover_ends();
         let on = self.cursor.is_some_and(|at| self.on_body(at));
         self.hover.dwell.closed(on);
         if on {
@@ -257,6 +391,72 @@ mod tests {
             assert!(!d.rested(bars));
             assert_eq!(d.moved(true), Clock::Start, "the next move tries again");
         }
+    }
+
+    /// A panel that came by hover, with the pointer just gone off it.
+    fn left() -> Away {
+        let mut a = Away { by_hover: true, off: false };
+        assert_eq!(a.moved(true), Clock::Start);
+        a
+    }
+
+    #[test]
+    fn a_leave_closes_a_hover_panel_and_a_short_leave_does_not() {
+        assert_eq!(GRACE, Duration::from_millis(300));
+        let mut a = left();
+        assert_eq!(a.moved(true), Clock::Keep, "a move off it is no break");
+        assert_eq!(a.over(true, Keeps::default()), Verdict::Close);
+
+        let mut a = left();
+        assert_eq!(a.moved(false), Clock::Stop);
+        assert_eq!(a.over(false, Keeps::default()), Verdict::Stay);
+        assert_eq!(a.moved(true), Clock::Start, "the grace time begins anew");
+        // Back on it without a move (the panel grew under the pointer).
+        assert_eq!(a.over(false, Keeps::default()), Verdict::Stay);
+    }
+
+    #[test]
+    fn each_thing_to_lose_keeps_it_open_until_it_ends() {
+        let none = Keeps::default();
+        for keeps in [
+            Keeps { typing: true, ..none },
+            Keeps { unsaved: true, ..none },
+            Keeps { pinned: true, ..none },
+            Keeps { button: true, ..none },
+            Keeps { drag: true, ..none },
+            Keeps { dialog: true, ..none },
+            Keeps { card: true, ..none },
+        ] {
+            let mut a = left();
+            let why = keeps.why().unwrap();
+            assert_eq!(a.over(true, keeps), Verdict::Wait(why));
+            assert_eq!(a.over(true, keeps), Verdict::Wait(why), "still there at the next look");
+            assert_eq!(a.over(true, none), Verdict::Close, "{why}");
+        }
+    }
+
+    #[test]
+    fn only_a_hover_opening_closes_by_leaving() {
+        // Click, hotkey, tray, notice card and ring all go through Island::open, which starts from this.
+        let mut a = Away::default();
+        assert_eq!(a.moved(true), Clock::Keep);
+        assert_eq!(a.over(true, Keeps::default()), Verdict::Stay);
+        // Hover: dwell_over marks it after open.
+        a.by_hover = true;
+        assert_eq!(a.moved(true), Clock::Start);
+        // A hotkey or the tray on the panel that hover opened (Island::hover_ends): it is the owner's now.
+        a = Away::default();
+        assert_eq!(a.over(true, Keeps::default()), Verdict::Stay);
+        assert_eq!(a.moved(true), Clock::Keep);
+    }
+
+    #[test]
+    fn a_click_during_the_open_delay_is_a_click_opening() {
+        let (mut d, mut a) = (Dwell::default(), Away::default());
+        assert_eq!(d.moved(true), Clock::Start);
+        // The click opens the panel; a rest that was queued already comes after it.
+        assert!(!d.rested(Bars { open: true, ..Bars::default() }));
+        assert_eq!(a.moved(true), Clock::Keep);
     }
 
     #[test]

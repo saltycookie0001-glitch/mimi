@@ -218,6 +218,8 @@ impl Island {
 
     /// A panel that holds (or one that a ring set aside) is not replaced: it comes to the front instead.
     pub(super) fn keeps_held(&mut self) -> bool {
+        // Every ask of a key or the tray comes through here: the panel is no longer a passing one.
+        self.hover_ends();
         let holds = self.page.is_some_and(|p| (PANELS[p].def.hold)());
         if !crate::rules::keeps_held(holds, self.parked.is_some()) {
             return false;

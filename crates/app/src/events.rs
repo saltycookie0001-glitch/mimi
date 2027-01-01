@@ -44,6 +44,8 @@ pub enum Ev {
     Hover(bool),
     /// The pointer has rested on closed Mimi.
     HoverRest,
+    /// The pointer has been off a panel that came by hover.
+    HoverAway,
     /// Esc in the panel; true: a text field has the focus.
     Esc(bool),
     EmptyClick,

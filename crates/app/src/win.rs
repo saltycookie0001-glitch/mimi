@@ -18,7 +18,7 @@ use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::Controls::WM_MOUSELEAVE;
 use windows::Win32::UI::HiDpi::{GetDpiForMonitor, GetDpiForWindow, MDT_EFFECTIVE_DPI};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    GetAsyncKeyState, ReleaseCapture, SetCapture, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent, VK_LBUTTON, VK_MBUTTON, VK_RBUTTON, VK_XBUTTON1, VK_XBUTTON2,
+    GetAsyncKeyState, IsWindowEnabled, ReleaseCapture, SetCapture, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent, VK_LBUTTON, VK_MBUTTON, VK_RBUTTON, VK_XBUTTON1, VK_XBUTTON2,
 };
 use windows::Win32::UI::Input::{
     GetRawInputData, GetRegisteredRawInputDevices, HRAWINPUT, RAWINPUT, RAWINPUTDEVICE, RAWINPUTHEADER, RID_INPUT, RIDEV_INPUTSINK, RIM_TYPEMOUSE, RegisterRawInputDevices,
@@ -285,7 +285,18 @@ fn file_view(class: &str) -> bool {
 /// A mouse button is down now.
 pub fn button_held() -> bool {
     // SAFETY: plain queries.
-    [VK_LBUTTON, VK_RBUTTON, VK_MBUTTON, VK_XBUTTON1, VK_XBUTTON2].iter().any(|k| unsafe { GetAsyncKeyState(i32::from(k.0)) } < 0)
+    any_held(|key| unsafe { GetAsyncKeyState(key) })
+}
+
+/// `state`: as GetAsyncKeyState, negative while the key is down.
+fn any_held(state: impl Fn(i32) -> i16) -> bool {
+    [VK_LBUTTON, VK_RBUTTON, VK_MBUTTON, VK_XBUTTON1, VK_XBUTTON2].iter().any(|k| state(i32::from(k.0)) < 0)
+}
+
+/// A modal dialog of this window is open (the converter's Browse): Windows disables the owner.
+pub fn under_dialog(hwnd: HWND) -> bool {
+    // SAFETY: a plain query.
+    !unsafe { IsWindowEnabled(hwnd) }.as_bool()
 }
 
 /// None on the secure desktop.
@@ -441,6 +452,17 @@ mod tests {
         let send = |msg| unsafe { super::wndproc(HWND::default(), msg, WPARAM(0), LPARAM(0)) }.0;
         assert_eq!(send(WM_QUERYENDSESSION), 1);
         assert_eq!(send(WM_ENDSESSION), 0);
+    }
+
+    #[test]
+    fn a_button_is_held_when_one_of_the_five_is_down_now() {
+        // 1, 2, 4, 5, 6: left, right, middle and the two side buttons.
+        for down in [1, 2, 4, 5, 6] {
+            assert!(super::any_held(|key| if key == down { i16::MIN } else { 0 }), "{down}");
+        }
+        // "Pressed since the last call" (bit 0) is not held; neither is a key of the keyboard.
+        assert!(!super::any_held(|_| 1));
+        assert!(!super::any_held(|key| if key == 0x20 { i16::MIN } else { 0 }));
     }
 
     #[test]
