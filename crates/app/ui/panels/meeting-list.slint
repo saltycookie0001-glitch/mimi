@@ -87,7 +87,7 @@ export component MeetingList inherits Rectangle {
         running: true;
         triggered => { MeetingData.tick(); }
     }
-    SectionRow { x: 0; y: 0; section: "home"; title: MeetingWords.gc-meetings; back: true; }
+    SectionRow { x: 0; y: 0; page: "meeting"; }
     if MeetingData.rows.length > 0: List {
         opacity: Reveal.at(2);
         x: 16px;

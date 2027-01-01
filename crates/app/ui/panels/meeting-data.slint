@@ -18,6 +18,8 @@ export struct CalendarRow {
 export global MeetingData {
     /// 0 new event, 1 meetings, 2 Google setup, 3 pick a service, 4 link steps.
     in property <int> view;
+    /// The list of meetings: the one view with a section row (shared/sections.slint).
+    out property <bool> listing: root.view == 1;
     /// The height of the body, logical px.
     in property <int> h: 232;
     // New event.

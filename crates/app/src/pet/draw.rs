@@ -6,7 +6,7 @@ use super::dress::Pictures;
 use super::maths::LID_STEPS;
 use super::shapes::{Body, Face, Rings, brushes::Brushes, pt, rect};
 use super::strip;
-use crate::motion::CLOSED;
+use crate::motion::{CLOSED, Perch};
 use crate::theme::Theme;
 use std::cell::RefCell;
 use windows::Win32::Graphics::Direct2D::*;
@@ -33,6 +33,27 @@ pub struct Pose {
     pub line: Option<u16>,
     /// The revision of the words on a strip (strip.rs); 0: none.
     pub strip: u32,
+    /// The seat of a section row, and the pill on it (motion.rs).
+    pub perch: Perch,
+}
+
+/// The face on the body: its centre (x from the middle of the canvas, y from the top) and the `k` and size of the plate
+/// and all on it. In the seat of a section row it is the small face of the closed size (board C).
+#[derive(Clone, Copy)]
+pub struct Place {
+    pub x: f32,
+    pub y: f32,
+    pub k: f32,
+    size: f32,
+}
+
+pub fn place(body: (f32, f32, f32), k: f32, perch: Perch) -> Place {
+    let (w, h, _) = body;
+    let on = perch.on;
+    let mix = |a: f32, b: f32| a + (b - a) * on;
+    // Its place while the body is still narrow: never outside it.
+    let room = (w / 2.0 - 30.0).max(0.0);
+    Place { x: face_dx(body, k) + perch.seat.x.clamp(-room, room), y: mix(face_y(h, k), perch.seat.y), k: k * (1.0 - on), size: mix(face_size(h), SMALL) }
 }
 
 /// The height of a body on which the closed plate has its full 62 x 30, its centre 20 px down.
@@ -111,8 +132,7 @@ impl Drop for Fade<'_> {
 }
 
 /// Half width, top and bottom of the area the eyes can reach.
-pub fn eye_box(height: f32, k: f32) -> (f32, f32, f32) {
-    let y = face_y(height, k);
+pub fn eye_box(Place { y, k, .. }: Place) -> (f32, f32, f32) {
     (24.0 + 9.0 * k, y - 11.0 - 5.0 * k, y + 11.0 + 5.0 * k)
 }
 
@@ -144,8 +164,9 @@ impl Painter {
     /// The squish of the face, from its top centre.
     fn squish(&self, pose: Pose) -> Matrix3x2 {
         let (sx, sy) = pose.squish;
-        let top = face_y(pose.body.1, pose.face) - (15.0 + 5.0 * pose.face) * face_size(pose.body.1);
-        Matrix3x2 { m11: sx, m12: 0.0, m21: 0.0, m22: sy, m31: (self.canvas_w / 2.0 + face_dx(pose.body, pose.face)) * (1.0 - sx), m32: top * (1.0 - sy) }
+        let at = place(pose.body, pose.face, pose.perch);
+        let top = at.y - (15.0 + 5.0 * at.k) * at.size;
+        Matrix3x2 { m11: sx, m12: 0.0, m21: 0.0, m22: sy, m31: (self.canvas_w / 2.0 + at.x) * (1.0 - sx), m32: top * (1.0 - sy) }
     }
 
     /// The whole picture. Call between BeginDraw and EndDraw.
@@ -167,16 +188,15 @@ impl Painter {
         if hat > 0 {
             // SAFETY: as in `draw_static`.
             unsafe { rt.SetTransform(&(self.plate(pose) * shift)) };
-            self.pictures.hat(rt, hat, pose.face, dy, alpha);
+            self.pictures.hat(rt, hat, place(pose.body, pose.face, pose.perch).k, dy, alpha);
         }
     }
 
     /// The plate is built 62 x 30 around (66, 20). Closed it shows at SMALL of that; on a panel it is 84 x 40.
     fn plate(&self, pose: Pose) -> Matrix3x2 {
-        let k = pose.face;
-        let s = face_size(pose.body.1);
-        let (sx, sy) = (s * (1.0 + k * (84.0 / 62.0 - 1.0)), s * (1.0 + k * (40.0 / 30.0 - 1.0)));
-        let plate = Matrix3x2 { m11: sx, m12: 0.0, m21: 0.0, m22: sy, m31: self.canvas_w / 2.0 + face_dx(pose.body, k) - 66.0 * sx, m32: face_y(pose.body.1, k) - 20.0 * sy };
+        let at = place(pose.body, pose.face, pose.perch);
+        let (sx, sy) = (at.size * (1.0 + at.k * (84.0 / 62.0 - 1.0)), at.size * (1.0 + at.k * (40.0 / 30.0 - 1.0)));
+        let plate = Matrix3x2 { m11: sx, m12: 0.0, m21: 0.0, m22: sy, m31: self.canvas_w / 2.0 + at.x - 66.0 * sx, m32: at.y - 20.0 * sy };
         plate * self.squish(pose)
     }
 
@@ -229,6 +249,7 @@ impl Painter {
             }
             let _fade = Fade::new(rt, shown, pose, self.canvas_w, Matrix3x2::identity());
 
+            self.pill(rt, pose);
             rt.SetTransform(&self.plate(pose));
             self.rings(rt, &s.shadow, &b.face_shadow);
             rt.FillGeometry(&s.drop, &b.face_drop, None);
@@ -239,11 +260,31 @@ impl Painter {
             for (brush, x) in [(&b.cheek_left, 42.5), (&b.cheek_right, 89.5)] {
                 rt.FillEllipse(&ellipse(x, 29.0, 5.0, 3.0), brush);
             }
-            self.pictures.plate(rt, pose.wear, pose.face, self.theme);
+            self.pictures.plate(rt, pose.wear, place(pose.body, pose.face, pose.perch).k, self.theme);
             rt.FillGeometry(&s.top, &b.face_top, None);
             rt.FillGeometry(&s.bottom, &b.face_bottom, None);
         }
         Ok(())
+    }
+
+    /// The pill of the selected slot, under the face. It moves with her and stays inside the body.
+    fn pill(&self, rt: &ID2D1RenderTarget, pose: Pose) {
+        let Perch { seat, on } = pose.perch;
+        if on == 0.0 {
+            return;
+        }
+        let at = place(pose.body, pose.face, pose.perch);
+        let (w, h, _) = pose.body;
+        let (x, y) = (self.canvas_w / 2.0 + at.x + seat.left, at.y + seat.top);
+        let shape = D2D1_ROUNDED_RECT { rect: rect(x, y, seat.w, seat.h), radiusX: seat.h / 2.0, radiusY: seat.h / 2.0 };
+        // SAFETY: as in `draw_static`.
+        unsafe {
+            rt.SetTransform(&Matrix3x2::identity());
+            rt.PushAxisAlignedClip(&rect((self.canvas_w - w) / 2.0 + 4.0, 0.0, w - 8.0, h - 4.0), D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
+            self.brushes.pill.SetOpacity(on);
+            rt.FillRoundedRectangle(&shape, &self.brushes.pill);
+            rt.PopAxisAlignedClip();
+        }
     }
 
     /// A countdown tick over the drawn picture: the digits, and the new piece of the round's line.
@@ -281,17 +322,18 @@ impl Painter {
     pub fn draw_eyes(&self, rt: &ID2D1RenderTarget, pose: Pose, shift: Matrix3x2) {
         let (s, b) = (&self.face, &self.brushes);
         let base = self.squish(pose) * shift;
-        let k = pose.face;
+        let at = place(pose.body, pose.face, pose.perch);
+        let k = at.k;
         // Closed: 10x13 beads 23 apart. Panel: 14x20 beads 36 apart, and a longer look (panels.css --bw, --bh, --cd, --p).
         let shut = f32::from(pose.lid) / f32::from(LID_STEPS);
         // Sleeping eyes sit a little further apart.
-        let small = face_size(pose.body.1);
+        let small = at.size;
         let half_sep = (11.5 + if pose.asleep { shut } else { 0.0 } + 6.5 * k) * small;
         let reach = (1.0 + k / 3.0) * small;
         let size = (small * (1.0 + 0.4 * k), small * (1.0 + 7.0 / 13.0 * k));
         for side in [-1.0, 1.0] {
-            let x = self.canvas_w / 2.0 + face_dx(pose.body, k) + side * half_sep + pose.look.0 * reach;
-            let y = face_y(pose.body.1, k) + pose.look.1 * reach;
+            let x = self.canvas_w / 2.0 + at.x + side * half_sep + pose.look.0 * reach;
+            let y = at.y + pose.look.1 * reach;
             // The lid: the eye gets flat and a little wider; a sleeping eye ends as an arc.
             let arc = pose.asleep && pose.lid == LID_STEPS;
             let squash = if arc { (1.0, 1.0) } else { (1.0 + 0.25 * shut, 1.0 - 0.85 * shut) };

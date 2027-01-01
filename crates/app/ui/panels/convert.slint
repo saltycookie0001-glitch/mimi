@@ -204,7 +204,7 @@ export component Convert inherits Rectangle {
             running: root.phase == 3;
             triggered => { ConvertData.tick(); }
         }
-        SectionRow { x: 0; y: 0; section: "home"; title: ConvertWords.home-convert; back: true; }
+        SectionRow { x: 0; y: 0; page: "convert"; }
         // ---- no file yet: the drop box ----
         if root.phase == 0: Rectangle {
             opacity: Reveal.at(1);

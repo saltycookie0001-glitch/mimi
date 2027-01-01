@@ -4,7 +4,7 @@ use super::{Island, alarm_on, frame::Frames, nav, shape_of};
 use crate::backend::Backend;
 use crate::events::{self, Ev};
 use crate::log::note;
-use crate::motion::Shape;
+use crate::motion::{self, Perch, Seat, Shape};
 use crate::notice;
 use crate::panel::{self, Panel};
 use crate::panels::{Ctx, PANELS};
@@ -184,6 +184,31 @@ impl Island {
             self.motion.aim(to, now);
         }
         self.record(now);
+    }
+
+    /// Her face goes to the seat of the page that shows, or back to the middle. Called at every turn: the page, its
+    /// view, the language or a ring may have changed (ui/shared/sections.slint says where the seat is).
+    pub(super) fn seat_turn(&mut self) {
+        let now = self.now();
+        let seat = self.panel.as_ref().map(|p| p.ui.get_seat()).map_or_else(Seat::default, |s| Seat { x: s.x, y: s.y, left: s.left, top: s.top, w: s.w, h: s.h });
+        let to = motion::seat_for(self.page.is_some() && self.waiting.is_none(), alarm_on(), seat);
+        let changed = if self.calm {
+            // On a close the content fades first, then the body and the face are in their places.
+            self.slide.jump(to, now, if self.page.is_none() { 0.1 } else { 0.0 })
+        } else {
+            self.slide.aim(to, now)
+        };
+        if !changed {
+            return;
+        }
+        if self.frames.is_none() {
+            self.record(now);
+        }
+        // Her eyes look from where she will be.
+        if let Some(at) = self.cursor.filter(|_| !self.glancing(now)) {
+            let (dx, dy) = self.offset_from(at, self.motion.target(), Perch::rest(to));
+            self.pet.glance(dx, dy, now);
+        }
     }
 
     /// Counts the frames of the move that starts now, for the log.

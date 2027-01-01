@@ -4,11 +4,11 @@
 
 use crate::events::{Ev, push};
 use crate::log::note;
-use crate::motion::Shape;
+use crate::motion::{Perch, Shape};
 use crate::panels::PANELS;
 use crate::skin;
 use crate::theme::Theme;
-use crate::{Act, K, Nav, PanelWindow, Reveal, Skin, Tr, Trace};
+use crate::{Act, K, Nav, PanelWindow, Reveal, Sections, Skin, Tr, Trace};
 use slint::winit_030::winit::platform::windows::WindowAttributesExtWindows;
 use slint::winit_030::winit::window::WindowAttributes;
 use slint::{ComponentHandle, PhysicalPosition, PlatformError};
@@ -126,6 +126,13 @@ impl Panel {
     /// Reduced motion.
     pub fn set_calm(&self, calm: bool) {
         self.ui.global::<Reveal>().set_calm(calm);
+    }
+
+    /// Her face now: the section row keeps clear of it.
+    pub fn face(&self, perch: Perch) {
+        let row = self.ui.global::<Sections>();
+        row.set_face_at(perch.seat.x);
+        row.set_face_on(perch.on);
     }
 
     /// The content: ms since there is room for it, and the opacity of the whole.

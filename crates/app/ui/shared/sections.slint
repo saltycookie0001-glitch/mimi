@@ -1,9 +1,13 @@
-// The row of section icons at the top of a panel, and the places of its slots.
+// The row of section icons at the top of a panel, the places of its slots, and the seat of Mimi's face in it.
 import { Act } from "act.slint";
 import { Tr } from "i18n.slint";
 import { K, FocusBox, RoundKey } from "controls.slint";
 import { Reveal } from "reveal.slint";
 import { Trace } from "base.slint";
+import { ConvertWords } from "../panels/convert.words.slint";
+import { SystemWords } from "../panels/system.words.slint";
+import { MeetingWords } from "../panels/meeting.words.slint";
+import { MeetingData } from "../panels/meeting-data.slint";
 
 export struct Section {
     /// The page that a click opens (panels.list).
@@ -14,11 +18,37 @@ export struct Section {
     stroke: length,
 }
 
-// Places are in the 470 px layer. The face stays at its centre (app.slint: x 193 to 277): the first left-count
-// slots go from the left edge to it, the others end at the right edge.
+/// What the row of one page says. section "": the page has no row.
+export struct Row {
+    section: string,
+    /// What the selected slot says; empty: the section's name.
+    title: string,
+    /// A page under a section has the Back key.
+    back: bool,
+}
+
+/// Where Mimi's face sits in the selected slot: its centre from the middle of the panel and from its top, and the pill
+/// from that centre. w 0: no row. Rust reads it (island/mod.rs) and draws the face and the pill there.
+export struct Seat {
+    x: length,
+    y: length,
+    left: length,
+    top: length,
+    w: length,
+    h: length,
+}
+
+/// The name in the selected slot; a hidden one measures it.
+export component SlotName inherits Text {
+    font-size: 14px;
+    font-weight: 700;
+    accessible-role: none;
+}
+
+// Places are in the 470 px layer. The slots run from the left edge, or after the Back key, to the right edge with one
+// gap between them (board C).
 export global Sections {
-    // In order; volume goes after music, clipboard after tasks. Only these five fit around a face at the centre:
-    // move the face before you add one (a fourth slot on the left would lie on it). left-count then changes too.
+    // In order; volume goes after music, clipboard after tasks.
     out property <[Section]> all: [
         { page: "spotify", name: Tr.sec-music, stroke: 1.5px,
           icon: "M8.5 17.5V6.2L19 4v11.3M8.5 17.5a2.7 2.4 0 1 1-5.4 0a2.7 2.4 0 1 1 5.4 0M19 15.3a2.7 2.4 0 1 1-5.4 0a2.7 2.4 0 1 1 5.4 0" },
@@ -30,34 +60,78 @@ export global Sections {
         { page: "home", name: Tr.sec-more, stroke: 1.5px,
           icon: "M4.5 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0M11 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0M17.5 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0" },
     ];
-    out property <int> left-count: 3;
     out property <length> top: 12px;
     out property <length> slot-w: 36px;
     out property <length> slot-h: 32px;
-    out property <length> gap: 4px;
+    // The selected slot: the face (52 x 25, its closed size: pet/draw.rs), then the name.
+    out property <length> face-x: 29px;
+    out property <length> face-y: 15.5px;
+    out property <length> face-end: 58px;
+    out property <length> name-x: 64px;
+    out property <length> tail: 14px;
 
-    // The slot of this page; seven slots at most.
-    public pure function index(page: string) -> int {
-        root.all[0].page == page ? 0 : root.all[1].page == page ? 1 : root.all[2].page == page ? 2
-            : root.all[3].page == page ? 3 : root.all[4].page == page ? 4 : root.all[5].page == page ? 5 : 6
+    // Her face now: its centre from the middle of the panel, and how far it is in the seat. Rust sets them.
+    in property <length> face-at: -1000px;
+    in property <float> face-on: 1;
+    // The row lies over her window. 1: [from, to] is clear of her face; 0: she slides under it. The face is 52 px wide
+    // in the seat and 84 px in the middle of another panel.
+    public pure function clear(from: length, to: length) -> float {
+        clamp(max(from - 235px - root.face-at, 235px + root.face-at - to) / 1px - (42 - 16 * root.face-on), 0, 6) / 6
     }
-    // The selected slot holds the icon and a label of this width.
-    public pure function width(i: int, selected: int, label-w: length) -> length {
-        i == selected ? label-w + 46px : root.slot-w
+
+    // The one list of the pages that carry the row.
+    public pure function row(page: string) -> Row {
+        if page == "focus" {
+            return { section: "focus", title: "", back: false };
+        }
+        if page == "convert" {
+            return { section: "home", title: ConvertWords.home-convert, back: true };
+        }
+        if page == "system" {
+            return { section: "home", title: SystemWords.home-system, back: true };
+        }
+        if page == "meeting" && MeetingData.listing {
+            return { section: "home", title: MeetingWords.gc-meetings, back: true };
+        }
+        return { section: "", title: "", back: false };
     }
-    // back: the Back key stands at the left edge.
-    public pure function x(i: int, selected: int, label-w: length, back: bool) -> length {
-        i < root.left-count
-            ? (back ? 56px : 16px) + i * (root.slot-w + root.gap) + (selected < i ? label-w + 46px - root.slot-w : 0px)
-            : 454px - (root.all.length - i) * root.slot-w - (root.all.length - 1 - i) * root.gap
-                - (selected >= i ? label-w + 46px - root.slot-w : 0px)
+    // The slot of this section; seven slots at most.
+    public pure function index(section: string) -> int {
+        root.all[0].page == section ? 0 : root.all[1].page == section ? 1 : root.all[2].page == section ? 2
+            : root.all[3].page == section ? 3 : root.all[4].page == section ? 4 : root.all[5].page == section ? 5 : 6
+    }
+    public pure function name(row: Row) -> string {
+        row.title != "" ? row.title : root.all[root.index(row.section)].name
+    }
+    // The selected slot holds the face and a name of this width.
+    public pure function width(i: int, selected: int, name-w: length) -> length {
+        i == selected ? root.name-x + name-w + root.tail : root.slot-w
+    }
+    public pure function x(i: int, selected: int, name-w: length, back: bool) -> length {
+        (back ? 56px : 16px)
+            + i * (root.slot-w + ((back ? 398px : 438px) - root.all.length * root.slot-w - (root.width(selected, selected, name-w) - root.slot-w))
+                / (root.all.length - 1))
+            + (selected < i ? root.width(selected, selected, name-w) - root.slot-w : 0px)
+    }
+    public pure function seat(row: Row, name-w: length) -> Seat {
+        if row.section == "" {
+            return { x: 0px, y: 0px, left: 0px, top: 0px, w: 0px, h: 0px };
+        }
+        return {
+            x: root.x(root.index(row.section), root.index(row.section), name-w, row.back) + root.face-x - 235px,
+            y: root.top + root.face-y,
+            left: -root.face-x,
+            top: -root.face-y,
+            w: root.width(0, 0, name-w),
+            h: root.slot-h,
+        };
     }
 }
 
 component Slot inherits Rectangle {
     in property <Section> section;
     in property <bool> selected;
-    /// The words beside the icon of the selected slot.
+    /// The words beside her face in the selected slot.
     in property <string> title;
     function fire() {
         Trace.clicked(root.section.name);
@@ -65,7 +139,8 @@ component Slot inherits Rectangle {
     }
     height: Sections.slot-h;
     border-radius: self.height / 2;
-    background: touch.pressed || touch.has-hover ? K.hover : transparent;
+    // Her face and the pill are drawn under this window: the selected slot must not cover them.
+    background: !root.selected && (touch.pressed || touch.has-hover) ? K.hover : transparent;
     accessible-role: button;
     accessible-label: root.section.name;
     accessible-description: root.selected ? root.title : "";
@@ -73,32 +148,37 @@ component Slot inherits Rectangle {
     FocusBox {
         name: root.section.name;
         radius: root.height / 2;
+        // A click on her face takes no focus.
+        focus-on-click: !root.selected;
         activate => { root.fire(); }
     }
-    Path {
-        x: root.selected ? 10px : (root.width - self.width) / 2;
+    if !root.selected: Path {
+        opacity: Sections.clear(root.x + 8px, root.x + root.width - 8px);
+        x: (root.width - self.width) / 2;
         y: (root.height - self.height) / 2;
         width: 20px;
         height: 20px;
         viewbox-width: 24;
         viewbox-height: 24;
         commands: root.section.icon;
-        stroke: root.selected ? K.am : touch.has-hover ? K.txt : K.dim;
+        stroke: touch.has-hover ? K.txt : K.dim;
         stroke-width: root.section.stroke;
         fill: transparent;
     }
-    if root.selected: Text {
-        x: 36px;
-        width: parent.width - 36px;
+    if root.selected: SlotName {
+        // It comes when she is past it.
+        opacity: Sections.clear(root.x + Sections.name-x, root.x + root.width - Sections.tail);
+        x: Sections.name-x;
+        width: parent.width - self.x;
         height: 100%;
         vertical-alignment: center;
         text: root.title;
-        font-size: 14px;
-        font-weight: 700;
-        color: K.am;
-        accessible-role: none;
+        color: K.txt;
     }
     touch := TouchArea {
+        // Not over her face: a click there pets her (app.slint).
+        x: root.selected ? Sections.face-end : 0px;
+        width: parent.width - self.x;
         clicked => { root.fire(); }
         pointer-event(e) => { Trace.pointer("section " + root.section.name, e.kind); }
     }
@@ -106,36 +186,29 @@ component Slot inherits Rectangle {
 
 /// Takes the place of Header: 470 x 56.
 export component SectionRow inherits Rectangle {
-    /// The page of the selected slot: a panel under More passes "home".
-    in property <string> section;
-    /// What the selected slot says; empty: the section's name.
-    in property <string> title;
-    /// A page under a section has the Back key.
-    in property <bool> back;
-    property <int> selected: Sections.index(root.section);
-    property <string> shown: root.title != "" ? root.title : Sections.all[root.selected].name;
+    /// The panel's name in panels.list: Sections.row says what its row shows.
+    in property <string> page;
+    property <Row> info: Sections.row(root.page);
+    property <int> selected: Sections.index(root.info.section);
     width: 470px;
     height: 56px;
     opacity: Reveal.at(0);
-    label := Text {
+    label := SlotName {
         visible: false;
-        text: root.shown;
-        font-size: 14px;
-        font-weight: 700;
-        accessible-role: none;
+        text: Sections.name(root.info);
     }
-    if root.back: RoundKey {
+    if root.info.back: RoundKey {
         x: 16px;
         y: Sections.top;
         label: Tr.common-back-menu;
         clicked => { Act.back(); }
     }
     for s[i] in Sections.all: Slot {
-        x: Sections.x(i, root.selected, label.preferred-width, root.back);
+        x: Sections.x(i, root.selected, label.preferred-width, root.info.back);
         y: Sections.top;
         width: Sections.width(i, root.selected, label.preferred-width);
         section: s;
         selected: i == root.selected;
-        title: root.shown;
+        title: label.text;
     }
 }

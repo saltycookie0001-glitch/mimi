@@ -9,7 +9,7 @@ mod shapes;
 pub mod strip;
 
 use crate::motion::Shape;
-pub use draw::{Pose, face_y};
+pub use draw::{Pose, place};
 use maths::{Blink, Follow, HAT_OFF_SECS, LID_FRAME_SECS, LID_STEPS, NOD_SECS, PUT_ON_SECS, SLEEP_SECS, SQUISH_SECS, WAKE_SECS, hat_drop, hat_off, look, quantise, squash, squish};
 
 /// What Mimi wears from the Kiln. hat: 0 none, 1 beret, 2 sprout, 3 teapot. glaze: 0, 1 celadon, 2 honey.
@@ -217,7 +217,7 @@ impl Pet {
         let strip = if strip::alpha(shape.w, shape.h, shape.face) > 0.0 { self.strip } else { 0 };
         // The small face of a strip wears no hat (mimi-1.2 look.css).
         let hat = if strip == 0 { hat } else { (0, 0.0, 1.0) };
-        Pose { look: (x as f32, y as f32), lid, asleep, squish: (sx, sy), body: (shape.w, shape.h, shape.r), face: shape.face, wear: self.wear, hat, line, strip }
+        Pose { look: (x as f32, y as f32), lid, asleep, squish: (sx, sy), body: (shape.w, shape.h, shape.r), face: shape.face, wear: self.wear, hat, line, strip, perch: Default::default() }
     }
 
     /// True while a frame clock is needed. A lid moves in few steps: a timer is enough for it.

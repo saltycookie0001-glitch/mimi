@@ -17,9 +17,10 @@ import { Fonts } from "shared/fonts.slint";
 import { Reveal } from "shared/reveal.slint";
 import { Skin } from "shared/skin.slint";
 import { Pages, PanelSizes } from "pages.slint";
+import { Sections, Row, Seat, SlotName } from "shared/sections.slint";
 import { NoticeCard, CardHostData } from "panels/card-host.slint";
 export * from "data.slint";
-export { Tr, Nav, Trace, Act, K, Reveal, Skin }
+export { Tr, Nav, Trace, Act, K, Reveal, Skin, Sections, Seat }
 
 export component PanelWindow inherits Window {
     /// The row of panels.list.
@@ -33,6 +34,13 @@ export component PanelWindow inherits Window {
     in property <bool> closing;
     /// The body is on its way to a panel.
     in property <bool> growing: true;
+    property <Row> section-row: Sections.row(PanelSizes.names[root.page]);
+    row-name := SlotName {
+        visible: false;
+        text: Sections.name(root.section-row);
+    }
+    /// Where Mimi's face sits on this page, for Rust; w 0: the page has no section row.
+    out property <Seat> seat: Sections.seat(root.section-row, row-name.preferred-width);
     // A page takes its focused control with it: the keys come back to the window.
     changed page => {
         Nav.in-field = false;
@@ -85,12 +93,14 @@ export component PanelWindow inherits Window {
                 TouchArea {
                     clicked => { Act.empty-click(); }
                 }
-                // The face is drawn under this window; a click on it pets Mimi.
+                // The face is drawn under this window; a click on it pets Mimi. On a section row it sits, small, in
+                // the selected slot.
                 TouchArea {
-                    x: 193px;
-                    y: 8px;
-                    width: 84px;
-                    height: 40px;
+                    property <bool> seated: root.seat.w > 0;
+                    x: self.seated ? 235px + root.seat.x - 26px : 193px;
+                    y: self.seated ? root.seat.y - 12.5px : 8px;
+                    width: self.seated ? 52px : 84px;
+                    height: self.seated ? 25px : 40px;
                     clicked => { Act.face-click(); }
                     pointer-event(e) => { Trace.pointer("face", e.kind); }
                 }

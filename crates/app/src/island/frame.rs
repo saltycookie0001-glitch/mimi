@@ -2,7 +2,7 @@
 
 use super::{DRAW_WAIT_SECS, Island, shape_of};
 use crate::log::{self, note};
-use crate::pet::layered::Surface;
+use crate::pet::{Pose, layered::Surface};
 use crate::theme::THEMES;
 use crate::win;
 use slint::TimerMode;
@@ -29,12 +29,12 @@ impl Island {
             self.panel_ready();
         }
         let shape = self.motion.at(now);
-        let moving = self.motion.moving(now);
+        let moving = self.motion.moving(now) || self.slide.moving(now);
         if self.page.is_some() {
             self.pet.keep_awake(now);
         }
         self.pet.scale = self.layout.scale;
-        let pose = self.pet.pose(now, shape);
+        let pose = Pose { perch: self.slide.at(now), ..self.pet.pose(now, shape) };
         let layout = match win::place(self.offset, self.motion.canvas(now)) {
             Ok(l) => l,
             Err(_) => self.layout,
@@ -72,6 +72,7 @@ impl Island {
                 p.reveal(t, fade);
             }
             p.clip(shape);
+            p.face(pose.perch);
             p.ui.set_growing(!closing && (self.waiting.is_some() || self.motion.moving(now)));
             // On the way out it takes clicks on what is left of it only.
             if closing {

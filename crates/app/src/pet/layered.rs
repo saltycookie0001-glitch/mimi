@@ -3,7 +3,7 @@
 //! From mimi-rust/src/present/layered.rs.
 
 use super::bars::{self, Heights};
-use super::draw::{Painter, Pose, eye_box, face_dx};
+use super::draw::{Painter, Pose, eye_box, place};
 use super::strip;
 use crate::theme::Theme;
 use crate::win::Layout;
@@ -97,10 +97,10 @@ impl Surface {
     }
 
     /// Every pixel the eyes can reach, in any state.
-    fn eye_area(&self, body: (f32, f32, f32), face: f32) -> RECT {
-        let (s, mid) = (self.layout.scale, self.layout.canvas_w / 2.0 + face_dx(body, face));
-        let height = body.1;
-        let (half_w, top, bottom) = eye_box(height, face);
+    fn eye_area(&self, pose: Pose) -> RECT {
+        let at = place(pose.body, pose.face, pose.perch);
+        let (s, mid) = (self.layout.scale, self.layout.canvas_w / 2.0 + at.x);
+        let (half_w, top, bottom) = eye_box(at);
         RECT {
             left: (((mid - half_w) * s).floor() as i32).max(0),
             top: (top * s).floor() as i32,
@@ -253,9 +253,9 @@ impl Surface {
     }
 
     pub fn present(&mut self, pose: Pose) -> Result<()> {
-        // A squish or a growing panel changes the static picture every frame: draw it all.
+        // A squish, a growing panel or a sliding face changes the static picture every frame: draw it all.
         // A moving hat reaches outside the area of the eyes, also on its last step.
-        if pose.squish != (1.0, 1.0) || self.last.is_some_and(|l| l.body != pose.body || l.hat != pose.hat) {
+        if pose.squish != (1.0, 1.0) || self.last.is_some_and(|l| l.body != pose.body || l.hat != pose.hat || l.perch != pose.perch) {
             return self.redraw(pose);
         }
         self.tick(pose)?;
@@ -266,7 +266,7 @@ impl Surface {
             return Ok(());
         }
         self.last = Some(pose);
-        let mut dirty = self.eye_area(pose.body, pose.face);
+        let mut dirty = self.eye_area(pose);
         let whole = self.kept_for != Some(key);
         if whole {
             dirty = self.whole();
@@ -333,6 +333,7 @@ mod tests {
                 hat: (0, 0.0, 1.0),
                 line: Some(line),
                 strip: revision,
+                perch: Default::default(),
             };
             let mut ticked = surface();
             ticked.present(pose(view("24:38"), 10)).unwrap();
@@ -361,8 +362,19 @@ mod tests {
         let factory: ID2D1Factory = unsafe { D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, None) }.unwrap();
         let window = unsafe { CreateWindowExW(WS_EX_LAYERED, windows::core::w!("STATIC"), windows::core::w!(""), WS_POPUP, 0, 0, 1, 1, None, None, None, None) }.unwrap();
         let revision = strip::set(&Some(View::Music { title: "Paper Lanterns".into(), cover: None }), 0);
-        let pose =
-            |look| Pose { look, lid: 0, asleep: false, squish: (1.0, 1.0), body: (strip::MUSIC_W, 32.0, 16.0), face: 0.0, wear: Default::default(), hat: (0, 0.0, 1.0), line: None, strip: revision };
+        let pose = |look| Pose {
+            look,
+            lid: 0,
+            asleep: false,
+            squish: (1.0, 1.0),
+            body: (strip::MUSIC_W, 32.0, 16.0),
+            face: 0.0,
+            wear: Default::default(),
+            hat: (0, 0.0, 1.0),
+            line: None,
+            strip: revision,
+            perch: Default::default(),
+        };
         for scale in [1.0f32, 1.25, 1.5, 2.0] {
             let layout = Layout { x: 0, y: 0, w: (374.0 * scale) as i32, h: (60.0 * scale) as i32, scale, canvas_w: 374.0 };
             let surface = || Surface::new(&factory, window, layout, &crate::theme::THEMES[0]).unwrap();
@@ -387,6 +399,37 @@ mod tests {
             assert!(moved.pixels().0 == still.pixels().0, "eyes at scale {scale}");
         }
         assert!(!strip::broken());
+        // SAFETY: the window made above.
+        unsafe { DestroyWindow(window) }.unwrap();
+    }
+
+    /// A face that went from seat to seat leaves no trace of itself or its pill, and an eye move there covers it.
+    #[test]
+    fn a_moved_face_draws_the_same_picture_as_a_whole_redraw() {
+        use crate::motion::{Perch, Seat};
+        use windows::Win32::UI::WindowsAndMessaging::{CreateWindowExW, DestroyWindow, WS_EX_LAYERED, WS_POPUP};
+        // SAFETY: a factory used by this thread only, and a layered window that is never shown.
+        let factory: ID2D1Factory = unsafe { D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, None) }.unwrap();
+        let window = unsafe { CreateWindowExW(WS_EX_LAYERED, windows::core::w!("STATIC"), windows::core::w!(""), WS_POPUP, 0, 0, 1, 1, None, None, None, None) }.unwrap();
+        let seat = |x| Perch { seat: Seat { x, y: 27.5, left: -29.0, top: -15.5, w: 120.0, h: 32.0 }, on: 1.0 };
+        let pose =
+            |perch, look| Pose { look, lid: 0, asleep: false, squish: (1.0, 1.0), body: (470.0, 224.0, 32.0), face: 1.0, wear: Default::default(), hat: (0, 0.0, 1.0), line: None, strip: 0, perch };
+        for scale in [1.0f32, 1.25, 1.5, 2.0] {
+            let layout = Layout { x: 0, y: 0, w: (520.0 * scale) as i32, h: (257.0 * scale) as i32, scale, canvas_w: 520.0 };
+            let surface = || Surface::new(&factory, window, layout, &crate::theme::THEMES[0]).unwrap();
+            let mut moved = surface();
+            // The middle, the first seat, an eye move there, then a far seat.
+            let steps = [(Perch::default(), (0.0, 0.0)), (seat(-190.0), (0.0, 0.0)), (seat(-190.0), (3.0, 2.0)), (seat(110.0), (3.0, 2.0)), (seat(110.0), (-3.0, -2.0))];
+            let mut before = Vec::new();
+            for (perch, look) in steps {
+                moved.present(pose(perch, look)).unwrap();
+                let mut whole = surface();
+                whole.present(pose(perch, look)).unwrap();
+                assert!(moved.pixels().0 == whole.pixels().0, "at scale {scale}: {perch:?} {look:?}");
+                assert!(moved.pixels().0 != before, "the picture changed");
+                before = moved.pixels().0.to_vec();
+            }
+        }
         // SAFETY: the window made above.
         unsafe { DestroyWindow(window) }.unwrap();
     }

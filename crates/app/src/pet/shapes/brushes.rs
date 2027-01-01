@@ -42,6 +42,8 @@ pub struct Brushes {
     pub lamp: ID2D1SolidColorBrush,
     /// The progress of a focus round (mimi-1.2: the accent).
     pub line: ID2D1SolidColorBrush,
+    /// The selected slot of a section row, under the face.
+    pub pill: ID2D1SolidColorBrush,
     /// Opaque: each ring of a soft shadow sets its own opacity.
     pub body_shadow: ID2D1SolidColorBrush,
     pub face_shadow: ID2D1SolidColorBrush,
@@ -93,6 +95,7 @@ impl Brushes {
             glint_small: solid(rgb(0xFFFFFF, 0.8))?,
             lamp: solid(rgb(t.lamp, 0.9))?,
             line: solid(argb(t.am))?,
+            pill: solid(argb(t.pill))?,
             body_shadow: solid(rgb(t.body_shadow, 1.0))?,
             face_shadow: solid(rgb(t.face_shadow, 1.0))?,
         })

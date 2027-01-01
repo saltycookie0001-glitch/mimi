@@ -111,6 +111,18 @@ mod tests {
         }
     }
 
+    /// The name of the selected section lies on its pill, and the pill on the body: its band at the top, ink below.
+    #[test]
+    fn the_name_on_the_pill_reads_on_every_theme() {
+        for t in &THEMES {
+            for under in [t.ink, t.band] {
+                let on = flat(t.pill, under);
+                let (ratio, lc) = (contrast(t.txt, on), apca(t.txt, on));
+                assert!(ratio >= 4.5 && lc >= 75.0, "{} on {on:08X}: {ratio:.2} Lc {lc:.1}", t.id);
+            }
+        }
+    }
+
     #[test]
     fn night_is_first_and_the_default() {
         assert_eq!((index("night"), index(""), index("nothing"), index("cocoa")), (0, 0, 0, 1));

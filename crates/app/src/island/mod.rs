@@ -15,7 +15,7 @@ use crate::clock::Clock;
 use crate::events::{self, Ev};
 use crate::host::Sig;
 use crate::log::note;
-use crate::motion::{self, CLOSED, CLOSED_CANVAS, Motion, Shape};
+use crate::motion::{self, CLOSED, CLOSED_CANVAS, Motion, Perch, Shape, Slide};
 use crate::notice;
 use crate::panel::{self, Panel};
 use crate::panels::{self as table, PANELS};
@@ -79,6 +79,8 @@ struct Island {
     offset: f32,
     pet: Pet,
     motion: Motion,
+    /// The way of her face to the seat of a section row.
+    slide: Slide,
     content: Content,
     /// Reduced motion.
     calm: bool,
@@ -137,6 +139,7 @@ pub fn init(windows: Windows, o: Options, backend: Backend) -> Result<(), Box<dy
         offset: o.offset,
         pet,
         motion: Motion::rest(CLOSED),
+        slide: Slide::default(),
         content: Content::new(),
         calm: false,
         forced_calm: o.reduced_motion,
@@ -203,6 +206,7 @@ pub fn step() {
         island.yield_pick();
         island.tuck_turn();
         island.strip_turn();
+        island.seat_turn();
         island.frame();
         island.take_shot();
     });
@@ -484,10 +488,14 @@ impl Island {
 
     /// A screen point as the eyes use it: from the face, in logical px.
     fn face_offset(&self, at: (i32, i32), now: f64) -> (f64, f64) {
+        self.offset_from(at, self.motion.at(now), self.slide.at(now))
+    }
+
+    /// The same, from the face of this body and this seat.
+    fn offset_from(&self, at: (i32, i32), shape: Shape, perch: Perch) -> (f64, f64) {
         let l = self.layout;
-        let shape = self.motion.at(now);
-        let face_y = f64::from(crate::pet::face_y(shape.h, shape.face));
-        let dx = f64::from(at.0 - l.x) / f64::from(l.scale) - f64::from(l.canvas_w / 2.0);
+        let face_y = f64::from(crate::pet::place((shape.w, shape.h, shape.r), shape.face, perch).y);
+        let dx = f64::from(at.0 - l.x) / f64::from(l.scale) - f64::from(l.canvas_w / 2.0) - f64::from(perch.seat.x);
         let dy = f64::from(at.1 - l.y) / f64::from(l.scale) - face_y;
         (dx, dy)
     }

@@ -11,7 +11,7 @@ export component Meeting inherits Rectangle {
     width: 470px;
     height: MeetingData.h * 1px;
     if MeetingData.view == 0: MeetingForm { width: 470px; height: parent.height; }
-    if MeetingData.view == 1: MeetingList { width: 470px; height: parent.height; }
+    if MeetingData.listing: MeetingList { width: 470px; height: parent.height; }
     if MeetingData.view == 2: MeetingSetup { width: 470px; height: parent.height; }
     if MeetingData.view == 3: MeetingPick { width: 470px; height: parent.height; }
     if MeetingData.view == 4: MeetingSteps { width: 470px; height: parent.height; }
