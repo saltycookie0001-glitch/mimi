@@ -11,6 +11,8 @@ import { MeetingData } from "../panels/meeting-data.slint";
 import { ShelfData } from "../panels/shelf-data.slint";
 import { KilnData } from "../panels/kiln-parts.slint";
 import { KilnWords } from "../panels/kiln.words.slint";
+import { SpotifyData } from "../panels/spotify-data.slint";
+import { UpdateWords } from "../panels/update.words.slint";
 import { SettingsWords } from "../panels/settings.words.slint";
 
 export struct Section {
@@ -93,6 +95,12 @@ export global Sections {
         }
         if page == "shelf" && !ShelfData.beam {
             return { section: "shelf", title: "", back: false };
+        }
+        if page == "spotify" && SpotifyData.view <= 1 {
+            return { section: "spotify", title: "", back: false };
+        }
+        if page == "update" {
+            return { section: "home", title: UpdateWords.set-updates, back: true };
         }
         if page == "convert" {
             return { section: "home", title: ConvertWords.home-convert, back: true };

@@ -1,12 +1,11 @@
 // The update panel (mimi-1.2: update-view.ts, update.css): Mimi holds a bowl of glaze that fills as the download
-// goes. Under the face: the bowl, one title, one line, the keys. 470 x 318 logical px. All words come from update.rs.
-import { Act } from "../shared/act.slint";
+// goes. Under the face: the bowl, one title, one line, the keys. 470 x 354 logical px. All words come from update.rs.
 import { Fonts } from "../shared/fonts.slint";
-import { Tr } from "../shared/i18n.slint";
-import { K, Chip, RoundKey } from "../shared/controls.slint";
+import { K, Chip } from "../shared/controls.slint";
 import { Depth } from "../shared/skin.slint";
 import { Reveal } from "../shared/reveal.slint";
 import { UpdateWords } from "update.words.slint";
+import { SectionRow } from "../shared/sections.slint";
 
 export global UpdateData {
     /// "Mimi 1.3.0"; the new version when one is found.
@@ -126,18 +125,16 @@ component Sign inherits Rectangle {
 
 export component Update inherits Rectangle {
     width: 470px;
-    height: 318px;
-    RoundKey {
-        opacity: Reveal.at(0);
-        x: 16px;
-        y: 12px;
-        label: Tr.common-back-menu;
-        clicked => { Act.back(); }
+    height: 354px;
+    SectionRow {
+        x: 0px;
+        y: 0px;
+        page: "update";
     }
     if UpdateData.chip != "": Rectangle {
         opacity: Reveal.at(1);
         x: 470px - 16px - self.width;
-        y: 12px;
+        y: 48px;
         width: name.preferred-width + (UpdateData.fresh ? 42px : 24px);
         height: 32px;
         border-radius: 16px;
@@ -174,7 +171,7 @@ export component Update inherits Rectangle {
     bowl := Rectangle {
         opacity: Reveal.at(1);
         x: 155px;
-        y: 40px;
+        y: 76px;
         width: 160px;
         height: 160px;
         accessible-role: progress-indicator;
@@ -214,7 +211,7 @@ export component Update inherits Rectangle {
     Text {
         opacity: Reveal.at(2);
         x: 24px;
-        y: 206px;
+        y: 242px;
         width: 422px;
         height: 28px;
         horizontal-alignment: center;
@@ -229,7 +226,7 @@ export component Update inherits Rectangle {
     Text {
         opacity: Reveal.at(3);
         x: 40px;
-        y: 236px;
+        y: 272px;
         width: 390px;
         height: 34px;
         horizontal-alignment: center;
@@ -244,7 +241,7 @@ export component Update inherits Rectangle {
     HorizontalLayout {
         opacity: Reveal.at(4);
         x: (470px - self.width) / 2;
-        y: 278px;
+        y: 314px;
         width: self.preferred-width;
         height: 28px;
         spacing: 10px;

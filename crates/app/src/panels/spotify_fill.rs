@@ -123,6 +123,8 @@ fn lyric(s: &State, pos: f64) -> (Option<&str>, Option<f64>) {
     (line, next)
 }
 
+// The section row over Card and Player (spotify.slint).
+const ROW: f32 = 36.0;
 const NAP: f32 = 100.0;
 // The host cuts 10 px off the bottom of a panel (rounded corners): every page keeps that much room under its last row.
 const CARD: f32 = 228.0;
@@ -134,9 +136,9 @@ const STEPS: f32 = 272.0;
 fn tall(s: &State) -> f32 {
     let list = if s.list_open && has_extras(s) { LIST } else { 0.0 };
     match s.view {
-        View::Card if s.media.is_none() => NAP,
-        View::Card => CARD + list + if lyric(s, now_position(s).0).0.is_some() { LYRIC } else { 0.0 },
-        View::Player => PLAYER + list,
+        View::Card if s.media.is_none() => ROW + NAP,
+        View::Card => ROW + CARD + list + if lyric(s, now_position(s).0).0.is_some() { LYRIC } else { 0.0 },
+        View::Player => ROW + PLAYER + list,
         // Two or three ways, and a line under them.
         View::Choice => (if s.media.is_some() { 240.0 } else { 180.0 }) + (if s.say.is_some() { 36.0 } else { 0.0 }),
         View::Wait => 124.0 + if s.say.is_some() { 36.0 } else { 0.0 },

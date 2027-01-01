@@ -53,7 +53,7 @@ Send-Tray 6          # now one is offered: the panel opens
 Start-Sleep 2
 Save-Picture 1
 Check (-not (Test-Path "$dir\record.txt")) 'nothing is started before the tap'
-Send-Click 235 292   # Install (the only key)
+Send-Click 235 328   # Install (the only key)
 if ($mode -eq 'ok') {
     $gone = $p.WaitForExit(30000)
     Check ($gone -and $p.ExitCode -eq 0) 'the app quits by itself after the tap'
@@ -94,8 +94,8 @@ if ($mode -eq 'ok') {
 } else {
     Start-Sleep 3
     Save-Picture 2
-    if ($mode -eq 'bad') { Send-Click 281 292; Start-Sleep 1; Save-Picture 3 }   # Download
-    if ($mode -eq 'focus') { Send-Click 235 292; Start-Sleep 2; Save-Picture 3 }  # "Restart now" while the round runs
+    if ($mode -eq 'bad') { Send-Click 281 328; Start-Sleep 1; Save-Picture 3 }   # Download
+    if ($mode -eq 'focus') { Send-Click 235 328; Start-Sleep 2; Save-Picture 3 }  # "Restart now" while the round runs
     Check (Select-String -Path "$dir\log.txt" -SimpleMatch 'update-got' -Quiet) 'the tap landed: the download ran'
     Check (-not (Test-Path "$dir\record.txt")) 'no installer is started'
 }

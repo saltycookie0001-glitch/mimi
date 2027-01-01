@@ -11,10 +11,10 @@ alarm    470 372 home
 shelf    470 372 home
 # The blank page under a card that opened over a closed Mimi (src/notice.rs).
 card-host 470 176
-# 376: also the tallest Home (three tile rows and the alarm card); the window takes the tallest row.
-spotify  470 376 home
+# The window takes the tallest row: spotify, the card with the section row.
+spotify  470 412 home
 convert  470 312 home
 system   470 288 home
 # After alarm: the calendar reader writes into the alarm store.
 meeting  470 372 home
-update 470 318 home
+update 470 354 home
