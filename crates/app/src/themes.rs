@@ -1,4 +1,7 @@
-//! Made by gen-themes.ts from mockup/themes/themes.json. Do not edit. Colours are 0xAARRGGBB.
+//! The colour themes of Mimi. Edit this file by hand. Colours are 0xAARRGGBB.
+//!
+//! The first theme is the default. The saved choice is the `id`: do not change or reuse one. `theme.rs` has the
+//! contrast tests.
 
 /// One colour of Mimi: the pet and the panels. Token names of the mockup and of mimi-1.2 tokens.css.
 #[derive(PartialEq, Debug)]
@@ -27,6 +30,7 @@ pub struct Theme {
     pub jelly_lip: u32,
     pub sel_hi: u32,
     pub am_hi: u32,
+    /// From here to `slot_press`: shades between `clay`, `raised` and `groove`.
     pub clay_hi: u32,
     pub tile_hi: u32,
     pub tile_hover: u32,
@@ -46,11 +50,13 @@ pub struct Theme {
     pub slot_dash: u32,
     pub bad: u32,
     pub alarm_back: u32,
+    /// The depth of keys, tiles and fields (skin.rs): inset light and shade of a raised and of a sunk face.
     pub inset_hi: u32,
     pub inset_shade: u32,
     pub press_shade: u32,
     pub press_hi: u32,
     pub hl: u32,
+    /// From here on: the pet.
     pub sheen: u32,
     pub body_lip: u32,
     pub body_shadow: u32,

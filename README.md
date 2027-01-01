@@ -18,7 +18,7 @@ Needed:
 - Rust stable with the MSVC toolchain. Tested with `rustc 1.100.1` (`x86_64-pc-windows-msvc`). The crates use edition 2024.
 - Visual Studio Build Tools with "Desktop development with C++" (MSVC and a Windows SDK).
 - Git. PowerShell 7 (`pwsh`) for the scripts.
-- Bun, only if you change words or themes. Tested with 1.4.5.
+- Bun, only if you change words. Tested with 1.4.5.
 
 ```powershell
 git clone -b rust-native https://github.com/saltycookie0001-glitch/mimi.git mimi-native
@@ -88,7 +88,7 @@ Picture, UI and testhooks runs need a debug or `--features mimi-core/testhooks` 
 - **EN, RU, AZ** for every word. Put words in the `.txt` files and generate; do not write text in `.slint` files.
 - **User files.** Only "not found" means empty. A locked or damaged file must never be saved over.
 
-### Words and themes
+### Words
 
 `ui/**/*.words.slint` come from the `.txt` files and the Tauri app's word tables. The generator reads them from a folder beside the repository:
 
@@ -98,7 +98,9 @@ cd crates\app
 bun gen-words.ts
 ```
 
-`src/themes.rs` comes from `gen-themes.ts` and `mockup/themes/themes.json`. That JSON file is **not in this repository**, so themes cannot be regenerated from here yet.
+### Themes
+
+`crates/app/src/themes.rs` is the source of the colour themes: edit it by hand. The first theme is the default for a user with no saved choice; a saved choice is kept by its `id`, so do not change or reuse an id. The tests in `theme.rs` check the text contrast.
 
 ## Known gaps
 
