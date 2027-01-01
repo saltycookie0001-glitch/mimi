@@ -1,6 +1,5 @@
 // The pieces of the Shelf: the small key, a picture card, its actions and a note row.
 import { K, Trace, FocusBox } from "../shared/controls.slint";
-import { Depth } from "../shared/skin.slint";
 import { ShelfData, ShelfPic, ShelfNote } from "shelf-data.slint";
 import { ShelfWords } from "shelf.words.slint";
 
@@ -25,14 +24,10 @@ export component Mini inherits Rectangle {
     border-radius: self.height / 2;
     background: touch.pressed ? K.txt : root.on ? K.jelly : touch.has-hover ? K.hover : K.raised;
     opacity: root.enabled ? 1 : 0.4;
-    drop-shadow-offset-y: touch.pressed ? 0px : 2px;
-    drop-shadow-blur: 0px;
-    drop-shadow-color: root.on ? K.jelly-lip : K.lip;
     accessible-role: button;
     accessible-label: root.label;
     accessible-enabled: root.enabled;
     accessible-action-default => { if root.enabled { root.fire(); } }
-    Depth { kind: touch.pressed ? 1 : root.on ? 2 : 0; radius: root.height / 2; }
     FocusBox {
         enabled: root.enabled;
         name: root.label;
@@ -100,12 +95,8 @@ export component PicCard inherits Rectangle {
         if self.wanted { scope.focus(); }
     }
     Rectangle {
-        border-radius: 14px;
+        border-radius: 12px;
         background: K.win;
-        drop-shadow-offset-y: 2px;
-        drop-shadow-blur: 0px;
-        drop-shadow-color: K.lip;
-        Depth { kind: 1; radius: 14px; }
         // The software renderer does not round a picture: it sits inside the tray's rim.
         if root.pic.has-thumb && !root.pic.missing: Image {
             x: 4px;
@@ -130,7 +121,7 @@ export component PicCard inherits Rectangle {
             color: K.dim;
         }
         Rectangle {
-            border-radius: 14px;
+            border-radius: 12px;
             border-width: scope.has-focus ? 3px : root.selected || touch.has-hover ? 2px : 0px;
             border-color: K.am;
         }
@@ -261,10 +252,6 @@ export component PicBar inherits Rectangle {
         height: 32px;
         border-radius: 16px;
         background: K.solid;
-        drop-shadow-offset-y: 2px;
-        drop-shadow-blur: 0px;
-        drop-shadow-color: K.lip;
-        Depth { radius: 16px; }
         row := HorizontalLayout {
             padding: 4px;
             spacing: 4px;
@@ -334,10 +321,6 @@ export component NoteRow inherits Rectangle {
         y: 0;
         border-radius: 12px;
         background: K.clay;
-        drop-shadow-offset-y: 2px;
-        drop-shadow-blur: 0px;
-        drop-shadow-color: K.lip;
-        Depth { radius: 12px; }
         Text {
             x: 12px;
             width: copy.x - 20px;

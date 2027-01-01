@@ -146,12 +146,12 @@ fn a_row_wheeled_under_a_card_does_not_take_esc_with_it() {
     rig.ui.global::<ShelfData>().set_notes(ModelRc::new(VecModel::from((1..=9).map(note).collect::<Vec<_>>())));
     update_timers_and_animations();
     rig.card();
-    rig.tab_to(Key::Return, "del n4");
+    rig.tab_to(Key::Return, "del n5");
     let position = LogicalPosition::new(200.0, 300.0);
     rig.ui.window().dispatch_event(WindowEvent::PointerScrolled { position, delta_x: 0.0, delta_y: -60.0 });
     update_timers_and_animations();
     rig.down(Key::Return);
-    assert_eq!(rig.take(), Vec::<String>::new(), "n4 is under the card now");
+    assert_eq!(rig.take(), Vec::<String>::new(), "n5 is under the card now");
     rig.down(Key::Escape);
     assert_eq!(rig.escapes.get(), 1);
 }

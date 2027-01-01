@@ -131,10 +131,11 @@ pub fn height(pics: usize, notes: usize, beam: bool) -> f32 {
     }
     let rows = |most: usize| 34.0 * notes.min(most) as f32;
     match (pics, notes) {
-        (0, 0) => 214.0,
-        (0, _) => 116.0 + rows(7) + 8.0,
+        // 26 px at the end is the status line.
+        (0, 0) => 174.0,
+        (0, _) => 100.0 + rows(7) + 26.0,
         (_, 0) => 252.0,
-        _ => 250.0 + rows(3) + 6.0,
+        _ => 228.0 + rows(3) + 26.0,
     }
 }
 
