@@ -78,9 +78,9 @@ if ($mode -eq 'ok') {
     Check (-not (Test-Path "$dir\record.txt")) 'no installer is started'
 } elseif ($mode -eq 'card') {
     Start-Sleep 2
-    Send-Click 30 28     # Back, then close: the cards must come when the round ends
+    Send-Click 64 178    # an empty part of the panel closes Mimi: the cards must come when the round ends
     Start-Sleep 1
-    Send-Click 30 28
+    Check (Select-String -Path "$dir\log.txt" -SimpleMatch 'close: empty click' -Quiet) 'Mimi is closed'
     Check (-not (Test-Path "$dir\record.txt")) 'a focus round holds the installer'
     Start-Sleep 9
     Save-Picture 2       # the card of the ended round is in front
