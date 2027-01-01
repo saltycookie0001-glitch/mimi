@@ -36,7 +36,7 @@ Counts (42 rows): PARTLY 12, MISSING 21, UNEXPLAINED 6, INTENTIONAL 3.
 | Home | Headphone battery chip (Home and music card) | MISSING | O src/status.ts:98 | N core/src/status.rs:63 spawn has no caller | No battery level | M |
 | Notices | Offline / back online, headphones connected, low battery | MISSING | O src/status.ts:89,98; src-tauri/src/lib.rs:440 | N core/src/status.rs:63 spawn has no caller | No warnings | M |
 | Notices | Daily hello and evening music recap | MISSING | O src/daily.ts:31 | N app/src/panels/spotify.rs:160 counts only | No hello, no recap | M |
-| Notices | Music tile click with nothing playing says today's numbers | MISSING | O src/daily.ts:24; src/main.ts:289 | N app/ui/panels/home.slint:172 opens the card | Card opens instead of recap | S |
+| Notices | A click on Music with nothing playing says today's numbers | MISSING | O src/daily.ts:24; src/main.ts:289 | N app/ui/shared/sections.slint:62 (the Music icon) opens the card | Card opens instead of recap | S |
 | Notices | Greeting voice at Windows start | MISSING | O src/voice.ts:23; src-tauri/src/greeting.rs:9 | N app/src/island/host.rs:76,256 (greyed) | No voice | M |
 | Notices | First-start tour and Show again | MISSING | O src/tour.ts:37 | N app/ui/panels/settings-accounts.slint:77 (hidden) | New users get no tips | M |
 | Notices | What's new after update (only when UPDATES is set) | PARTLY | O src/whatsnew.ts:6 | N app/src/panels/update.rs:151 | Off in trial; not verified in a real update | S |
