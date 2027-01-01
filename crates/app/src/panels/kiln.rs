@@ -254,7 +254,7 @@ fn current() -> Grow {
     serde_json::to_value(grow::grow_status()).ok().and_then(|v| Grow::read(&v)).unwrap_or_default()
 }
 
-/// A piece was earned and its scene was not seen: Mimi opens on the Kiln instead of Home (mimi-1.2 rewardDue).
+/// A piece was earned and its scene was not seen: a click opens Mimi on the Kiln (mimi-1.2 rewardDue).
 pub fn reward_due() -> bool {
     !rules::unseen(&rules::table(), &current()).is_empty()
 }

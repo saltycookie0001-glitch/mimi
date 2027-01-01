@@ -181,6 +181,20 @@ fn pick(music: bool, last: Option<usize>) -> Option<usize> {
     if music { table::index(MUSIC_PAGE) } else { last.or_else(|| table::index(FIRST)) }
 }
 
+/// The page of a click on closed Mimi. `panel`: the page of a panel on its way out; `waiting`: a card waits for its
+/// answer; `section`: what hover would open.
+fn click_page(panel: Option<usize>, waiting: bool, alarm: bool, reward: bool, section: Option<usize>) -> usize {
+    let page = match panel {
+        // An answered card page turns into the section.
+        Some(page) if Some(page) == table::index(notice::HOST) && !waiting => section,
+        Some(page) => Some(page),
+        None if alarm => table::index("alarm"),
+        None if reward => table::index("kiln"),
+        None => section,
+    };
+    page.unwrap_or(0)
+}
+
 /// The section that a page belongs to: the panel under Home. None for Home and for the card page.
 fn section(mut page: usize) -> Option<usize> {
     if Some(page) == table::index(notice::HOST) {
@@ -268,6 +282,12 @@ impl Island {
             Verdict::Close => self.close("pointer left"),
             Verdict::Stay => {}
         }
+    }
+
+    /// The page that a click on closed Mimi opens.
+    pub(super) fn click_target(&self) -> usize {
+        let panel = self.panel.as_ref().map(|p| p.ui.get_page() as usize);
+        click_page(panel, notice::waiting(), self.strip.alarm_shown(), table::kiln::reward_due(), pick(music(), self.hover.last))
     }
 
     /// Each move of the pointer.
@@ -496,5 +516,31 @@ mod tests {
         assert_eq!(of("today-all"), at("today"));
         assert_eq!(of("shelf"), at("shelf"));
         assert_eq!((of("home"), of("card-host")), (None, None));
+    }
+
+    #[test]
+    fn a_click_opens_what_hover_would() {
+        let at = table::index;
+        let click = |music, last| click_page(None, false, false, false, pick(music, last));
+        assert_eq!(Some(click(true, at("shelf"))), at("spotify"), "a song plays");
+        assert_eq!(Some(click(false, at("shelf"))), at("shelf"), "the last section");
+        assert_eq!(Some(click(false, None)), at("today"), "the first time");
+    }
+
+    #[test]
+    fn the_alarm_countdown_and_a_kiln_reward_rank_above_a_song() {
+        let at = table::index;
+        let song = pick(true, None);
+        assert_eq!(Some(click_page(None, false, true, true, song)), at("alarm"));
+        assert_eq!(Some(click_page(None, false, false, true, song)), at("kiln"));
+    }
+
+    #[test]
+    fn a_panel_on_its_way_out_turns_back_and_an_answered_card_does_not() {
+        let at = table::index;
+        let section = at("shelf");
+        assert_eq!(Some(click_page(at("meeting"), false, true, true, section)), at("meeting"));
+        assert_eq!(Some(click_page(at("card-host"), true, false, false, section)), at("card-host"));
+        assert_eq!(Some(click_page(at("card-host"), false, true, true, section)), section);
     }
 }

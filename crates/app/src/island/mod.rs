@@ -430,19 +430,11 @@ impl Island {
         }
     }
 
-    /// A click on the closed pet at this panel point opens Home; on a panel on its way out it turns that one back.
+    /// A click on the closed pet at this panel point opens the section that hover would open, unless the alarm
+    /// countdown or a new piece of the Kiln ranks above it; on a panel on its way out it turns that one back.
     fn click_open(&mut self, at: (f64, f64), now: f64) {
         if !rules::double(self.button.as_ref(), &Press { at: now, pos: at, view: None }) {
-            let page = self.panel.as_ref().map_or(0, |p| p.ui.get_page() as usize);
-            // A card page that has been answered turns back into Home.
-            let page = if Some(page) == table::index(notice::HOST) && !notice::waiting() { 0 } else { page };
-            // The alarm countdown opens its panel; a new piece of the Kiln: a closed Mimi opens on its scene.
-            let page = match table::index("kiln") {
-                _ if self.panel.is_none() && self.strip.alarm_shown() => table::index("alarm").unwrap_or(page),
-                Some(kiln) if self.panel.is_none() && page == 0 && table::kiln::reward_due() => kiln,
-                _ => page,
-            };
-            self.open(page, at);
+            self.open(self.click_target(), at);
         }
     }
 
