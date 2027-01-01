@@ -1,7 +1,7 @@
 # One panel per line: name, width, height (logical px), and the panel that Back returns to.
 # The files of a panel: ui/panels/<name>.slint, ui/panels/<name>.txt (words), src/panels/<name>.rs. See PANELS.md.
 home     470 224
-today    470 330 home
+today    470 366 home
 today-all 470 330 today
 # After today: its start reads the focus round that ended while Mimi was closed, and its end question comes first.
 focus    470 324 home

@@ -1,11 +1,11 @@
-// Today: the one thing, the next two, and the input bar (mimi-1.2: today-view.ts main). 470 x 330 logical px.
-import { Header } from "../shared/header.slint";
+// Today: the one thing, the next two, and the input bar (mimi-1.2: today-view.ts main). 470 x 366 logical px.
+import { SectionRow } from "../shared/sections.slint";
 import { TodayData, TodayWords, K, Nav, Trace, Act, Depth, Reveal, Fonts, FocusBox, Paths, Glyph, Key, IconKey, EditLine, TaskLine, Bar, FlyTag, SaveMark } from "today-parts.slint";
 export { TodayData }
 
 export component Today inherits Rectangle {
     width: 470px;
-    height: 330px;
+    height: 366px;
     property <int> want: -1;
     property <length> from-x;
     property <length> from-y;
@@ -88,22 +88,7 @@ export component Today inherits Rectangle {
                 }
             }
         }
-        Header { x: 0; y: 0; title: TodayWords.today-title; }
-        if TodayData.save-failed: SaveMark {
-            x: 154px;
-            y: 14px;
-        }
-        // See all, or nothing when there is nothing to see.
-        if TodayData.open + TodayData.done > 0: Key {
-            opacity: Reveal.at(1);
-            x: 454px - self.width;
-            y: 12px;
-            icon: Paths.list;
-            text: TodayData.open > 0 ? TodayWords.today-see-n-pre + TodayData.open + TodayWords.today-see-n-post : TodayWords.today-see;
-            label: TodayWords.today-see;
-            note: "see all";
-            clicked => { Act.open("today-all"); }
-        }
+        SectionRow { x: 0; y: 0; page: "today"; }
         // The one thing.
         Rectangle {
             x: 16px;
@@ -525,6 +510,21 @@ export component Today inherits Rectangle {
         }
         bar := Bar {
             y: 274px;
+        }
+        // Under the input bar: the save mark, and See all or nothing when there is nothing to see.
+        if TodayData.save-failed: SaveMark {
+            x: 16px;
+            y: 332px;
+        }
+        if TodayData.open + TodayData.done > 0: Key {
+            opacity: Reveal.at(1);
+            x: 454px - self.width;
+            y: 328px;
+            icon: Paths.list;
+            text: TodayData.open > 0 ? TodayWords.today-see-n-pre + TodayData.open + TodayWords.today-see-n-post : TodayWords.today-see;
+            label: TodayWords.today-see;
+            note: "see all";
+            clicked => { Act.open("today-all"); }
         }
         if root.flying != "": FlyTag {
             from-x: root.from-x;

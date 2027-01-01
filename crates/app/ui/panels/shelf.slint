@@ -3,6 +3,7 @@
 import { Act } from "../shared/act.slint";
 import { K, Nav, Chip, Field } from "../shared/controls.slint";
 import { Header } from "../shared/header.slint";
+import { SectionRow } from "../shared/sections.slint";
 import { Reveal } from "../shared/reveal.slint";
 import { Depth } from "../shared/skin.slint";
 import { List } from "../shared/list.slint";
@@ -156,17 +157,8 @@ export component Shelf inherits Rectangle {
             ShelfData.shown();
         }
     }
-    Header { x: 0; y: 0; title: ShelfWords.home-shelf; }
-    if !ShelfData.beam: Chip {
-        opacity: Reveal.at(1);
-        x: 454px - self.width;
-        y: 14px;
-        height: 28px;
-        font-size: 12px;
-        pad: 12px;
-        text: ShelfWords.beam-from-phone;
-        clicked => { ShelfData.act("from-phone", ""); }
-    }
+    if !ShelfData.beam: SectionRow { x: 0; y: 0; page: "shelf"; }
+    if ShelfData.beam: Header { x: 0; y: 0; title: ShelfWords.home-shelf; }
     if !ShelfData.beam: Rectangle {
         width: 100%;
         height: 100%;
@@ -176,12 +168,22 @@ export component Shelf inherits Rectangle {
             opacity: Reveal.at(1);
             x: 16px;
             y: 56px;
-            width: 438px;
+            width: phone.x - 8px - self.x;
             placeholder: ShelfWords.shelf-type-a-note-and-ph;
             text <=> ShelfData.draft;
             accepted => { ShelfData.add-note(self.text); }
             property <string> typed: self.text;
             changed typed => { ShelfData.typed(self.typed); }
+        }
+        phone := Chip {
+            opacity: Reveal.at(1);
+            x: 454px - self.width;
+            y: note-field.y + (note-field.height - self.height) / 2;
+            height: 28px;
+            font-size: 12px;
+            pad: 12px;
+            text: ShelfWords.beam-from-phone;
+            clicked => { ShelfData.act("from-phone", ""); }
         }
         Text {
             opacity: Reveal.at(2);

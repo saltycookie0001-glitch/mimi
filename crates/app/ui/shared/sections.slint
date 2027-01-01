@@ -8,6 +8,7 @@ import { ConvertWords } from "../panels/convert.words.slint";
 import { SystemWords } from "../panels/system.words.slint";
 import { MeetingWords } from "../panels/meeting.words.slint";
 import { MeetingData } from "../panels/meeting-data.slint";
+import { ShelfData } from "../panels/shelf-data.slint";
 
 export struct Section {
     /// The page that a click opens (panels.list).
@@ -83,6 +84,12 @@ export global Sections {
     public pure function row(page: string) -> Row {
         if page == "focus" {
             return { section: "focus", title: "", back: false };
+        }
+        if page == "today" {
+            return { section: "today", title: "", back: false };
+        }
+        if page == "shelf" && !ShelfData.beam {
+            return { section: "shelf", title: "", back: false };
         }
         if page == "convert" {
             return { section: "home", title: ConvertWords.home-convert, back: true };
