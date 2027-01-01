@@ -29,7 +29,7 @@ cargo build -p mimi-app --release --locked
 
 The first build downloads the crates and takes a long time (release uses LTO).
 
-- Mimi starts at the top of the screen, 500 px left of the centre, so that it does not cover the installed Mimi. Use `--x <px>` to move it and `--lang 1` (EN), `2` (RU) or `3` (AZ).
+- Mimi starts at the top of the screen, in the centre. Use `--x <px>` to move it and `--lang 1` (EN), `2` (RU) or `3` (AZ).
 - Quit it from its tray icon. Only one copy runs at a time.
 - Do not start your normal copy with test switches (`--open`, `--theme`, `--log-input` and so on) or with `MIMI_TEST_MUTE`: tray and hotkeys then become fake.
 - Beside an installed Mimi 1.2.0: hotkeys go to the one that started first; both show a tray icon; do not log in to Spotify in both at the same time (same port); the same alarm or calendar in both rings twice.
