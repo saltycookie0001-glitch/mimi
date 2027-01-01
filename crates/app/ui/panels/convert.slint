@@ -322,7 +322,7 @@ export component Convert inherits Rectangle {
             x: 16px;
             y: 56px;
             width: 438px;
-            height: 88px;
+            height: 76px;
             accessible-role: text;
             accessible-label: ConvertData.result-name + ". " + ConvertData.result-sub;
             Text {
@@ -350,7 +350,7 @@ export component Convert inherits Rectangle {
             }
             Text {
                 x: 58px; y: ConvertData.ok ? 46px : 33px;
-                width: parent.width - 58px; height: 46px;
+                width: parent.width - 58px; height: parent.height - self.y;
                 text: ConvertData.result-sub;
                 wrap: word-wrap;
                 overflow: elide;
@@ -363,7 +363,7 @@ export component Convert inherits Rectangle {
         if root.phase == 4: Rectangle {
             opacity: Reveal.at(2);
             x: 16px;
-            y: 154px;
+            y: 132px;
             width: 438px;
             height: 32px;
             HorizontalLayout {
@@ -383,7 +383,7 @@ export component Convert inherits Rectangle {
                 if !ConvertData.ok: Chip {
                     height: 32px; font-size: 13px; pad: 16px; main: true;
                     text: ConvertWords.conv-again;
-                    clicked => { ConvertData.act("close", ""); }
+                    clicked => { ConvertData.act("browse", ""); }
                 }
             }
             RoundKey {
@@ -395,10 +395,11 @@ export component Convert inherits Rectangle {
         }
 
         // Last, so that it lies over the drop row and the file row.
-        if root.phase != 3: Chip {
+        // A failed ticket has "Another file" for this.
+        if root.phase != 3 && !(root.phase == 4 && !ConvertData.ok): Chip {
             opacity: Reveal.at(1);
             x: (root.phase == 4 ? 414px : 454px) - self.width;
-            y: root.phase == 4 ? 154px : root.phase == 0 ? 76px : 66px;
+            y: root.phase == 4 ? 132px : root.phase == 0 ? 76px : 66px;
             height: 32px;
             font-size: 13px;
             pad: 14px;

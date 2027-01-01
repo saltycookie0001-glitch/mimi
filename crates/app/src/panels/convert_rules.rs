@@ -239,6 +239,11 @@ const PATTERNS: &[[&str; 4]] = &[
 
 /// mimi-1.2 te(): what is not listed stays as the core (or the engine) wrote it.
 pub fn te(error: &str, words: i32) -> String {
+    // ffmpeg's line for a file it cannot read says nothing to the user: English gets a sentence of its own too.
+    if error.contains("Invalid data found when processing input") {
+        let said = ["The file is damaged or not supported.", "Файл повреждён или не поддерживается.", "Fayl zədələnib və ya dəstəklənmir."];
+        return said[words.clamp(0, 2) as usize].to_owned();
+    }
     if words == 0 {
         return error.to_owned();
     }
@@ -257,6 +262,16 @@ pub fn te(error: &str, words: i32) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_file_that_ffmpeg_cannot_read_is_said_in_every_language() {
+        let line = "Error opening input files: Invalid data found when processing input";
+        assert_eq!(te(line, 0), "The file is damaged or not supported.");
+        assert_eq!(te(line, 1), "Файл повреждён или не поддерживается.");
+        assert_eq!(te(line, 2), "Fayl zədələnib və ya dəstəklənmir.");
+        let other = "Error opening output files: Permission denied";
+        assert_eq!([te(other, 0), te(other, 1), te(other, 2)], [other; 3]);
+    }
 
     fn exts(src: &str, last: Option<&str>) -> Vec<&'static str> {
         targets(src, last).iter().map(|t| t.0).collect()

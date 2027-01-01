@@ -29,7 +29,7 @@ pub const DEF: Def = Def { start, wire, fill, event, closed, card, answer, heigh
 const H_EMPTY: f32 = 136.0;
 const H_TOOLS: f32 = 172.0;
 const H_BUSY: f32 = 164.0;
-const H_DONE: f32 = 200.0;
+const H_DONE: f32 = 178.0;
 
 /// The body with this many format keys, three in a row.
 fn h_pick(tiles: usize) -> f32 {
