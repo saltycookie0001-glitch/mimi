@@ -4,7 +4,7 @@
 use super::Wear;
 use super::dress::Pictures;
 use super::maths::LID_STEPS;
-use super::shapes::{Body, Face, Rings, brushes::Brushes, pt, rect};
+use super::shapes::{Body, Face, Rings, brushes::Brushes, pt, rect, shoulder};
 use super::strip;
 use super::tint::{Tint, Wash};
 use crate::motion::{CLOSED, Perch};
@@ -226,6 +226,10 @@ impl Painter {
             b.sheen.SetRadiusY(0.5 * h.min(96.0));
             rt.FillGeometry(&body.body, &b.sheen, None);
             rt.FillGeometry(&body.lip, &b.lip, None);
+            // The fade is as long as the shoulder; the tucked line has none (a length of 0 is no gradient).
+            let under = shoulder(h, pose.body.2);
+            b.rim.SetStartPoint(pt(0.0, under));
+            b.rim.SetEndPoint(pt(0.0, under + under.max(0.01)));
             rt.FillGeometry(&body.rim_left, &b.rim, None);
             rt.FillGeometry(&body.rim_right, &b.rim, None);
             // 1 = closed or open, 0 = the tucked line.
