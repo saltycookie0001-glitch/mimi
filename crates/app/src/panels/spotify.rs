@@ -80,7 +80,7 @@ struct State {
     connected: bool,
     media: Option<Media>,
     media_at: Option<Instant>,
-    /// The media session that the wait started from.
+    /// The media session that the choice or the wait started from.
     base: Option<Media>,
     /// Mimi was closed while waiting: until when a player may still open it.
     waiting_closed: Option<Instant>,

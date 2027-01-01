@@ -15,7 +15,7 @@ pub(super) fn show(s: &mut State) {
     s.shown = true;
     s.waiting_closed = None;
     s.rows_done = u32::MAX;
-    let view = s.next_view.take().unwrap_or_else(|| state::tile_target(s.connected, s.media.as_ref()));
+    let view = s.next_view.take().unwrap_or_else(|| state::tile_target(s.connected));
     s.from_choice = io::fake().is_some() && view == View::Steps;
     io::volume(None);
     go(s, view);
@@ -38,6 +38,8 @@ pub(super) fn go(s: &mut State, view: View) {
             load_lyrics(s);
             load_extras(s);
         }
+        // Only a song that starts or changes from here on takes the panel off the choice.
+        View::Choice => s.base = s.media.clone(),
         View::Player => {
             load_art(s);
             poll(s);
@@ -60,7 +62,7 @@ pub(super) fn on_status(s: &mut State, connected: bool) {
         (s.remote, s.extras, s.web_match, s.list_open) = (None, Extras::default(), false, false);
         s.queued = 0;
         if s.shown && s.view == View::Player {
-            go(s, View::Choice);
+            go(s, View::Card);
         }
     }
 }
@@ -99,7 +101,8 @@ pub(super) fn on_media(s: &mut State, media: Option<Media>) {
                 }
             }
         }
-        View::Wait if state::wait_step(&mut s.base, s.media.as_ref()) => go(s, View::Card),
+        // With a key login the choice stays. The key setup is never left: text may be typed there.
+        View::Choice | View::Wait if (s.view == View::Wait || !s.connected) && state::wait_step(&mut s.base, s.media.as_ref()) => go(s, View::Card),
         _ => {}
     }
 }
