@@ -383,16 +383,6 @@ fn drag_out(ui: &slint::Weak<PanelWindow>, id: &str) {
     job(|_| {});
 }
 
-/// The line under the Shelf tile of Home, "" for an empty shelf.
-pub fn home_sub(ui: &PanelWindow, lang: i32) -> String {
-    let n = with(|s| s.pics.len());
-    if n == 0 {
-        return String::new();
-    }
-    let list: Vec<SharedString> = ui.global::<ShelfData>().get_words().iter().collect();
-    Words(&list).count(Word::Things, n, lang)
-}
-
 // ---- the window ----
 
 fn wire(ui: &PanelWindow) {

@@ -1,39 +1,16 @@
-home.what_shall_we_do
-home.focus_timer_aria
 home.pick_colour_aria
+= home-colour | Colour | Цвет | Rəng
 common.settings
-home.spotify
-home.connect
 home.convert
-home.any_file
 home.alarm
 home.add_alarm
 home.meeting
-home.meeting_sub
-today.title
-today.left split
-today.sub_done
-today.sub_none
-home.shelf
-home.empty
 grow.title
 home.system
-home.system_sub
 alarm.next
 home.hm_left
 home.d_left
-home.music
-home.now_playing
-home.paused
 # the time comes after the word in all three languages
 daily.tile {time=}
 dur.h {h=}
 dur.min {m=}
-home.your_player
-home.ask
-home.anything
-home.stop_focus_aria
-# The words of focus.left_notice do not fit the greeting's place here.
-= focus-time-left | Time left: | Осталось: | Qalıb:
-focus.left_m split {n}
-focus.left_s split {n}

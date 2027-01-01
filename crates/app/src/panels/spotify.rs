@@ -1,4 +1,4 @@
-//! The music panel that Home opens as "spotify": the music card (Windows media session), the Spotify player, the
+//! The music panel, "spotify": the music card (Windows media session), the Spotify player, the
 //! choice and the key setup (mimi-1.2: #card, #spot, #sp-setup). State lives here; spotify_fill.rs puts it into the
 //! window; spotify_io.rs is the only door to the outside; spotify_state.rs has the rules.
 
@@ -285,7 +285,7 @@ pub fn media_now() -> Option<(String, bool, String)> {
     with(|s| s.media.as_ref().map(|m| (m.title.clone(), m.playing, m.art.clone())))
 }
 
-/// Seconds of music today, for the Home music tile while nothing plays.
+/// Seconds of music today, for the foot line of More.
 pub fn listened_secs() -> u64 {
     match io::fake() {
         Some("listened") => 4320,
@@ -297,11 +297,6 @@ pub fn listened_secs() -> u64 {
 /// For Settings "Developer key": the next opening shows the three steps of the key setup.
 pub fn want_steps() {
     with(|s| s.next_view = Some(View::Steps));
-}
-
-/// For the Home music tile: the next opening shows the music card.
-pub fn want_card() {
-    with(|s| s.next_view = Some(View::Card));
 }
 
 fn say(s: &mut State, what: Say) {

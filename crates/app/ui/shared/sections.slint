@@ -89,6 +89,9 @@ export global Sections {
 
     // The one list of the pages that carry the row.
     public pure function row(page: string) -> Row {
+        if page == "home" {
+            return { section: "home", title: "", back: false };
+        }
         if page == "focus" {
             return { section: "focus", title: "", back: false };
         }

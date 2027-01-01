@@ -259,14 +259,6 @@ pub fn reward_due() -> bool {
     !rules::unseen(&rules::table(), &current()).is_empty()
 }
 
-/// The line of the Kiln tile on Home: the time left of a running round, else "2 of 8". True: a round runs.
-pub fn home_sub(ui: &PanelWindow) -> (String, bool) {
-    match focus::snapshot().end_at {
-        Some(end) => (focus::rules::clock(end - focus::now_ms()), true),
-        None => (view::count_line(ui, rules::earned(&rules::table(), current().sessions), rules::table().len()), false),
-    }
-}
-
 /// The Kiln has just said "Time for a break" itself.
 pub fn celebrating() -> bool {
     with(|s| s.on && s.celebrated.is_some_and(|at| at.elapsed() < Duration::from_secs(5)))

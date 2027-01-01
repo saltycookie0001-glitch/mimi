@@ -240,10 +240,6 @@ pub fn home_card(ui: &PanelWindow, lang: i32) -> Option<(String, String, String,
     Some((next.label.clone(), format!("{when} · {}", whole_clock(next.at, lang)), led, days))
 }
 
-pub fn has_next() -> bool {
-    alarm_text::pick_next(&cmd::alarms_list()).is_some()
-}
-
 fn row(a: &Alarm, lang: i32, w: &Words, calendar: &str) -> AlarmRow {
     let (time, ampm) = clock(a.at, lang);
     let mut meta = alarm_text::when_text(&a.days, a.at, Local::now(), w);
