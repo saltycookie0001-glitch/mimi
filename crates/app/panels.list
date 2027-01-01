@@ -5,7 +5,7 @@ today    470 366 home
 today-all 470 330 today
 # After today: its start reads the focus round that ended while Mimi was closed, and its end question comes first.
 focus    470 324 home
-kiln     470 330 home
+kiln     470 366 home
 settings 470 368 home
 alarm    470 372 home
 shelf    470 372 home

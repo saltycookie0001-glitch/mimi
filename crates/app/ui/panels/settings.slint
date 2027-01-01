@@ -6,8 +6,9 @@ import { Fonts } from "../shared/fonts.slint";
 import { K, Switch, Chip, Slider, Swatch } from "../shared/controls.slint";
 import { Row, Toggle } from "../shared/rows.slint";
 import { Offer } from "../shared/act.slint";
-import { Header, Notice } from "../shared/header.slint";
+import { Notice } from "../shared/header.slint";
 import { Reveal } from "../shared/reveal.slint";
+import { SectionRow } from "../shared/sections.slint";
 import { List } from "../shared/list.slint";
 import { Depth } from "../shared/skin.slint";
 import { More } from "settings-accounts.slint";
@@ -47,47 +48,23 @@ export component Settings inherits FocusScope {
         reject
     }
 
-    Header { x: 0; y: 0; title: SettingsWords.common-settings; }
-    // In the version chip's place (the face takes the middle): a setting that works now but is not on disk.
+    SectionRow { x: 0; y: 0; page: "settings"; }
+    // A setting that works now but is not on disk: between the row and the list.
     if SettingsData.unsaved: Notice {
         x: 470px - 16px - self.width;
-        y: 12px;
+        y: 60px;
         text: SettingsWords.set-not-saved;
         icon: "M 12 4 L 21 19 H 3 Z M 12 10 v 4 M 12 16.5 v 0.5";
         accessible-role: AccessibleRole.text;
         accessible-label: self.text;
     }
-    // The version chip is a label.
-    Rectangle {
-        visible: !SettingsData.unsaved;
-        opacity: Reveal.at(1);
-        x: 470px - 16px - self.width;
-        y: 12px;
-        width: ver.preferred-width + 24px;
-        height: 32px;
-        border-radius: 16px;
-        background: K.clay;
-        drop-shadow-offset-y: 2px;
-        drop-shadow-blur: 0px;
-        drop-shadow-color: K.lip;
-        Depth { radius: 16px; }
-        ver := Text {
-            x: 12px;
-            height: 100%;
-            vertical-alignment: center;
-            text: SettingsData.version;
-            font-size: 13px;
-            font-weight: 600;
-            color: K.txt;
-        }
-    }
 
     list := List {
         opacity: Reveal.at(2);
         x: 16px;
-        y: 64px;
+        y: SettingsData.unsaved ? 100px : 64px;
         width: 438px;
-        height: root.height - 72px;
+        height: root.height - self.y - 8px;
         // An update waits or runs: it shows first (mimi-1.2: the card at the top of Settings).
         if Offer.updates && SettingsData.update-top: Row {
             line: false;
@@ -260,5 +237,6 @@ export component Settings inherits FocusScope {
         More {
             refocus => { root.focus(); }
         }
+        Row { title: SettingsData.version; }
     }
 }

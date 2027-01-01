@@ -1,8 +1,9 @@
 // The Kiln of mimi-1.2 (kiln.ts, kiln-view.ts, kiln.css): finished focus sessions fire clay pieces she can wear.
-// 470 x 330: the common header, then a 438 x 260 scene. Views: the kiln, Pieces, the mirror.
+// 470 x 366: the row of sections (kiln view) or the common header, a 438 x 260 scene, and a 36 px strip. Views: the kiln, Pieces, the mirror.
 import { K, Chip } from "../shared/controls.slint";
 import { Fonts } from "../shared/fonts.slint";
 import { Header } from "../shared/header.slint";
+import { SectionRow } from "../shared/sections.slint";
 import { Reveal } from "../shared/reveal.slint";
 import { Depth } from "../shared/skin.slint";
 import { KilnData, Cell, MirrorTile } from "kiln-parts.slint";
@@ -12,7 +13,7 @@ export { KilnData }
 
 export component Kiln inherits FocusScope {
     width: 470px;
-    height: 330px;
+    height: 366px;
     focus-on-tab-navigation: false;
     focus-on-click: false;
     // A view takes its focused key with it: the keys (Tab, Esc) stay with the panel.
@@ -24,17 +25,18 @@ export component Kiln inherits FocusScope {
         triggered => { KilnData.tick(); }
     }
 
-    Header {
+    if KilnData.view == 0: SectionRow { x: 0; y: 0; page: "kiln"; }
+    if KilnData.view != 0: Header {
         x: 0;
         y: 0;
-        title: KilnData.view == 0 ? KilnWords.grow-title : KilnData.view == 1 ? KilnWords.grow-pieces : KilnWords.grow-mirror;
+        title: KilnData.view == 1 ? KilnWords.grow-pieces : KilnWords.grow-mirror;
     }
-    // Top right: how many pieces, or a failed save until a write works; in a reward Skip or Again; in the mirror
+    // At the right, at the foot in the kiln view and else at the top: how many pieces, or a failed save until a write works; in a reward Skip or Again; in the mirror
     // the way to Pieces.
     if !(KilnData.view == 0 && KilnData.phase == 2) && KilnData.view != 2: Rectangle {
         opacity: Reveal.at(1);
         x: 470px - 16px - self.width;
-        y: 12px;
+        y: KilnData.view == 0 ? 326px : 12px;
         width: KilnData.unsaved ? 166px : count.preferred-width + 24px;
         height: 32px;
         border-radius: 16px;
@@ -64,7 +66,7 @@ export component Kiln inherits FocusScope {
     }
     if KilnData.view == 0 && KilnData.phase == 2: Chip {
         x: 470px - 16px - self.width;
-        y: 12px;
+        y: 326px;
         height: 32px;
         font-size: 12px;
         pad: 14px;

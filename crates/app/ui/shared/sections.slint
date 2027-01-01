@@ -9,6 +9,9 @@ import { SystemWords } from "../panels/system.words.slint";
 import { MeetingWords } from "../panels/meeting.words.slint";
 import { MeetingData } from "../panels/meeting-data.slint";
 import { ShelfData } from "../panels/shelf-data.slint";
+import { KilnData } from "../panels/kiln-parts.slint";
+import { KilnWords } from "../panels/kiln.words.slint";
+import { SettingsWords } from "../panels/settings.words.slint";
 
 export struct Section {
     /// The page that a click opens (panels.list).
@@ -99,6 +102,12 @@ export global Sections {
         }
         if page == "meeting" && MeetingData.listing {
             return { section: "home", title: MeetingWords.gc-meetings, back: true };
+        }
+        if page == "kiln" && KilnData.view == 0 {
+            return { section: "home", title: KilnWords.grow-title, back: true };
+        }
+        if page == "settings" {
+            return { section: "home", title: SettingsWords.common-settings, back: true };
         }
         return { section: "", title: "", back: false };
     }
