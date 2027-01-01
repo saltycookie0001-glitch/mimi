@@ -24,7 +24,7 @@ mod view;
 pub const DEF: Def = Def { start, wire, fill, event, card: notice_card::card, answer: notice_card::answer, closed, height, ..Def::NONE };
 
 thread_local! {
-    /// The parser's patterns are built (they take about 25 MB, so only while Today shows).
+    /// The parser's patterns are built (they take about 25 MB, so only once a text field of Today is used).
     static WARM: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     /// Today or "See all" is the page. Not "the window shows it": a window that fades out still does.
     static SHOWN: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
@@ -33,10 +33,6 @@ thread_local! {
 
 fn fill(ui: &crate::PanelWindow, ctx: &super::Ctx) {
     SHOWN.set(true);
-    // They are built at their first use: do that now, not at the first typed letter.
-    if !WARM.replace(true) {
-        std::thread::spawn(parse::warm);
-    }
     view::fill(ui, ctx);
     TALL.set(ui.global::<crate::TodayData>().get_tall());
 }
@@ -48,6 +44,13 @@ thread_local! {
 
 fn height() -> Option<f32> {
     Some(TALL.get()).filter(|tall| *tall > 0.0)
+}
+
+/// A text field has the focus: the patterns are built now, on a thread, not at the first typed letter.
+fn field_focused() {
+    if !WARM.replace(true) {
+        std::thread::spawn(parse::warm);
+    }
 }
 
 /// The panel goes away. Not at once: "See all" and back come through here too.
@@ -321,6 +324,7 @@ fn wire(ui: &PanelWindow) {
     view::wire_models(ui);
     let data = ui.global::<TodayData>();
     data.on_opened(|| job(|_| opened()));
+    data.on_field_focused(field_focused);
     data.on_act(|action, id| job(move |_| act(&action, &id)));
     data.on_typed(|text| job(move |_| typed(&text)));
     data.on_submit(|| job(|_| submit()));

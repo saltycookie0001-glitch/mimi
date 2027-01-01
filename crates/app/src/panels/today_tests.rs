@@ -1,6 +1,10 @@
 use super::view::{day_label, phase, rows_below, sections, shown_hero, why_word};
 use super::*;
 use chrono::NaiveDate;
+use slint::platform::software_renderer::{MinimalSoftwareWindow, RepaintBufferType};
+use slint::platform::{Platform, WindowAdapter, update_timers_and_animations};
+use slint::{ComponentHandle, PlatformError};
+use std::rc::Rc;
 
 fn now() -> NaiveDateTime {
     NaiveDate::from_ymd_opt(2026, 12, 25).unwrap().and_hms_opt(10, 0, 0).unwrap()
@@ -137,4 +141,28 @@ fn a_page_that_fades_out_does_not_count_as_shown() {
     assert!(!on_screen());
     SHOWN.set(true);
     assert!(on_screen());
+}
+
+/// Slint keeps its platform per thread, so each test has its own.
+struct Headless(Rc<MinimalSoftwareWindow>);
+
+impl Platform for Headless {
+    fn create_window_adapter(&self) -> Result<Rc<dyn WindowAdapter>, PlatformError> {
+        Ok(self.0.clone())
+    }
+}
+
+#[test]
+fn the_parser_patterns_wait_for_a_text_field() {
+    slint::platform::set_platform(Box::new(Headless(MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer)))).unwrap();
+    let ui = PanelWindow::new().unwrap();
+    wire(&ui);
+    ui.set_page(super::super::index("today").unwrap() as i32);
+    ui.show().unwrap();
+    update_timers_and_animations();
+    assert!(!WARM.get(), "the page alone");
+    // A hotkey puts the keys into the add field.
+    ui.global::<TodayData>().set_grab(1);
+    update_timers_and_animations();
+    assert!(WARM.get());
 }

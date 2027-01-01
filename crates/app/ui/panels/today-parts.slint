@@ -101,6 +101,8 @@ export global TodayData {
     callback toast-close();
     // A page of Today has come up (main view or See all).
     callback opened();
+    // A text field of Today got the focus.
+    callback field-focused();
 }
 
 export global Paths {
@@ -335,6 +337,7 @@ export component Line inherits Rectangle {
             changed has-focus => {
                 Nav.in-field = self.has-focus;
                 if self.has-focus {
+                    TodayData.field-focused();
                     Trace.note("focused field " + (root.marks ? "add" : "edit"));
                     Nav.focused = root.placeholder;
                     Nav.y = self.absolute-position.y;
