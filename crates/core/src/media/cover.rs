@@ -38,14 +38,19 @@ pub fn data_url_bytes(url: &str) -> Option<Vec<u8>> {
 
 /// A square of `side` px as straight-alpha RGBA, the corners cut with `radius` px. None: not a picture, or too large.
 pub fn square(bytes: &[u8], side: u32, radius: u32) -> Option<Vec<u8>> {
-    if bytes.len() > MAX_BYTES || side == 0 {
+    square_within(bytes, side, radius, (MAX_BYTES, MAX_SIDE, 64 << 20))
+}
+
+/// `square` with other limits: the file's bytes, its largest side and the decoder's memory.
+pub fn square_within(bytes: &[u8], side: u32, radius: u32, (max_bytes, max_side, max_alloc): (usize, u32, u64)) -> Option<Vec<u8>> {
+    if bytes.len() > max_bytes || side == 0 {
         return None;
     }
     let mut reader = ImageReader::new(Cursor::new(bytes)).with_guessed_format().ok()?;
     let mut limits = Limits::default();
-    limits.max_image_width = Some(MAX_SIDE);
-    limits.max_image_height = Some(MAX_SIDE);
-    limits.max_alloc = Some(64 << 20);
+    limits.max_image_width = Some(max_side);
+    limits.max_image_height = Some(max_side);
+    limits.max_alloc = Some(max_alloc);
     reader.limits(limits);
     let mut out = reader.decode().ok()?.resize_to_fill(side, side, FilterType::Triangle).into_rgba8().into_raw();
     round(&mut out, side, radius.min(side / 2));

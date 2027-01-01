@@ -9,6 +9,7 @@ mod panels;
 mod shots;
 mod strip;
 mod tuck;
+mod wall;
 
 use crate::backend::{self, Backend, Glance};
 use crate::clock::Clock;
@@ -118,6 +119,7 @@ struct Island {
     tuck: tuck::Tuck,
     hover: hover::Hover,
     strip: strip::Strips,
+    tones: wall::Tones,
 }
 
 thread_local!(static ISLAND: RefCell<Option<Island>> = const { RefCell::new(None) });
@@ -169,12 +171,14 @@ pub fn init(windows: Windows, o: Options, backend: Backend) -> Result<(), Box<dy
         tuck: Default::default(),
         hover: Default::default(),
         strip: Default::default(),
+        tones: Default::default(),
     };
     PANELS.iter().for_each(|p| (p.def.start)(&island.backend));
     island.dress(false);
     island.set_calm();
     island.read_alarms();
     island.read_music();
+    island.wall_check();
     island.strip_turn();
     island.frame();
     windows.show_visual();

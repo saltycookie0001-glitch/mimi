@@ -47,19 +47,23 @@ pub(super) struct Strips {
 
 thread_local! {
     /// A decoded cover on its way to the island: (address, pixels).
-    static ISLAND_COVER: Cell<Option<(String, Arc<[u8]>)>> = const { Cell::new(None) };
+    static ISLAND_COVER: Cell<Option<(String, Option<Cover>)>> = const { Cell::new(None) };
 }
 
+/// The pixels of a cover and its leading colour.
+type Cover = (Arc<[u8]>, Option<u32>);
+
 /// A data: address as premultiplied BGRA, `COVER_PX` square with round corners.
-fn cover_pixels(address: &str) -> Option<Arc<[u8]>> {
+fn cover_pixels(address: &str) -> Option<Cover> {
     // 6 px of the 22 px square.
     let mut pixels = cover::square(&cover::data_url_bytes(address)?, COVER_PX, COVER_PX * 6 / 22)?;
+    let colour = crate::pet::tone::leading(&pixels);
     for p in pixels.as_chunks_mut::<4>().0 {
         let a = u16::from(p[3]);
         let part = |c: u8| (u16::from(c) * a / 255) as u8;
         (p[0], p[1], p[2]) = (part(p[2]), part(p[1]), part(p[0]));
     }
-    Some(pixels.into())
+    Some((pixels.into(), colour))
 }
 
 /// 20 frames a second.
@@ -101,10 +105,14 @@ impl Island {
             }
             // After the music panel has taken the event: its state is the one source (also of a test's made-up song).
             "media" => self.read_music(),
+            "wallpaper" => self.wall_answer(),
+            "wallpaper-check" => self.wall_check(),
             "strip-cover" => {
                 // A cover of an earlier song is dropped.
-                if let Some((_, pixels)) = ISLAND_COVER.take().filter(|c| c.0 == self.strip.art) {
-                    self.strip.cover = Some(pixels);
+                if let Some((_, found)) = ISLAND_COVER.take().filter(|c| c.0 == self.strip.art) {
+                    let (pixels, colour) = found.unzip();
+                    self.tones.song = colour.flatten();
+                    self.strip.cover = pixels;
                     self.strip.song_number = self.strip.song_number.wrapping_add(1);
                 }
             }
@@ -120,14 +128,19 @@ impl Island {
             let song = strip::song(&title, playing);
             let mut changed = song != self.strip.song;
             self.strip.song = song;
+            // A change of the song during a pause leaves the old cover's colour out.
+            self.tones.live = !title.trim().is_empty() && (playing || address == self.strip.art);
             // A pause keeps the decoded cover for the resume.
             if self.strip.song.is_some() && address != self.strip.art {
                 (self.strip.art, self.strip.cover, changed) = (address.clone(), None, true);
-                if !address.is_empty() {
+                // The last colour stays until the new cover is read: no flash of the wallpaper between two songs.
+                if address.is_empty() {
+                    self.tones.song = None;
+                } else {
                     std::thread::spawn(move || {
-                        let Some(pixels) = cover_pixels(&address) else { return };
+                        let found = cover_pixels(&address);
                         let _ = slint::invoke_from_event_loop(move || {
-                            ISLAND_COVER.set(Some((address, pixels)));
+                            ISLAND_COVER.set(Some((address, found)));
                             crate::events::push(crate::events::Ev::Core("strip-cover".into(), Value::Null));
                         });
                     });

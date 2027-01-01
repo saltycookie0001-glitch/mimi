@@ -35,6 +35,15 @@ impl Island {
         }
         self.pet.scale = self.layout.scale;
         let mut pose = Pose { perch: self.slide.at(now), ..self.pet.pose(now, shape) };
+        let theme = &THEMES[self.theme];
+        let light = match theme.id {
+            "night" => Some(false),
+            "white" => Some(true),
+            _ => None,
+        };
+        // Calm, covered or tucked: nothing to watch.
+        self.tones.fade.aim(self.tones.wanted(), now, self.calm || self.host.covered || self.tuck.on || light.is_none());
+        pose.tint = self.tones.fade.tint(now, light, theme.am);
         pose.tint.off = super::alarm_on() || mimi_core::alarms::RINGING.load(std::sync::atomic::Ordering::SeqCst);
         let layout = match win::place(self.offset, self.motion.canvas(now)) {
             Ok(l) => l,
@@ -104,7 +113,7 @@ impl Island {
                 }
             }
         }
-        let animating = moving || self.pet.animating(now);
+        let animating = moving || self.pet.animating(now) || self.tones.fade.busy(now);
         self.running = animating;
         self.clock.run(animating);
         self.timer.stop();

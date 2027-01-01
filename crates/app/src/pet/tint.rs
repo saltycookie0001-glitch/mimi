@@ -20,6 +20,8 @@ pub struct Tint {
     pub mix: f32,
     /// A ringing alarm keeps its own ground.
     pub off: bool,
+    /// The level bars of the music strip; None: the theme's accent.
+    pub bars: Option<u32>,
 }
 
 const BAYER: [u8; 64] = [

@@ -8,6 +8,7 @@ pub mod maths;
 mod shapes;
 pub mod strip;
 pub mod tint;
+pub mod tone;
 
 use crate::motion::Shape;
 pub use draw::{Pose, place};

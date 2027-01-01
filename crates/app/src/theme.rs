@@ -137,6 +137,30 @@ mod tests {
         }
     }
 
+    /// The same rule for the colours that come from outside, whatever their hue.
+    #[test]
+    fn text_reads_on_the_colour_of_any_picture_on_night_and_white() {
+        for (t, light) in [(&THEMES[0], false), (&THEMES[7], true)] {
+            assert_eq!(t.id, if light { "white" } else { "night" });
+            for hue in 0..360u32 {
+                // Full saturation: one channel full, one empty, one on the way.
+                let (part, x) = (hue / 60, (hue % 60) * 255 / 60);
+                let [r, g, b] = [[255, x, 0], [255 - x, 255, 0], [0, 255, x], [0, 255 - x, 255], [x, 0, 255], [255, 0, 255 - x]][part as usize];
+                let colour = 0xFF00_0000 | r << 16 | g << 8 | b;
+                let tint = crate::pet::tone::body(colour, light);
+                let lit = flat(t.sheen, tint);
+                let picked = flat(t.pill, lit);
+                for (what, text, under, least) in [("txt", t.txt, tint, 75.0), ("dim", t.dim, tint, 60.0), ("lit txt", t.txt, lit, 75.0), ("lit dim", t.dim, lit, 60.0), ("pill", t.txt, picked, 75.0)]
+                {
+                    let (ratio, lc) = (contrast(text, under), apca(text, under));
+                    assert!(ratio >= 4.5 && lc >= least, "{} hue {hue} {what} on {under:08X}: {ratio:.2} Lc {lc:.1}", t.id);
+                }
+                let bars = crate::pet::tone::bars(colour, light);
+                assert!(contrast(bars, t.ink) >= 3.0 && contrast(bars, tint) >= 3.0, "{} hue {hue} bars {bars:08X}", t.id);
+            }
+        }
+    }
+
     #[test]
     fn night_is_first_and_the_default() {
         assert_eq!((index("night"), index(""), index("nothing"), index("cocoa")), (0, 0, 0, 1));

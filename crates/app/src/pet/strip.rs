@@ -142,15 +142,15 @@ pub fn draw_tick(rt: &ID2D1RenderTarget, factory: &ID2D1Factory, theme: &Theme) 
 }
 
 /// The level bars of the music strip, over a picture that `draw` made (`BARS_AREA`). Other strips have none.
-pub fn draw_bars(rt: &ID2D1RenderTarget, factory: &ID2D1Factory, theme: &Theme, alpha: f32, heights: Heights) {
-    paint(rt, factory, theme, alpha, Part::Bars(heights));
+pub fn draw_bars(rt: &ID2D1RenderTarget, factory: &ID2D1Factory, theme: &Theme, alpha: f32, heights: Heights, colour: Option<u32>) {
+    paint(rt, factory, theme, alpha, Part::Bars(heights, colour.unwrap_or(theme.am)));
 }
 
 enum Part {
     /// All but the level bars.
     Words,
     Tick,
-    Bars(Heights),
+    Bars(Heights, u32),
 }
 
 fn paint(rt: &ID2D1RenderTarget, factory: &ID2D1Factory, theme: &Theme, alpha: f32, part: Part) {
@@ -171,8 +171,8 @@ fn paint(rt: &ID2D1RenderTarget, factory: &ID2D1Factory, theme: &Theme, alpha: f
                 let paint = Paint { rt, factory, theme, text, lang: s.lang, alpha };
                 match (view, &part) {
                     (View::Timer { left, .. }, Part::Tick) => paint.led(left, true),
-                    (View::Music { .. }, Part::Bars(heights)) => paint.bars(*heights),
-                    (_, Part::Bars(_)) => Ok(()),
+                    (View::Music { .. }, Part::Bars(heights, colour)) => paint.bars(*heights, *colour),
+                    (_, Part::Bars(..)) => Ok(()),
                     _ => paint.view(view),
                 }
             })
@@ -384,11 +384,11 @@ impl Paint<'_> {
         Ok(())
     }
 
-    fn bars(&self, heights: Heights) -> Result<()> {
+    fn bars(&self, heights: Heights, colour: u32) -> Result<()> {
         let (left, ..) = BARS_AREA;
         for (i, half) in heights.into_iter().enumerate() {
             let h = f32::from(half) / 2.0;
-            self.fill(round(left + 5.0 * i as f32, 16.0 - h / 2.0, 3.0, h, 1.5), self.theme.am)?;
+            self.fill(round(left + 5.0 * i as f32, 16.0 - h / 2.0, 3.0, h, 1.5), colour)?;
         }
         Ok(())
     }

@@ -423,6 +423,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
         }
         // One of the two windows is enough: the change is for the whole system.
         WM_SETTINGCHANGE if wparam.0 as u32 == SPI_SETCLIENTAREAANIMATION.0 => push(Ev::SystemChanged),
+        WM_SETTINGCHANGE if wparam.0 as u32 == SPI_SETDESKWALLPAPER.0 => push(Ev::Core("wallpaper-check".into(), serde_json::Value::Null)),
         WM_DPICHANGED | WM_DISPLAYCHANGE => {
             push(Ev::Relayout);
             return LRESULT(0);

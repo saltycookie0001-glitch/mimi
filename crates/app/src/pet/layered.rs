@@ -158,7 +158,7 @@ impl Surface {
         }
         // SAFETY: between BeginDraw and EndDraw (the callers are inside `paint`).
         unsafe { self.rt.SetTransform(&(Matrix3x2::translation((self.layout.canvas_w - strip::W) / 2.0, 0.0) * shift)) };
-        strip::draw_bars(&self.rt, &self.factory, self.theme, strip::alpha(pose.body.0, pose.body.1, pose.face), self.bars);
+        strip::draw_bars(&self.rt, &self.factory, self.theme, strip::alpha(pose.body.0, pose.body.1, pose.face), self.bars, pose.tint.bars);
     }
 
     /// The level bars moved: their rectangle alone is drawn again and shown.
