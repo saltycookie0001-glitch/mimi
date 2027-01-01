@@ -73,4 +73,6 @@ export component Warning inherits Rectangle {
 /// The alarms on disk are old: said until a save works again.
 export component SaveWarning inherits Warning {
     text: AlarmWords.save-failed;
+    // A click on the bar is not a click on an empty part: Mimi stays open.
+    TouchArea { }
 }
