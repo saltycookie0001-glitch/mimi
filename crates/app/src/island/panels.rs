@@ -23,11 +23,14 @@ impl Island {
             Ok(l) => l,
             Err(e) => return note!("open failed: {e}"),
         };
+        self.hover.opened_by_hover = false;
         // The second click of a double click on the pet lands on the panel at the same spot: it must not close it.
         self.button = Some(Press { at: now, pos: at, view: Some(page) });
         self.pet.keep_awake(now);
-        if let Some(p) = &self.panel {
+        if self.panel.is_some() {
             self.page = Some(page);
+            self.dwell_page(page);
+            let Some(p) = &self.panel else { return };
             p.ui.set_closing(false);
             p.ui.set_page(page as i32);
             p.region(shape_of(page));
@@ -50,6 +53,7 @@ impl Island {
                 self.page = Some(page);
                 self.panel = Some(p);
                 self.waiting = Some(now);
+                self.dwell_page(page);
                 self.apply_lang();
                 self.fill();
                 note!("open {}", PANELS[page].name);
@@ -101,6 +105,7 @@ impl Island {
         }
         self.parked = self.parked.filter(|parked| *parked != page);
         self.page = Some(page);
+        self.dwell_page(page);
         if let Some(p) = &self.panel {
             let (from, to) = (self.motion.at(now), shape_of(page));
             // Room for both sizes while the body moves; the exact region follows at the end.
@@ -165,6 +170,7 @@ impl Island {
             self.aim(rest, now);
         }
         self.show_rest_hit();
+        self.dwell_closed();
         // Cards that are not answered come back on their own page.
         if notice::waiting() && why != "display changed" {
             events::push(Ev::Cards);

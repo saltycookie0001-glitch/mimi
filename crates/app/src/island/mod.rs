@@ -4,6 +4,7 @@
 mod content;
 mod frame;
 mod host;
+mod hover;
 mod panels;
 mod shots;
 mod strip;
@@ -111,6 +112,7 @@ struct Island {
     /// A page that holds, set aside by a ring: its component stays alive, unseen, and comes back after it.
     parked: Option<usize>,
     tuck: tuck::Tuck,
+    hover: hover::Hover,
     strip: strip::Strips,
 }
 
@@ -159,6 +161,7 @@ pub fn init(windows: Windows, o: Options, backend: Backend) -> Result<(), Box<dy
         host: Default::default(),
         parked: None,
         tuck: Default::default(),
+        hover: Default::default(),
         strip: Default::default(),
     };
     PANELS.iter().for_each(|p| (p.def.start)(&island.backend));
@@ -287,6 +290,7 @@ impl Island {
             Ev::TuckDrag => self.tuck(),
             Ev::Untuck => self.untuck(true),
             Ev::Hover(over) => self.hover(over),
+            Ev::HoverRest => self.dwell_over(),
             Ev::PanelDragUp(press_y) => self.panel_drag_up(press_y, now),
             Ev::Cards => {
                 // The ring is over and nothing is left to say: the page that was set aside comes back.
@@ -468,6 +472,7 @@ impl Island {
     /// The eyes follow a screen point.
     fn look(&mut self, at: (i32, i32), now: f64) {
         self.cursor = Some(at);
+        self.dwell_move(at);
         // The eyes are on a new window: the cursor does not pull them back yet.
         if !self.glancing(now) {
             let (dx, dy) = self.face_offset(at, now);

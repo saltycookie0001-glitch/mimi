@@ -42,6 +42,8 @@ pub enum Ev {
     Untuck,
     /// The cursor came onto the tucked line or left it.
     Hover(bool),
+    /// The pointer has rested on closed Mimi.
+    HoverRest,
     /// Esc in the panel; true: a text field has the focus.
     Esc(bool),
     EmptyClick,
