@@ -6,7 +6,8 @@ This branch is a rewrite of Mimi in native Rust: Direct2D for the closed pet, [S
 
 ## Current state
 
-- Works from code and tests: eyes (follow, blink, sleep, window glance), tuck away, alarms and ring, Today and tasks, focus, Kiln, meeting and calendar link, shelf, file converter, system, music and Spotify, settings, colour picker, strips on closed Mimi (alarm countdown, focus timer, volume), 8 colour themes, EN/RU/AZ.
+- Works from code and tests: eyes (follow, blink, sleep, window glance), tuck away, alarms and ring, Today and tasks, focus, Kiln, meeting and calendar link, shelf, file converter, system, music and Spotify, volume, settings, colour picker, strips on closed Mimi (alarm countdown, focus timer, volume, music), 8 colour themes (Night is the default), EN/RU/AZ.
+- Closed Mimi is 70 x 32. She opens when the pointer rests on her, or on a click, and a panel that hover opened closes when the pointer leaves. A row of icons in the header picks the section (Music, Volume, Focus, Tasks, Files, More).
 - Many real clicks, hotkeys, tray, drag, DPI, second monitor, sound, logins and media are **not verified** by hand.
 - Ask Mimi is not connected to the UI. The core module is in `crates/core/src/ask`; the panel is not part of this branch.
 
@@ -102,9 +103,11 @@ bun gen-words.ts
 
 `crates/app/src/themes.rs` is the source of the colour themes: edit it by hand. The first theme (Night) is the default for a user with no saved choice; a saved choice is kept by its `id`, so do not change or reuse an id. The tests in `theme.rs` check the text contrast.
 
+Night and White take a tint from the song's cover or, without one, from the desktop wallpaper (read on this PC only; `src/island/wall.rs`, `src/pet/tone.rs`). The six colour themes keep their own.
+
 ## Known gaps
 
-- No music strip on closed Mimi, no dance or happy eyes, no new-song pop.
+- The music strip has no time, previous/play/next or lyric line. No dance or happy eyes, no new-song pop.
 - Not built: PC moods, wake-up yawn, weather effects, seasonal looks and birthday, small sounds, eye colour, daily hello and recap, greeting voice, first-start tour, row animations, "use my location" for weather.
 - Network and headphone battery chips and notices: the core has them, the app does not call them.
 - Start with Windows: no default-on at first install and no repair of the Run value.
@@ -113,7 +116,7 @@ bun gen-words.ts
 
 ## Next steps
 
-1. Music strip on closed Mimi (title, time, previous/play/next). The rules of 1.2.0 are in `src/strip-util.ts` and `src/strip.ts` on `main`; the Rust side starts at `crates/app/src/strip.rs`.
+1. Add time and previous/play/next to the music strip. The rules of 1.2.0 are in `src/strip-util.ts` and `src/strip.ts` on `main`; the Rust side starts at `crates/app/src/strip.rs`.
 2. Before a release: wake the first copy on a second start (`single::claim`), `Autostart::at_start`, release names (data folder, credential names, mutex, window position), installer, icon, version and `UPDATES`, import of the other old choices, defaults of screenshot shelf and break reminder, gate or remove the `MIMI_*` test switches, choose the Slint licence.
 
 ## Licences
