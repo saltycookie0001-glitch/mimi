@@ -707,3 +707,7 @@ fn clear_bind(s: &mut State) {
 #[cfg(test)]
 #[path = "today_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "today_keys_tests.rs"]
+mod keys_tests;
