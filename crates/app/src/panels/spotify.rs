@@ -94,6 +94,8 @@ struct State {
     web_from: View,
     extras: Extras,
     list_open: bool,
+    /// Esc closed the list: the next fill drops the focus.
+    unfocus: bool,
     tab: usize,
     items: Vec<Item>,
     loading: bool,
@@ -236,6 +238,12 @@ pub fn tray_toggle() {
 
 fn back() -> bool {
     with(|s| {
+        // An open list is closed first.
+        if s.list_open && has_extras(s) {
+            // The focus can be on one of its rows: the window takes the keys back, or no key arrives.
+            (s.list_open, s.unfocus) = (false, true);
+            return true;
+        }
         let inner = s.view == View::Wait || (s.view == View::Steps && s.from_choice);
         if inner {
             go(s, View::Choice);
@@ -328,6 +336,17 @@ mod tests {
         for (view, held) in [(View::Steps, true), (View::Card, false), (View::Choice, false), (View::Wait, false)] {
             with(|s| s.view = view);
             assert_eq!((DEF.hold)(), held);
+        }
+    }
+
+    #[test]
+    fn back_closes_an_open_list_first() {
+        let media = Some(Media { app: "Spotify.exe".into(), ..Media::default() });
+        for view in [View::Card, View::Player] {
+            with(|s| *s = State { view, connected: true, list_open: true, media: media.clone(), ..State::default() });
+            assert!((DEF.back)(), "{view:?}");
+            with(|s| assert!(!s.list_open && s.view == view, "{view:?}"));
+            assert!(!(DEF.back)(), "{view:?}");
         }
     }
 

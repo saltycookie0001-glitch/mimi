@@ -233,6 +233,9 @@ fn put(ui: &PanelWindow, ctx: &Ctx, s: &mut State) {
     d.set_shuffle(s.extras.shuffle);
     d.set_repeat(s.extras.repeat as i32);
     d.set_list_open(s.list_open && extras);
+    if std::mem::take(&mut s.unfocus) {
+        ui.invoke_blur();
+    }
     d.set_tab(s.tab as i32);
     d.set_loading(s.loading);
     d.set_list_error(s.list_fault.as_ref().map(|f| w.fault(f)).unwrap_or_default());
