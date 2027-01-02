@@ -80,6 +80,7 @@ public static class H {
 }
 '@
 [void][H]::SetProcessDPIAware()
+if (-not $Exe) { $Exe = $env:MIMI_TEST_EXE }   # hidden.ps1 -Exe
 if (-not $Exe) {
   $target = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { "$PSScriptRoot\..\..\target" }
   $Exe = [IO.Path]::GetFullPath("$target\release\mimi-native.exe")

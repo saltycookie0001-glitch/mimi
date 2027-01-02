@@ -1,8 +1,13 @@
 param([string]$Script, [string]$Out, [int]$Secs = 120, [string]$Rest = '', [string]$Exe = '', [string]$AppData = '', [string]$Music = 'card')
 # Usage: pwsh -File hidden.ps1 -Script <abs.ps1> -Out <abs log> [-Secs 120] [-Rest 'args'] [-Exe <abs mimi-native.exe>] [-AppData <scratch dir>] [-Music <scene>]
 # Run it with pwsh 7: Windows PowerShell 5.1 splits the -Rest quoting.
+# A -Rest value that starts with "-" and has quotes in it fails under pwsh -File: write it as -Rest:<value>.
+# -Exe reaches a script that dot-sources measure-lib.ps1 and gets no exe of its own (MIMI_TEST_EXE). Others take it in -Rest.
 # The test gets a scratch %APPDATA% (no saved alarm of an earlier build can ring) and fake music (MIMI_MUSIC_FAKE).
 if ($PSVersionTable.PSVersion.Major -lt 7) { "use pwsh 7"; exit 2 }
+# A full path: the leftover check below compares it with the path of the process.
+if ($Exe) { $Exe = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Exe) }
+$given = $Exe
 if (-not $Exe) {
   $target = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { "$PSScriptRoot\..\..\target" }
   $Exe = [IO.Path]::GetFullPath("$target\release\mimi-native.exe")
@@ -46,13 +51,14 @@ public static class D {
 '@
 $cmd = "cmd /c powershell -NoProfile -ExecutionPolicy Bypass -File `"$Script`" $Rest > `"$Out`" 2>&1"
 New-Item -ItemType Directory -Force $AppData | Out-Null
-$old = $env:APPDATA, $env:MIMI_MUSIC_FAKE, $env:MIMI_SCRATCH, $env:LOCALAPPDATA
+$old = $env:APPDATA, $env:MIMI_MUSIC_FAKE, $env:MIMI_SCRATCH, $env:LOCALAPPDATA, $env:MIMI_TEST_EXE
+$env:MIMI_TEST_EXE = $given   # empty removes it: each script then keeps its own default
 # The local folder is scratch too: the trial build keeps its shelf pictures there.
 New-Item -ItemType Directory -Force "$AppData-local" | Out-Null
 $env:LOCALAPPDATA = "$AppData-local"
 $env:APPDATA = $AppData; $env:MIMI_MUSIC_FAKE = $Music; $env:MIMI_SCRATCH = '1'   # the child inherits these
 "exe=$Exe"; "appdata=$AppData music=$Music"
-try { $r = [D]::Run($cmd, $Secs * 1000) } finally { $env:APPDATA, $env:MIMI_MUSIC_FAKE, $env:MIMI_SCRATCH, $env:LOCALAPPDATA = $old }
+try { $r = [D]::Run($cmd, $Secs * 1000) } finally { $env:APPDATA, $env:MIMI_MUSIC_FAKE, $env:MIMI_SCRATCH, $env:LOCALAPPDATA, $env:MIMI_TEST_EXE = $old }
 "hidden: $r"
 Get-Content $Out
 Get-Process mimi-native -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $Exe } | ForEach-Object { "leftover $($_.Id), stopped"; $_ | Stop-Process -Force }
