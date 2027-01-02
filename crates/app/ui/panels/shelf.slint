@@ -130,8 +130,9 @@ export component Shelf inherits Rectangle {
     // A notice card lies where the pictures are (or, with none, the first notes): what it would cut is hidden whole. Hidden,
     // not removed: the row keeps its place, and a hidden control takes no click, key or focus.
     property <bool> covered: CardHostData.shown;
-    // With no pictures, the first y that the card leaves clear.
-    property <length> clear: CardHostData.top + (CardHostData.keys.length > 0 ? 84px : 48px);
+    // With no pictures, the first y for a row: 6 px under the card, 4 px under the taller one with keys. At rest a row
+    // starts right there, and the near-miss area of app.slint ends there.
+    property <length> clear: CardHostData.top + (CardHostData.keys.length > 0 ? 88px : 54px);
     // Slint takes the focus from a hidden control, and then no key reaches the window, also not Esc.
     park := FocusScope {
         // Under the face: inside the cut also while the body grows.

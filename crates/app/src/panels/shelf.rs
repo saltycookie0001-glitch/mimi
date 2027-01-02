@@ -352,8 +352,8 @@ fn dragged(d: mimi_shell::drop::Drag) {
 pub fn card_top(keys: bool) -> Option<f32> {
     with(|s| match () {
         _ if s.beam.is_some() => None,
-        // No pictures: under the note field, the notes go on below it.
-        _ if counts(s).0 == 0 => Some(118.0),
+        // No pictures: under the note field and its line, and a few px above the first row that shows below it.
+        _ if counts(s).0 == 0 => Some(114.0),
         // The picture row is hidden whole: the card stands in the middle of its room, above the notes.
         _ if keys => Some(128.0),
         _ => Some(154.0),
@@ -611,7 +611,7 @@ mod tests {
     #[test]
     fn a_card_stands_in_the_picture_row_and_above_a_list_of_notes_only() {
         with(|s| s.pics = vec![pic("note", "")]);
-        assert_eq!((card_top(false), card_top(true)), (Some(118.0), Some(118.0)), "a note is no picture");
+        assert_eq!((card_top(false), card_top(true)), (Some(114.0), Some(114.0)), "a note is no picture");
         with(|s| s.pics = vec![pic("note", ""), pic("shot", "a.png")]);
         assert_eq!((card_top(false), card_top(true)), (Some(154.0), Some(128.0)));
     }

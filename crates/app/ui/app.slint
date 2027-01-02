@@ -18,6 +18,7 @@ import { Skin } from "shared/skin.slint";
 import { Pages, PanelSizes } from "pages.slint";
 import { Sections, Row, Seat, SlotName } from "shared/sections.slint";
 import { NoticeCard, CardHostData } from "panels/card-host.slint";
+import { ShelfData } from "panels/shelf-data.slint";
 export * from "data.slint";
 export { Tr, Nav, Trace, Act, K, Reveal, Skin, Sections, Seat }
 
@@ -124,7 +125,10 @@ export component PanelWindow inherits Window {
                     x: 0;
                     y: CardHostData.top;
                     width: 470px;
-                    height: card.height + 12px;
+                    // Where a note row shows below it (a Shelf with no pictures and enough notes), it ends where the row
+                    // may start (clear in shelf.slint): any further, and the top of the row takes no click.
+                    property <bool> row-below: CardHostData.over && ShelfData.pics.length == 0 && ShelfData.notes.length > (CardHostData.keys.length > 0 ? 3 : 2);
+                    height: card.height + (!self.row-below ? 12px : CardHostData.keys.length > 0 ? 4px : 6px);
                     // A near miss beside the card does not close Mimi.
                     TouchArea { }
                     card := NoticeCard {
