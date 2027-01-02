@@ -19,7 +19,7 @@ use windows::Win32::UI::Controls::WM_MOUSELEAVE;
 use windows::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass};
 use windows::Win32::UI::WindowsAndMessaging::{
     GWL_STYLE, GetForegroundWindow, GetWindowLongPtrW, IsWindow, STYLESTRUCT, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SetForegroundWindow, SetWindowLongPtrW,
-    SetWindowPos, WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_NCDESTROY, WM_STYLECHANGING, WS_CAPTION, WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_SYSMENU, WS_THICKFRAME,
+    SetWindowPos, WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_NCACTIVATE, WM_NCDESTROY, WM_STYLECHANGING, WS_CAPTION, WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_SYSMENU, WS_THICKFRAME,
 };
 use windows::core::BOOL;
 
@@ -76,7 +76,7 @@ fn frameless(window: HWND) {
 }
 
 /// A click activates the panel (for keyboard use and text entry): remember who had the focus before.
-unsafe extern "system" fn subclass(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM, _: usize, _: usize) -> LRESULT {
+unsafe extern "system" fn subclass(hwnd: HWND, msg: u32, wparam: WPARAM, mut lparam: LPARAM, _: usize, _: usize) -> LRESULT {
     // SAFETY: the arguments Windows gave us.
     unsafe {
         if msg == WM_MOUSEACTIVATE {
@@ -87,6 +87,11 @@ unsafe extern "system" fn subclass(hwnd: HWND, msg: u32, wparam: WPARAM, lparam:
         }
         if msg == WM_STYLECHANGING && wparam.0 as i32 == GWL_STYLE.0 {
             (*(lparam.0 as *mut STYLESTRUCT)).styleNew &= !FRAME;
+        }
+        // DefWindowProc draws a caption over the content when the window becomes active or inactive, also with no
+        // caption style. -1: the state changes and nothing is drawn. winit still gets the message, for the focus.
+        if msg == WM_NCACTIVATE {
+            lparam = LPARAM(-1);
         }
         // After the cursor has moved, unlike raw input: the pointer may go off or come back with one move.
         if msg == WM_MOUSEMOVE || msg == WM_MOUSELEAVE {
@@ -215,8 +220,35 @@ impl Drop for Panel {
 mod tests {
     use super::*;
     use windows::Win32::Foundation::RECT;
-    use windows::Win32::UI::WindowsAndMessaging::{CreateWindowExW, DestroyWindow, GetClientRect, GetWindowRect, WINDOW_EX_STYLE, WS_POPUP};
+    use windows::Win32::UI::WindowsAndMessaging::{CreateWindowExW, DestroyWindow, GetClientRect, GetWindowRect, SendMessageW, WINDOW_EX_STYLE, WS_POPUP};
     use windows::core::w;
+
+    /// Under the panel's subclass: keeps what DefWindowProc would get with WM_NCACTIVATE.
+    unsafe extern "system" fn record(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM, _: usize, seen: usize) -> LRESULT {
+        // SAFETY: `seen` is the list of the test below, which outlives the window.
+        unsafe {
+            if msg == WM_NCACTIVATE {
+                (*(seen as *mut Vec<(usize, isize)>)).push((wparam.0, lparam.0));
+            }
+            DefSubclassProc(hwnd, msg, wparam, lparam)
+        }
+    }
+
+    #[test]
+    fn activation_passes_on_with_no_repaint_of_a_caption() {
+        let mut seen = Vec::<(usize, isize)>::new();
+        // SAFETY: a window of our own that is never shown; `seen` outlives it.
+        unsafe {
+            let window = CreateWindowExW(WINDOW_EX_STYLE(0), w!("STATIC"), w!(""), WS_POPUP, 0, 0, 10, 10, None, None, None, None).unwrap();
+            // Set first, so it is called last.
+            let _ = SetWindowSubclass(window, Some(record), 2, (&raw mut seen) as usize);
+            frameless(window);
+            SendMessageW(window, WM_NCACTIVATE, Some(WPARAM(1)), Some(LPARAM(0)));
+            SendMessageW(window, WM_NCACTIVATE, Some(WPARAM(0)), Some(LPARAM(0)));
+            DestroyWindow(window).unwrap();
+        }
+        assert_eq!(seen, [(1, -1), (0, -1)]);
+    }
 
     #[test]
     fn the_frame_styles_go_and_stay_gone() {
