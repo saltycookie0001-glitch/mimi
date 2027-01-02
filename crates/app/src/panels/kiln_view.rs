@@ -91,12 +91,6 @@ impl Words {
     }
 }
 
-/// "2 of 8", with the words of the window.
-pub(super) fn count_line(ui: &PanelWindow, n: usize, m: usize) -> String {
-    let words = ui.global::<KilnData>().get_words();
-    words.row_data(word::COUNT).map_or_else(String::new, |w| w.replace("{n}", &n.to_string()).replace("{m}", &m.to_string()))
-}
-
 /// The mirror's face and hat, with the motion of a piece that was just put on.
 fn mirror(data: &KilnData, s: &State, scale: f32) {
     let t = s.put_on.map(|(at, hat)| (at.elapsed().as_secs_f64(), hat));

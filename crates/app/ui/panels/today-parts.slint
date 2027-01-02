@@ -34,6 +34,13 @@ export struct TodayEntry {
 export global TodayData {
     // 0 nothing planned, 1 the one thing, 2 due now, 3 focus runs, 4 "Is it done?".
     in property <int> phase;
+    // The height of the main page: today.rs reads it. A line above the one thing only when it says something.
+    out property <bool> kicker: root.why == "" && (root.phase >= 2 || (root.phase == 1 && root.hero.carried));
+    out property <length> head: root.kicker ? 20px : 0px;
+    out property <length> list-height: root.why != "" ? 44px
+        : root.phase == 0 ? (root.done == 0 ? 92px : 68px)
+        : root.head + 80px + (root.solo ? 0 : root.next.length) * 34px;
+    out property <length> tall: root.list-height + 118px;
     in property <TodayRow> hero;
     in property <bool> solo;
     in property <[TodayRow]> next;
@@ -94,6 +101,8 @@ export global TodayData {
     callback toast-close();
     // A page of Today has come up (main view or See all).
     callback opened();
+    // A text field of Today got the focus.
+    callback field-focused();
 }
 
 export global Paths {
@@ -134,6 +143,8 @@ export component Key inherits Rectangle {
     in property <bool> on-due;
     in property <string> label: root.text;
     in property <string> note: root.label;
+    // A text key: no ground until the pointer is on it.
+    in property <bool> bare;
     out property <bool> has-focus: box.has-focus;
     callback clicked();
     function fire() {
@@ -145,14 +156,14 @@ export component Key inherits Rectangle {
     width: max(32px, body.preferred-width);
     border-radius: 16px;
     background: root.on-due ? (root.main ? K.on-accent : K.on-accent.with-alpha(touch.pressed ? 0.3 : touch.has-hover ? 0.22 : 0.14))
-        : root.main ? K.jelly : touch.pressed ? K.groove : touch.has-hover ? K.hover : K.raised;
-    drop-shadow-offset-y: touch.pressed || (root.on-due && !root.main) ? 0px : 2px;
+        : root.main ? K.jelly : touch.pressed ? K.groove : touch.has-hover ? K.hover : root.bare ? transparent : K.raised;
+    drop-shadow-offset-y: touch.pressed || root.bare || (root.on-due && !root.main) ? 0px : 2px;
     drop-shadow-blur: 0px;
-    drop-shadow-color: root.on-due ? #00000040 : root.main ? K.jelly-lip : K.lip;
+    drop-shadow-color: root.main ? K.jelly-lip : K.lip;
     accessible-role: button;
     accessible-label: root.label;
     accessible-action-default => { root.fire(); }
-    if !root.on-due: Depth { kind: touch.pressed ? 1 : root.main ? 2 : 0; radius: 16px; }
+    if !root.on-due && !root.bare: Depth { kind: touch.pressed ? 1 : root.main ? 2 : 0; radius: 16px; }
     box := FocusBox {
         name: root.note;
         radius: 16px;
@@ -326,6 +337,7 @@ export component Line inherits Rectangle {
             changed has-focus => {
                 Nav.in-field = self.has-focus;
                 if self.has-focus {
+                    TodayData.field-focused();
                     Trace.note("focused field " + (root.marks ? "add" : "edit"));
                     Nav.focused = root.placeholder;
                     Nav.y = self.absolute-position.y;
@@ -465,7 +477,7 @@ export component TaskLine inherits Rectangle {
                 y: 6px;
                 width: 20px;
                 height: 20px;
-                border-radius: 7px;
+                border-radius: 10px;
                 background: root.task.done ? K.jelly : transparent;
                 border-width: root.task.done ? 0px : 2px;
                 border-color: cb.hovered ? K.am : K.dim;
@@ -544,7 +556,7 @@ export component TaskLine inherits Rectangle {
                 font-family: Fonts.led;
                 font-size: 15px;
                 font-weight: 900;
-                color: K.am;
+                color: root.all ? K.am : K.dim;
                 opacity: root.task.done ? 0.5 : 1;
             }
         }
@@ -555,7 +567,7 @@ export component TaskLine inherits Rectangle {
             width: actions.preferred-width;
             height: 32px;
             border-radius: 16px;
-            background: root.shown && !root.task.editing ? K.raised : transparent;
+            background: root.shown && !root.task.editing ? K.solid-raised : transparent;
             opacity: root.shown && !root.task.editing ? 1 : 0;
             visible: !root.task.editing;
             actions := HorizontalLayout {
@@ -627,15 +639,20 @@ export component Bar inherits Rectangle {
     public function grab() {
         line.grab();
     }
+    // The main page: a flat line, the Add key once something is typed, and room at the right end for the keys there.
+    in property <bool> flat;
+    in property <length> tail;
+    // The empty list: its example chips end 36px above the bar, so the preview is lower and shorter.
+    in property <bool> low;
     width: 470px;
     height: 42px;
     opacity: Reveal.at(3);
     // Preview of what will be saved.
     if TodayData.toast == "" && (TodayData.preview != "" || TodayData.problem != "" || TodayData.when != ""): Rectangle {
         x: 16px;
-        y: -36px;
+        y: root.low ? -30px : -36px;
         width: 438px;
-        height: 32px;
+        height: root.low ? 26px : 32px;
         border-radius: 14px;
         background: K.ink;
         border-width: 1px;
@@ -684,17 +701,17 @@ export component Bar inherits Rectangle {
     }
     well := Rectangle {
         x: 16px;
-        width: 438px;
+        width: 438px - root.tail;
         height: 42px;
         border-radius: 21px;
-        background: K.groove;
+        background: root.flat ? transparent : K.groove;
         border-width: line.has-focus ? 2px : 0px;
         border-color: K.am;
         // Not `visible`: a hidden field gets no keys, and the next task can be typed while the toast still shows.
         opacity: TodayData.toast == "" ? 1 : 0;
-        Depth { kind: 1; radius: 21px; }
+        if !root.flat: Depth { kind: 1; radius: 21px; }
         Glyph {
-            x: 14px;
+            x: root.flat ? 6px : 14px;
             y: 13px;
             width: 16px;
             height: 16px;
@@ -707,9 +724,9 @@ export component Bar inherits Rectangle {
             clicked => { line.grab(); }
         }
         line := Line {
-            x: 38px;
+            x: root.flat ? 34px : 38px;
             y: 5px;
-            width: add.x - 46px;
+            width: (add.visible ? add.x : parent.width) - self.x - 8px;
             height: 32px;
             marks: true;
             placeholder: TodayWords.today-ph;
@@ -723,13 +740,14 @@ export component Bar inherits Rectangle {
             text: TodayWords.today-add;
             note: "add";
             main: true;
+            visible: !root.flat || TodayData.draft != "";
             opacity: TodayData.can-add ? 1 : 0.65;
             clicked => { TodayData.submit(); }
         }
     }
     if TodayData.toast != "": Rectangle {
         x: 16px;
-        width: 438px;
+        width: 438px - root.tail;
         height: 42px;
         border-radius: 21px;
         background: K.ink;

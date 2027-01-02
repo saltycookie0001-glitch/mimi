@@ -403,7 +403,11 @@ pub(super) fn reply(s: &mut State, value: &Value) {
             if tag != s.form {
                 match error {
                     Some(e) => say(s, Msg::Core(e), String::new()),
-                    None => say(s, Msg::Word(W::GcSaved), String::new()),
+                    None => {
+                        // The kept form is this event: a second Save must not make it again.
+                        s.drop_draft();
+                        say(s, Msg::Word(W::GcSaved), String::new());
+                    }
                 }
                 return;
             }

@@ -2,19 +2,22 @@
 //! `Ev`; `step` takes the events, then draws what changed. No frame is drawn when nothing changed.
 
 mod content;
+mod esc;
 mod frame;
 mod host;
+mod hover;
 mod panels;
 mod shots;
 mod strip;
 mod tuck;
+mod wall;
 
 use crate::backend::{self, Backend, Glance};
 use crate::clock::Clock;
 use crate::events::{self, Ev};
 use crate::host::Sig;
 use crate::log::note;
-use crate::motion::{self, CLOSED, CLOSED_CANVAS, Motion, Shape};
+use crate::motion::{self, CLOSED, CLOSED_CANVAS, Motion, Perch, Shape, Slide};
 use crate::notice;
 use crate::panel::{self, Panel};
 use crate::panels::{self as table, PANELS};
@@ -39,9 +42,8 @@ const DRAW_WAIT_SECS: f64 = 0.4;
 
 /// The body of the panel in this row of panels.list, with the height its data asks for.
 fn shape_of(page: usize) -> Shape {
-    let p = &PANELS[page];
-    // No taller than the window, which takes the tallest row. A card over the page may need more than the page.
-    motion::panel(p.w, (p.def.height)().unwrap_or(p.h).max(notice::height()).min(PANELS.iter().fold(0.0, |m, p| p.h.max(m))))
+    // A card may need more than the page.
+    motion::panel(PANELS[page].w, table::page_height(page).max(notice::height()))
 }
 
 /// A panel that cannot be left (a ring) wants to be seen.
@@ -78,6 +80,8 @@ struct Island {
     offset: f32,
     pet: Pet,
     motion: Motion,
+    /// The way of her face to the seat of a section row.
+    slide: Slide,
     content: Content,
     /// Reduced motion.
     calm: bool,
@@ -92,6 +96,8 @@ struct Island {
     waiting: Option<f64>,
     drawn: Option<Pose>,
     cursor: Option<(i32, i32)>,
+    /// A test gave the cursor position: the real one is not read over it.
+    faked: bool,
     clock: Clock,
     /// The clock runs: frames are drawn on its ticks only.
     running: bool,
@@ -111,7 +117,9 @@ struct Island {
     /// A page that holds, set aside by a ring: its component stays alive, unseen, and comes back after it.
     parked: Option<usize>,
     tuck: tuck::Tuck,
+    hover: hover::Hover,
     strip: strip::Strips,
+    tones: wall::Tones,
 }
 
 thread_local!(static ISLAND: RefCell<Option<Island>> = const { RefCell::new(None) });
@@ -135,6 +143,7 @@ pub fn init(windows: Windows, o: Options, backend: Backend) -> Result<(), Box<dy
         offset: o.offset,
         pet,
         motion: Motion::rest(CLOSED),
+        slide: Slide::default(),
         content: Content::new(),
         calm: false,
         forced_calm: o.reduced_motion,
@@ -145,6 +154,7 @@ pub fn init(windows: Windows, o: Options, backend: Backend) -> Result<(), Box<dy
         waiting: None,
         drawn: None,
         cursor: None,
+        faked: false,
         clock: Clock::new(windows.visual, win::WM_TICK),
         running: false,
         ticked: false,
@@ -159,15 +169,21 @@ pub fn init(windows: Windows, o: Options, backend: Backend) -> Result<(), Box<dy
         host: Default::default(),
         parked: None,
         tuck: Default::default(),
+        hover: Default::default(),
         strip: Default::default(),
+        tones: Default::default(),
     };
     PANELS.iter().for_each(|p| (p.def.start)(&island.backend));
     island.dress(false);
     island.set_calm();
     island.read_alarms();
+    island.read_music();
+    island.wall_check();
     island.strip_turn();
     island.frame();
     windows.show_visual();
+    // Known before the hit window comes under a resting pointer: its first message is no movement.
+    island.cursor = win::cursor_pos();
     island.show_rest_hit();
     // Read only: it tells of changes of the system volume.
     let emit = island.backend.emit.clone();
@@ -199,6 +215,7 @@ pub fn step() {
         island.yield_pick();
         island.tuck_turn();
         island.strip_turn();
+        island.seat_turn();
         island.frame();
         island.take_shot();
     });
@@ -222,7 +239,7 @@ impl Island {
     fn handle(&mut self, ev: Ev) {
         let now = self.now();
         match &ev {
-            Ev::Mouse | Ev::TestCursor(..) | Ev::Tick => {}
+            Ev::Mouse | Ev::TestCursor(..) | Ev::Tick | Ev::Level | Ev::HoverAway => {}
             // Payloads, typed text and picked colours stay out of the log.
             Ev::Host(Sig::Picked(_) | Sig::Copied(..)) => note!("event pick"),
             Ev::Core(name, _) => note!("event core {name}"),
@@ -234,11 +251,15 @@ impl Island {
         match ev {
             Ev::Host(sig) => self.host(&sig, now),
             Ev::Mouse => {
-                if let Some(at) = win::cursor_pos().filter(|at| Some(*at) != self.cursor) {
+                if let Some(at) = hover::news(win::cursor_pos(), self.cursor) {
+                    self.faked = false;
                     self.look(at, now);
                 }
             }
-            Ev::TestCursor(x, y) => self.look((x, y), now),
+            Ev::TestCursor(x, y) => {
+                self.faked = true;
+                self.look((x, y), now);
+            }
             // A click of a running pick is the picker's.
             Ev::ButtonDown(..) if mimi_shell::pick::busy() => {}
             Ev::ButtonDown(x, y) => {
@@ -286,6 +307,8 @@ impl Island {
             Ev::TuckDrag => self.tuck(),
             Ev::Untuck => self.untuck(true),
             Ev::Hover(over) => self.hover(over),
+            Ev::HoverRest => self.dwell_over(),
+            Ev::HoverAway => self.away_over(),
             Ev::PanelDragUp(press_y) => self.panel_drag_up(press_y, now),
             Ev::Cards => {
                 // The ring is over and nothing is left to say: the page that was set aside comes back.
@@ -325,8 +348,12 @@ impl Island {
                 rules::Esc::Back => {
                     if self.page.is_some_and(|p| (PANELS[p].def.back)()) {
                         self.fill();
-                    } else if let Some(page) = self.parent().filter(|_| !self.pinned()) {
-                        self.goto(page);
+                    } else if !self.pinned() {
+                        let own_icon = self.panel.as_ref().zip(self.page).is_some_and(|(p, page)| esc::has_icon(&p.ui, page));
+                        match esc::esc_up(self.page, self.parked, own_icon) {
+                            Some(page) => self.goto(page),
+                            None => self.close("esc"),
+                        }
                     }
                 }
                 rules::Esc::Close => self.close("esc"),
@@ -388,6 +415,7 @@ impl Island {
                 self.fill();
             }
             Ev::Tick => self.ticked = true,
+            Ev::Level => self.bars_step(),
             Ev::PanelDrawn => self.panel_ready(),
             Ev::Theme(theme) if theme < THEMES.len() => {
                 self.set_theme(theme);
@@ -419,19 +447,11 @@ impl Island {
         }
     }
 
-    /// A click on the closed pet at this panel point opens Home; on a panel on its way out it turns that one back.
+    /// A click on the closed pet at this panel point opens the section that hover would open, unless the alarm
+    /// countdown or a new piece of the Kiln ranks above it; on a panel on its way out it turns that one back.
     fn click_open(&mut self, at: (f64, f64), now: f64) {
         if !rules::double(self.button.as_ref(), &Press { at: now, pos: at, view: None }) {
-            let page = self.panel.as_ref().map_or(0, |p| p.ui.get_page() as usize);
-            // A card page that has been answered turns back into Home.
-            let page = if Some(page) == table::index(notice::HOST) && !notice::waiting() { 0 } else { page };
-            // The alarm countdown opens its panel; a new piece of the Kiln: a closed Mimi opens on its scene.
-            let page = match table::index("kiln") {
-                _ if self.panel.is_none() && self.strip.alarm_shown() => table::index("alarm").unwrap_or(page),
-                Some(kiln) if self.panel.is_none() && page == 0 && table::kiln::reward_due() => kiln,
-                _ => page,
-            };
-            self.open(page, at);
+            self.open(self.click_target(), at);
         }
     }
 
@@ -467,6 +487,7 @@ impl Island {
     /// The eyes follow a screen point.
     fn look(&mut self, at: (i32, i32), now: f64) {
         self.cursor = Some(at);
+        self.dwell_move(at);
         // The eyes are on a new window: the cursor does not pull them back yet.
         if !self.glancing(now) {
             let (dx, dy) = self.face_offset(at, now);
@@ -476,9 +497,14 @@ impl Island {
 
     /// A screen point as the eyes use it: from the face, in logical px.
     fn face_offset(&self, at: (i32, i32), now: f64) -> (f64, f64) {
+        self.offset_from(at, self.motion.at(now), self.slide.at(now))
+    }
+
+    /// The same, from the face of this body and this seat.
+    fn offset_from(&self, at: (i32, i32), shape: Shape, perch: Perch) -> (f64, f64) {
         let l = self.layout;
-        let face_y = 20.0 + 8.0 * f64::from(self.motion.at(now).face);
-        let dx = f64::from(at.0 - l.x) / f64::from(l.scale) - f64::from(l.canvas_w / 2.0);
+        let face_y = f64::from(crate::pet::place((shape.w, shape.h, shape.r), shape.face, perch).y);
+        let dx = f64::from(at.0 - l.x) / f64::from(l.scale) - f64::from(l.canvas_w / 2.0) - f64::from(perch.seat.x);
         let dy = f64::from(at.1 - l.y) / f64::from(l.scale) - face_y;
         (dx, dy)
     }

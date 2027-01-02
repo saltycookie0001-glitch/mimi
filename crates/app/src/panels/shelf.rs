@@ -6,14 +6,14 @@ use crate::backend::Backend;
 use crate::events::{self, Ev};
 use crate::host::Sig;
 use crate::log::note;
-use crate::{PanelWindow, ShelfData, ShelfNote, ShelfPic, notice};
+use crate::{PanelWindow, ShelfData, ShelfNote, ShelfPic};
 use serde_json::Value;
 use slint::{ComponentHandle, Image, Model, ModelRc, SharedString, Timer, TimerMode, VecModel};
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 #[path = "shelf_beam.rs"]
 mod link;
@@ -75,6 +75,8 @@ thread_local! {
     static STATE: RefCell<State> = RefCell::default();
     /// Our own drag runs. Not in STATE: the drop target reads it from inside the drag.
     static DRAGGING: Cell<bool> = const { Cell::new(false) };
+    /// Files of another program are over Mimi: the last word of the drop target.
+    static OVER: Cell<Option<Instant>> = const { Cell::new(None) };
     static FREE: Timer = Timer::default();
     static PICS: Rc<VecModel<ShelfPic>> = Rc::default();
     static NOTES: Rc<VecModel<ShelfNote>> = Rc::default();
@@ -138,6 +140,12 @@ pub fn stop(limit: Duration) -> bool {
 /// A quick note is typed and not kept yet.
 pub fn typed() -> bool {
     with(|s| !s.draft.trim().is_empty())
+}
+
+/// A typed quick note, for the tests of island/hover.rs.
+#[cfg(test)]
+pub fn test_draft(line: &str) {
+    with(|s| s.draft = line.into());
 }
 
 /// The phone link is on: a restart would cut a transfer.
@@ -242,11 +250,19 @@ pub fn drop_draft() {
     with(|s| s.draft.clear());
 }
 
+/// A file is dragged out of the shelf or over Mimi.
+pub fn dragging() -> bool {
+    // "Over" repeats; a drag that ends with no "leave" wears off, as the drop box does.
+    DRAGGING.get() || OVER.get().is_some_and(|at| at.elapsed() < Duration::from_secs(3))
+}
+
 /// Mimi's drop target: the click window of the closed pet, the Shelf and the converter share it.
 pub fn drop_target(hwnd: isize) {
     // The callback runs inside the drag, on this thread: it only queues.
     // Our own drag is refused here, while it still runs: released over Mimi it is not a file to send.
     let on = |d| {
+        use mimi_shell::drop::Drag;
+        OVER.set(matches!(d, Drag::Enter(_) | Drag::Over).then(Instant::now));
         if !DRAGGING.get() {
             work::post(Reply::Drag(d));
         }
@@ -332,15 +348,15 @@ fn dragged(d: mimi_shell::drop::Drag) {
     DROP_END.with(|t| t.start(TimerMode::SingleShot, Duration::from_secs(3), || job(|_| with(|s| s.drop_on = false))));
 }
 
-/// Where a card goes on this page: under the note field and its line. The phone link has no field there.
-pub fn card_top(keys: bool) -> f32 {
+/// Where a card lies on this page: under the note field and its line. None, the foot of the page: the phone link.
+pub fn card_top(keys: bool) -> Option<f32> {
     with(|s| match () {
-        _ if s.beam.is_some() => notice::TOP,
-        // No pictures: under the note field, the notes go on below it.
-        _ if counts(s).0 == 0 => 118.0,
+        _ if s.beam.is_some() => None,
+        // No pictures: under the note field and its line, and a few px above the first row that shows below it.
+        _ if counts(s).0 == 0 => Some(114.0),
         // The picture row is hidden whole: the card stands in the middle of its room, above the notes.
-        _ if keys => 128.0,
-        _ => 154.0,
+        _ if keys => Some(128.0),
+        _ => Some(154.0),
     })
 }
 
@@ -365,16 +381,6 @@ fn drag_out(ui: &slint::Weak<PanelWindow>, id: &str) {
     }
     work::send(Cmd::Refresh);
     job(|_| {});
-}
-
-/// The line under the Shelf tile of Home, "" for an empty shelf.
-pub fn home_sub(ui: &PanelWindow, lang: i32) -> String {
-    let n = with(|s| s.pics.len());
-    if n == 0 {
-        return String::new();
-    }
-    let list: Vec<SharedString> = ui.global::<ShelfData>().get_words().iter().collect();
-    Words(&list).count(Word::Things, n, lang)
 }
 
 // ---- the window ----
@@ -605,9 +611,9 @@ mod tests {
     #[test]
     fn a_card_stands_in_the_picture_row_and_above_a_list_of_notes_only() {
         with(|s| s.pics = vec![pic("note", "")]);
-        assert_eq!((card_top(false), card_top(true)), (118.0, 118.0), "a note is no picture");
+        assert_eq!((card_top(false), card_top(true)), (Some(114.0), Some(114.0)), "a note is no picture");
         with(|s| s.pics = vec![pic("note", ""), pic("shot", "a.png")]);
-        assert_eq!((card_top(false), card_top(true)), (154.0, 128.0));
+        assert_eq!((card_top(false), card_top(true)), (Some(154.0), Some(128.0)));
     }
 
     fn pic(kind: &str, file: &str) -> Pic {

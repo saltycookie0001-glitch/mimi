@@ -1,6 +1,4 @@
 common.settings
-set.volume
-set.windows_sound
 set.greeting_voice
 set.mimi_says_hello_when
 set.start_with_windows
@@ -32,7 +30,7 @@ set.month_forward_aria
 alarm.day_back_aria
 alarm.day_forward_aria
 set.focus_length
-set.start_it_from_the
+= set-start-it-from-the | Start it from the Focus section | Старт: раздел «Фокус» | Fokus bölməsindən başlayın
 focus.len_chip as focus.len_15 {n=15}
 focus.len_chip as focus.len_25 {n=25}
 focus.len_chip as focus.len_45 {n=45}

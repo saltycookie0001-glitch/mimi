@@ -490,7 +490,6 @@ fn fill(ui: &PanelWindow, ctx: &Ctx) {
         (view, (d.get_w_updates().into(), d.get_w_only_installed().into(), false), format!("Mimi {}", backend::VERSION))
     };
     d.set_chip(chip.into());
-    d.set_fresh(on && state.offer.is_some() && state.stage != Stage::Done);
     d.set_title(title.into());
     d.set_sub(sub.into());
     d.set_bad(bad);

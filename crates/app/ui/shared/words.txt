@@ -1,3 +1,8 @@
 # Words that the shared parts and many panels use (global Tr). Format: see gen-words.ts.
 common.back_menu
 = not-ported | Not ported yet | Ещё не перенесено | Hələ köçürülməyib
+= sec-music | Music | Музыка | Musiqi
+= sec-focus | Focus | Фокус | Fokus
+= sec-tasks | Tasks | Задачи | Tapşırıqlar
+= sec-files | Files | Файлы | Fayllar
+= sec-more | More | Ещё | Daha çox

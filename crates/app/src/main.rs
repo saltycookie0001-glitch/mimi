@@ -36,8 +36,8 @@ use windows::Win32::System::Threading::CreateMutexW;
 use windows::Win32::UI::HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext};
 use windows::core::w;
 
-/// Left of the installed Mimi, whose panel is 470 px wide at the screen centre.
-const DEFAULT_X: f32 = -500.0;
+/// The centre of the screen.
+const DEFAULT_X: f32 = 0.0;
 
 fn main() {
     let args = match args::parse(std::env::args().skip(1)) {
@@ -124,11 +124,9 @@ fn drivers(args: &args::Args) -> Vec<Timer> {
             300,
             TimerMode::SingleShot,
             Box::new(move || {
-                push(Ev::PetClick(66, 20));
-                if page != "home" {
-                    let page = page.clone();
-                    Timer::single_shot(Duration::from_millis(900), move || push(Ev::Open(page)));
-                }
+                push(Ev::PetClick(35, 16));
+                let page = page.clone();
+                Timer::single_shot(Duration::from_millis(900), move || push(Ev::Open(page)));
             }),
         );
     }
@@ -139,7 +137,7 @@ fn drivers(args: &args::Args) -> Vec<Timer> {
             TimerMode::Repeated,
             Box::new(move || {
                 if turns > 0 {
-                    push(if turns % 2 == 0 { Ev::PetClick(66, 20) } else { Ev::Esc(false) });
+                    push(if turns % 2 == 0 { Ev::PetClick(35, 16) } else { Ev::Esc(false) });
                     turns -= 1;
                 }
             }),

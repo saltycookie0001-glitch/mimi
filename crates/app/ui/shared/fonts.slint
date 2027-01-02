@@ -1,10 +1,11 @@
-// The families of mimi-1.2 (tokens.css): Figtree for text, Fraunces for titles, Doto for LED digits; the Russian UI
-// uses Nunito for text and titles (:lang(ru)). Static instances of the OFL fonts; Figtree carries Nunito's ə and Ə,
+// The families: Figtree for text and, in its heavy weight, for titles (board C); Doto for LED digits; the Russian UI
+// uses Nunito. Static instances of the OFL fonts; Figtree carries Nunito's ə and Ə,
 // which mimi-1.2 takes from Nunito through its font stack. The files are imported in app.slint.
 import { Tr } from "i18n.slint";
 
 export global Fonts {
     out property <string> sans: Tr.lang == 1 ? "Nunito" : "Figtree";
-    out property <string> serif: Tr.lang == 1 ? "Nunito" : "Fraunces";
+    /// Titles: weight 800.
+    out property <string> serif: root.sans;
     out property <string> led: "Doto";
 }

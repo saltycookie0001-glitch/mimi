@@ -1,93 +1,80 @@
 // The music card (mimi-1.2 #card): the song of the Windows media session.
-import { Act } from "../shared/act.slint";
 import { K, Chip, FocusBox, Trace } from "../shared/controls.slint";
-import { Fonts } from "../shared/fonts.slint";
-import { Depth } from "../shared/skin.slint";
 import { Reveal } from "../shared/reveal.slint";
-import { Tr } from "../shared/i18n.slint";
 import { SpotifyWords as W } from "spotify.words.slint";
 import { SpotifyData as D } from "spotify-data.slint";
-import { MusicIcons, Glyph, MusicKey, Cover, SeekBar, SourceChip } from "spotify-parts.slint";
-import { MusicClock, RoundTop, Like, Shuffle, Repeat, ListPanel } from "spotify-shared.slint";
+import { MusicIcons, Glyph, SourceKey } from "spotify-parts.slint";
+import { Head, ExtraKeys, ListPanel } from "spotify-shared.slint";
 
 export component Card inherits Rectangle {
-    property <length> foot: D.has-lyric ? 260px : 228px;
+    // The second row; the list opens at `foot` (spotify_fill.rs has the same heights).
+    property <length> second: D.has-lyric ? 194px : 170px;
+    property <length> foot: root.second + 48px;
     width: 470px;
-    // The converter is not ported: say so for a moment, as Home does.
-    property <string> note;
-    property <string> said: D.message != "" ? D.message : root.note;
-    Timer {
-        interval: 2500ms;
-        running: root.note != "";
-        triggered => { root.note = ""; }
-    }
-    SourceChip {
-        x: 56px;
-        y: 14px;
-        text: D.source;
-        spotify: D.source-spotify;
-        can: D.source-spotify;
-        clicked => { D.to-player(); }
-    }
-    // The Windows volume (the wheel changes it) and the sleep timer.
-    if !D.nap: Rectangle {
-        x: 386px - self.width;
-        y: 14px;
-        width: (D.volume >= 0 ? 48px : 0px) + (D.sleep-left > 0 ? 50px : 32px);
-        height: 28px;
-        border-radius: 14px;
-        background: K.clay;
-        drop-shadow-offset-y: 2px;
-        drop-shadow-blur: 0px;
-        drop-shadow-color: K.lip;
-        opacity: Reveal.at(1);
-        Depth { radius: 14px; }
-        if D.volume >= 0: Rectangle {
-            x: 4px;
-            width: 46px;
-            accessible-role: slider;
-            accessible-label: W.volume;
-            accessible-value: D.volume;
-            accessible-value-minimum: 0;
-            accessible-value-maximum: 100;
-            accessible-action-increment => { D.volume-step(1); }
-            accessible-action-decrement => { D.volume-step(-1); }
-            FocusBox {
-                y: 2px;
-                height: 24px;
-                name: W.volume;
-                radius: 12px;
-                arrow(d) => {
-                    D.volume-step(d);
-                    true
-                }
-            }
-            Glyph {
-                x: 4px;
-                y: 7px;
-                width: 14px;
-                height: 14px;
-                commands: MusicIcons.speaker;
-                tint: K.am;
-            }
-            Text {
-                x: 21px;
-                height: 28px;
-                vertical-alignment: center;
-                text: D.volume;
-                font-size: 12px;
-                font-weight: 700;
-                color: K.txt;
-                accessible-role: none;
-            }
+
+    // Nothing plays: one line and one key.
+    if D.nap: Rectangle {
+        y: 62px;
+        height: 32px;
+        opacity: Reveal.at(2);
+        Text {
+            x: 16px;
+            width: open.x - 24px;
+            height: 32px;
+            vertical-alignment: center;
+            text: D.message != "" ? D.message : W.empty;
+            font-size: 13px;
+            font-weight: 600;
+            color: D.message != "" ? K.am : K.dim;
+            overflow: elide;
         }
-        sleep := Rectangle {
-            x: parent.width - self.width - 2px;
+        open := Chip {
+            x: 454px - self.width;
             y: 2px;
-            width: D.sleep-left > 0 ? 46px : 28px;
-            height: 24px;
-            border-radius: 12px;
+            height: 28px;
+            main: true;
+            text: W.open-player;
+            clicked => { D.to-player(); }
+        }
+    }
+
+    if !D.nap: Rectangle {
+        Head { x: 0px; y: 0px; }
+        if D.has-lyric: Text {
+            x: 16px;
+            y: 170px;
+            width: 438px;
+            height: 20px;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            text: D.lyric;
+            font-size: 14px;
+            font-weight: 700;
+            color: K.txt;
+            overflow: elide;
+            opacity: Reveal.at(5);
+        }
+        source := SourceKey {
+            x: 10px;
+            y: root.second;
+            text: D.source;
+            can: D.source-spotify;
+            clicked => { D.to-player(); }
+        }
+        if D.extras: ExtraKeys {
+            x: source.x + source.width + 8px;
+            y: root.second;
+            opacity: Reveal.at(4);
+        }
+        // The sleep timer, with its minutes when it runs.
+        Rectangle {
+            x: 454px - self.width;
+            y: root.second;
+            width: D.sleep-left > 0 ? 56px : 32px;
+            height: 32px;
+            border-radius: 16px;
             background: moon.pressed ? K.tile-press : moon.has-hover ? K.hover : transparent;
+            opacity: Reveal.at(4);
             function fire() {
                 Trace.clicked("sleep");
                 D.sleep();
@@ -97,20 +84,18 @@ export component Card inherits Rectangle {
             accessible-action-default => { self.fire(); }
             FocusBox {
                 name: W.sleep;
-                radius: 12px;
+                radius: 16px;
                 activate => { parent.fire(); }
             }
             Glyph {
-                x: 7px;
-                y: 5px;
-                width: 14px;
-                height: 14px;
+                x: 8px;
+                y: 8px;
                 commands: MusicIcons.moon;
                 tint: D.sleep-left > 0 ? K.am : K.txt;
             }
             if D.sleep-left > 0: Text {
-                x: 24px;
-                height: 24px;
+                x: 28px;
+                height: 32px;
                 vertical-alignment: center;
                 text: D.sleep-left;
                 font-size: 12px;
@@ -122,221 +107,6 @@ export component Card inherits Rectangle {
                 mouse-cursor: pointer;
                 clicked => { parent.fire(); }
                 pointer-event(e) => { Trace.pointer("sleep", e.kind); }
-            }
-        }
-    }
-    RoundTop {
-        x: 392px;
-        label: W.alarms;
-        icon: MusicIcons.alarm;
-        clicked => { Act.open("alarm"); }
-    }
-    RoundTop {
-        x: 426px;
-        label: W.convert;
-        icon: MusicIcons.convert;
-        clicked => {
-            if !Act.open("convert") {
-                root.note = Tr.not-ported;
-            }
-        }
-    }
-
-    // Nothing plays: one line and one key.
-    if D.nap: Rectangle {
-        y: 56px;
-        height: 28px;
-        opacity: Reveal.at(2);
-        Glyph {
-            x: 16px;
-            y: 6px;
-            commands: MusicIcons.moon;
-            tint: K.dim;
-        }
-        Text {
-            x: 40px;
-            width: open.x - 48px;
-            height: 28px;
-            vertical-alignment: center;
-            text: root.note != "" ? root.note : W.empty;
-            font-size: 13px;
-            font-weight: 600;
-            color: K.dim;
-            overflow: elide;
-        }
-        open := Chip {
-            x: 454px - self.width;
-            height: 28px;
-            main: true;
-            text: W.open-player;
-            clicked => { D.to-player(); }
-        }
-    }
-
-    if !D.nap: Rectangle {
-        Cover {
-            x: 16px;
-            y: 56px;
-            width: 112px;
-            height: 112px;
-            picture: D.cover;
-            has-picture: D.has-cover;
-            opacity: Reveal.at(2);
-        }
-        Text {
-            x: 144px;
-            y: 60px;
-            width: D.extras ? 270px : 310px;
-            height: 32px;
-            vertical-alignment: center;
-            text: D.title;
-            font-family: Fonts.serif;
-            font-size: 24px;
-            font-weight: 800;
-            color: K.txt;
-            overflow: elide;
-            opacity: Reveal.at(2);
-        }
-        Text {
-            x: 144px;
-            y: 94px;
-            width: D.extras ? 270px : 310px;
-            height: 18px;
-            text: D.sub;
-            font-size: 14px;
-            font-weight: 600;
-            color: K.dim;
-            overflow: elide;
-            opacity: Reveal.at(2);
-        }
-        if D.extras: Like { x: 422px; y: 60px; }
-        if D.extras: Shuffle { x: 144px; y: 126px; opacity: Reveal.at(3); }
-        MusicKey {
-            x: 205px;
-            y: 124px;
-            size: 40px;
-            label: W.previous;
-            icon: MusicIcons.prev;
-            solid: true;
-            opacity: Reveal.at(3);
-            clicked => { D.transport(-1); }
-        }
-        MusicKey {
-            x: 273px;
-            y: 120px;
-            size: 48px;
-            glyph: 20px;
-            main: true;
-            label: W.play-pause;
-            icon: D.playing ? MusicIcons.pause : MusicIcons.play;
-            solid: true;
-            opacity: Reveal.at(3);
-            clicked => { D.transport(0); }
-        }
-        MusicKey {
-            x: 349px;
-            y: 124px;
-            size: 40px;
-            label: W.next;
-            icon: MusicIcons.next;
-            solid: true;
-            opacity: Reveal.at(3);
-            clicked => { D.transport(1); }
-        }
-        if D.extras: Repeat { x: 418px; y: 126px; opacity: Reveal.at(3); }
-        bar := SeekBar {
-            x: 16px;
-            y: 174px;
-            width: 438px;
-            label: W.seek;
-            value: D.pos-text;
-            progress: D.progress;
-            can: D.duration > 0;
-            track: D.track;
-            opacity: Reveal.at(4);
-            seek(to) => { D.seek(to); }
-            step(d) => { D.seek-step(d); }
-        }
-        Text {
-            x: 16px;
-            y: 196px;
-            height: 16px;
-            text: bar.drag >= 0 ? MusicClock.clock(bar.drag * D.duration) : D.pos-text;
-            font-size: 12px;
-            font-weight: 600;
-            color: K.txt;
-            opacity: Reveal.at(4);
-        }
-        Text {
-            x: 374px;
-            y: 196px;
-            width: 80px;
-            height: 16px;
-            horizontal-alignment: right;
-            text: bar.drag >= 0 ? "-" + MusicClock.clock((1 - bar.drag) * D.duration) : D.end-text;
-            font-size: 12px;
-            font-weight: 600;
-            color: K.dim;
-            opacity: Reveal.at(4);
-        }
-        // Between the two times: a message, else the Up next key.
-        // A click beside a message is not a click on an empty part: it must not close the panel.
-        if root.said != "": TouchArea {
-            x: 80px;
-            y: 195px;
-            width: 310px;
-            height: 20px;
-        }
-        if root.said != "": Text {
-            x: 80px;
-            y: 196px;
-            width: 310px;
-            height: 16px;
-            horizontal-alignment: center;
-            text: root.said;
-            font-size: 12px;
-            font-weight: 600;
-            color: K.am;
-            overflow: elide;
-        }
-        if D.extras && root.said == "": Chip {
-            x: 235px - self.width / 2;
-            y: 195px;
-            height: 20px;
-            text: D.queue-count != "" ? D.queue-count : W.up-next;
-            label: W.more;
-            selected: D.list-open;
-            clicked => { D.more(); }
-        }
-        if D.has-lyric: Rectangle {
-            y: 220px;
-            height: 32px;
-            opacity: Reveal.at(5);
-            Rectangle {
-                x: 16px;
-                y: 0px;
-                width: 438px;
-                height: 3px;
-                border-radius: 1.5px;
-                background: K.groove;
-            }
-            Glyph {
-                x: 16px;
-                y: 9px;
-                commands: MusicIcons.note;
-                tint: K.am;
-            }
-            Text {
-                x: 40px;
-                y: 7px;
-                width: 414px;
-                height: 20px;
-                vertical-alignment: center;
-                text: D.lyric;
-                font-size: 13px;
-                font-weight: 700;
-                color: K.am;
-                overflow: elide;
             }
         }
     }

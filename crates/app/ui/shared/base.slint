@@ -9,6 +9,7 @@ export global K {
     in property <color> clay;
     in property <color> raised;
     in property <color> groove;
+    /// Clear: no lip lies under a key.
     in property <color> lip;
     in property <color> txt;
     in property <color> dim;
@@ -44,8 +45,17 @@ export global K {
     in property <color> slot-dash;
     /// The dark panel behind the alarm red.
     in property <color> alarm-back;
-    out property <brush> jelly: @linear-gradient(180deg, jelly-hi 0%, jelly-lo 100%);
-    out property <brush> sel: @linear-gradient(180deg, sel-hi 0%, jelly-hi 100%);
+    // clay, raised, hover, groove and win are see-through; these are opaque, for what covers something.
+    in property <color> solid;
+    in property <color> solid-raised;
+    in property <color> solid-hover;
+    // The dark window of the theme, for white words over other content.
+    in property <color> solid-win;
+    /// The main key and the chosen chip, and their hover.
+    in property <color> key;
+    in property <color> key-hover;
+    out property <brush> jelly: key;
+    out property <brush> sel: key;
 }
 
 // What the pointer did to which control, for --log-input.

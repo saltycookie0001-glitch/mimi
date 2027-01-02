@@ -32,8 +32,6 @@ pub const CIRCLES: [u8; 7] = [1, 2, 3, 4, 5, 6, 0];
 pub const MAX_DAY: i64 = 13;
 /// The ring's Snooze key.
 pub const SNOOZE_MIN: u32 = 5;
-/// The countdown on Home shows days from this many minutes.
-const HOME_DAYS_AT: i64 = 100 * 60;
 
 /// Puts `value` at the {name} of a template.
 pub fn put(template: &str, name: &str, value: impl std::fmt::Display) -> String {
@@ -92,12 +90,6 @@ pub fn countdown(mins: i64, w: &Words) -> String {
 
 pub fn rings_in(mins: i64, w: &Words) -> String {
     if mins < 1 { w.rings_lt_min.clone() } else { put(&w.rings_in, "t", duration(mins, w)) }
-}
-
-/// The Home card: hours and minutes under 100 hours ("07:25"), then whole days ("4d"); true for days.
-pub fn home_countdown(mins: i64) -> (String, bool) {
-    let m = mins.max(0);
-    if m >= HOME_DAYS_AT { (format!("{}d", m / 1440), true) } else { (format!("{:02}:{:02}", m / 60, m % 60), false) }
 }
 
 pub fn local(at: i64) -> DateTime<Local> {
@@ -195,12 +187,5 @@ pub mod tests {
         assert_eq!(when_text(&[3, 1], 0, now(), &w), "Mon, Wed");
         assert_eq!(when_text(&[], now().timestamp_millis() + 3_600_000, now(), &w), "Today");
         assert_eq!(when_text(&[], now().timestamp_millis() + 5 * 86_400_000, now(), &w), "Tue 22");
-    }
-
-    #[test]
-    fn home_countdown_shows_days_from_100_hours() {
-        let c = |m| home_countdown(m).0;
-        assert_eq!([c(0), c(65), c(99 * 60 + 59), c(6000), c(30 * 1440), c(-5)], ["00:00", "01:05", "99:59", "4d", "30d", "00:00"]);
-        assert!(home_countdown(6000).1 && !home_countdown(5999).1);
     }
 }

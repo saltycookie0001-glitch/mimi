@@ -79,8 +79,9 @@ impl Backend {
         // Before anything of the core can look for a login. A made-up run gets names that hold nothing.
         mimi_core::ask::cred::set_calendar_space(if crate::panels::meeting::is_fake() { "mimi-test." } else { CALENDAR_SPACE });
         let emit: Emit = Arc::new(|name, value| {
-            // The speaker level (up to 30 a second): the native pet does not dance yet.
+            // The speaker level (up to 30 a second) wakes nothing: the bars' own clock reads the last one.
             if name == "level" {
+                crate::pet::bars::hear(value.as_f64().unwrap_or(0.0) as f32);
                 return;
             }
             let name = name.to_owned();
@@ -361,6 +362,20 @@ mod tests {
         b.save_lang(2);
         assert!(!b.unsaved());
         assert_eq!((b.saved_theme().as_str(), b.saved_lang()), ("mint", 2));
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_saved_colour_is_kept_and_no_choice_gives_the_default() {
+        use crate::theme::{THEMES, index};
+        let dir = std::env::temp_dir().join(format!("mimi-colour-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let b = Backend { dir: dir.clone(), local: dir.clone(), emit: Arc::new(|_, _| {}), failed: Cell::new(0) };
+        assert_eq!(THEMES[index(&b.saved_theme())].id, "night");
+        for id in ["cocoa", "white", "night"] {
+            b.save_theme(id);
+            assert_eq!(THEMES[index(&b.saved_theme())].id, id);
+        }
         std::fs::remove_dir_all(dir).unwrap();
     }
 

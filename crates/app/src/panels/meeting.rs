@@ -3,6 +3,7 @@
 //! Settings and of the alarm panel, and the Join card. The window lives only while it shows: the state is kept here.
 //! Everything that leaves the app goes through meeting_io.rs.
 
+use super::alarm::PARKED_MS;
 use super::{Ctx, Def};
 use crate::backend::Backend;
 use crate::events::{self, Ev};
@@ -10,7 +11,7 @@ use crate::log::note;
 use crate::notice;
 use crate::{CalendarRow, MeetingData, MeetingRow, PanelWindow};
 use chrono::NaiveDate;
-use mimi_core::alarms::cmd;
+use mimi_core::alarms::{cmd, now_ms};
 use rules::When;
 use serde_json::Value;
 use slint::{ComponentHandle, ModelRc, VecModel};
@@ -88,6 +89,8 @@ struct State {
     when: Option<When>,
     /// The date that `when.day` counts from: the day the form opened, also when Save comes after midnight.
     base: NaiveDate,
+    /// When the panel closed on a typed event: the form is kept for PARKED_MS from then.
+    parked: Option<i64>,
     /// The id of this form's event until Google confirms it: a second Save changes that event.
     event_id: Option<String>,
     /// The Client ID typed in the setup, kept when the panel closes. Never the secret, and never in a file.
@@ -174,6 +177,23 @@ impl State {
         }
         (*self.when.get_or_insert_with(|| When::default_at(chrono::Local::now())), self.base)
     }
+
+    /// A title is typed, no event is made of it, and it has not been left for too long.
+    fn unsaved(&self, now: i64) -> bool {
+        self.result.is_none() && !self.title.trim().is_empty() && self.parked.is_none_or(|at| now - at <= PARKED_MS)
+    }
+
+    fn drop_draft(&mut self) {
+        (self.title, self.named, self.when, self.length, self.event_id, self.parked) = (String::new(), false, None, 30, None, None);
+    }
+
+    /// The panel shows again: a form that was left for too long is gone.
+    fn revive(&mut self, now: i64) {
+        if self.parked.is_some() && !self.unsaved(now) {
+            self.drop_draft();
+        }
+        self.parked = None;
+    }
 }
 
 fn hold() -> bool {
@@ -183,7 +203,7 @@ fn hold() -> bool {
 /// A title is typed in the form and no event is made of it yet, or a Client ID that is not used yet. The panel stays
 /// free to close; an update waits.
 pub fn typed() -> bool {
-    STATE.with_borrow(|s| (s.result.is_none() && !s.title.trim().is_empty()) || !s.client_id.trim().is_empty())
+    STATE.with_borrow(|s| s.unsaved(now_ms()) || !s.client_id.trim().is_empty())
 }
 
 fn open(name: &str) {
@@ -229,14 +249,22 @@ fn leave(s: &mut State) -> bool {
 }
 
 fn closed() {
+    closed_at(now_ms());
+}
+
+fn closed_at(now: i64) {
     STATE.with_borrow_mut(|s| {
         if s.view == View::Steps {
             stop_link(s);
         }
         (s.view, s.ret, s.from_form, s.named) = (View::Form, None, false, false);
-        (s.when, s.length, s.result, s.copied) = (None, 30, None, None);
-        (s.title, s.msg, s.list_msg, s.setup_msg) = (String::new(), None, None, None);
-        s.event_id = None;
+        // A typed event that was not made stays for a while; its id too, so that a second Save changes the same one.
+        if s.unsaved(now) {
+            s.parked = Some(now);
+        } else {
+            s.drop_draft();
+        }
+        (s.result, s.copied, s.msg, s.list_msg, s.setup_msg) = (None, None, None, None, None);
         s.form += 1;
     });
 }

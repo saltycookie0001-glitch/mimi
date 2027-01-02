@@ -3,8 +3,8 @@
 import { Act } from "../shared/act.slint";
 import { K, Nav, Chip, Field } from "../shared/controls.slint";
 import { Header } from "../shared/header.slint";
+import { SectionRow } from "../shared/sections.slint";
 import { Reveal } from "../shared/reveal.slint";
-import { Depth } from "../shared/skin.slint";
 import { List } from "../shared/list.slint";
 import { Icon } from "../shared/icons.slint";
 import { ShelfData } from "shelf-data.slint";
@@ -20,11 +20,8 @@ component Edge inherits Rectangle {
     width: 26px;
     height: 26px;
     border-radius: 13px;
-    background: touch.pressed ? K.am : touch.has-hover ? K.hover : K.raised;
-    drop-shadow-offset-y: 2px;
-    drop-shadow-blur: 3px;
-    drop-shadow-color: #00000070;
-    Depth { radius: 13px; }
+    // Opaque: it lies over a picture.
+    background: touch.pressed ? K.am : touch.has-hover ? K.solid-hover : K.solid-raised;
     Path {
         x: 6px;
         y: 6px;
@@ -133,8 +130,9 @@ export component Shelf inherits Rectangle {
     // A notice card lies where the pictures are (or, with none, the first notes): what it would cut is hidden whole. Hidden,
     // not removed: the row keeps its place, and a hidden control takes no click, key or focus.
     property <bool> covered: CardHostData.shown;
-    // With no pictures, the first y that the card and its fade (app.slint) leave clear.
-    property <length> clear: 118px + (CardHostData.keys.length > 0 ? 84px : 48px) + 40px;
+    // With no pictures, the first y for a row: 6 px under the card, 4 px under the taller one with keys. At rest a row
+    // starts right there, and the near-miss area of app.slint ends there.
+    property <length> clear: CardHostData.top + (CardHostData.keys.length > 0 ? 88px : 54px);
     // Slint takes the focus from a hidden control, and then no key reaches the window, also not Esc.
     park := FocusScope {
         // Under the face: inside the cut also while the body grows.
@@ -156,17 +154,8 @@ export component Shelf inherits Rectangle {
             ShelfData.shown();
         }
     }
-    Header { x: 0; y: 0; title: ShelfWords.home-shelf; }
-    if !ShelfData.beam: Chip {
-        opacity: Reveal.at(1);
-        x: 454px - self.width;
-        y: 14px;
-        height: 28px;
-        font-size: 12px;
-        pad: 12px;
-        text: ShelfWords.beam-from-phone;
-        clicked => { ShelfData.act("from-phone", ""); }
-    }
+    if !ShelfData.beam: SectionRow { x: 0; y: 0; page: "shelf"; }
+    if ShelfData.beam: Header { x: 0; y: 0; title: ShelfWords.home-shelf; }
     if !ShelfData.beam: Rectangle {
         width: 100%;
         height: 100%;
@@ -175,20 +164,31 @@ export component Shelf inherits Rectangle {
         note-field := Field {
             opacity: Reveal.at(1);
             x: 16px;
-            y: 56px;
-            width: 438px;
+            y: 60px;
+            width: phone.x - 8px - self.x;
             placeholder: ShelfWords.shelf-type-a-note-and-ph;
             text <=> ShelfData.draft;
             accepted => { ShelfData.add-note(self.text); }
             property <string> typed: self.text;
             changed typed => { ShelfData.typed(self.typed); }
         }
-        Text {
+        phone := Chip {
+            opacity: Reveal.at(1);
+            x: 454px - self.width;
+            y: note-field.y + (note-field.height - self.height) / 2;
+            height: 28px;
+            font-size: 12px;
+            pad: 12px;
+            text: ShelfWords.beam-from-phone;
+            clicked => { ShelfData.act("from-phone", ""); }
+        }
+        // At the foot. A notice card can reach the foot; then the line goes under the field, where the content is hidden.
+        status := Text {
             opacity: Reveal.at(2);
             x: 20px;
-            y: 92px;
+            y: root.covered ? 93px : ShelfData.body - 26px;
             width: (ShelfData.fix ? fix.x - 8px : 450px) - self.x;
-            height: 20px;
+            height: 18px;
             vertical-alignment: center;
             text: ShelfData.status;
             overflow: elide;
@@ -202,7 +202,7 @@ export component Shelf inherits Rectangle {
             visible: ShelfData.fix;
             enabled: ShelfData.fix;
             x: 454px - self.width;
-            y: 89px;
+            y: status.y - 3px;
             height: 24px;
             text: ShelfWords.shelf-fix;
             clicked => { ShelfData.act("fix", ""); }
@@ -211,39 +211,30 @@ export component Shelf inherits Rectangle {
             visible: !root.covered;
             opacity: Reveal.at(2);
             x: 12px;
-            y: 112px;
+            y: 92px;
             width: 446px;
         }
-        if !root.pics && !root.notes && !ShelfData.loading: Rectangle {
+        if !root.pics && !root.notes && !ShelfData.loading: HorizontalLayout {
             visible: !root.covered;
             opacity: Reveal.at(2);
             x: 16px;
-            y: 116px;
+            y: 96px;
             width: 438px;
-            height: 86px;
-            border-radius: 18px;
-            background: K.groove;
-            border-width: 1.5px;
-            border-color: K.slot-dash;
-            Depth { kind: 1; radius: 18px; }
+            height: 52px;
+            alignment: center;
+            spacing: 8px;
             Icon {
-                x: (parent.width - self.width) / 2;
-                y: 16px;
-                width: 28px;
-                height: 28px;
+                y: (parent.height - self.height) / 2;
+                width: 20px;
+                height: 20px;
                 commands: "M 5 4 h 14 a 2 2 0 0 1 2 2 v 10 a 2 2 0 0 1 -2 2 H 5 a 2 2 0 0 1 -2 -2 V 6 a 2 2 0 0 1 2 -2 Z M 8 9.5 a 1.5 1.5 0 1 0 0.1 0 M 4 16 l 5 -4 l 4 3 l 3 -2 l 4 3 M 3 21 h 18";
                 stroke: K.am;
             }
             Text {
-                x: 12px;
-                y: 52px;
-                width: parent.width - 24px;
-                height: 24px;
-                horizontal-alignment: center;
                 vertical-alignment: center;
                 text: ShelfWords.shelf-empty-hint;
                 overflow: elide;
-                font-size: 12px;
+                font-size: 13px;
                 font-weight: 700;
                 color: K.txt;
             }
@@ -251,15 +242,17 @@ export component Shelf inherits Rectangle {
         if root.notes: List {
             opacity: Reveal.at(3);
             x: 16px;
-            y: root.pics ? 250px : 116px;
+            y: root.pics ? 228px : 100px;
             width: 438px;
-            height: max(0px, ShelfData.body - self.y - 6px);
+            height: max(0px, ShelfData.body - self.y - 26px);
             for note[i] in ShelfData.notes: NoteRow {
                 // Under the pictures the card does not reach the list. Whole rows only; none moves.
                 property <bool> under: root.covered && !root.pics && self.absolute-position.y < root.clear;
                 visible: !self.under;
                 // The wheel, or a taller card, can hide the row that has the focus: as below, Esc must go on.
-                changed under => { if self.under && !Nav.in-field { park.focus(); } }
+                // Only for the focused row (Nav.focused names its key): the list scrolls under the card to follow Tab.
+                property <bool> held: Nav.focused == ShelfWords.shelf-copy + " " + self.at || Nav.focused == ShelfWords.shelf-delete-note + " " + self.at;
+                changed under => { if self.under && self.held && !Nav.in-field { park.focus(); } }
                 note: note;
                 at: i + 1;
             }
@@ -312,9 +305,6 @@ export component Shelf inherits Rectangle {
                 height: 172px;
                 border-radius: 14px;
                 background: white;
-                drop-shadow-offset-y: 3px;
-                drop-shadow-blur: 0px;
-                drop-shadow-color: K.lip;
                 Image {
                     x: (parent.width - self.width) / 2;
                     y: (parent.height - self.height) / 2;
@@ -420,13 +410,14 @@ export component Shelf inherits Rectangle {
     }
     if ShelfData.drop && !ShelfData.beam: Rectangle {
         x: 12px;
-        y: 52px;
+        y: 56px;
         width: 446px;
-        height: ShelfData.body - 60px;
-        border-radius: 20px;
+        height: ShelfData.body - 64px;
+        border-radius: 16px;
         border-width: 2px;
         border-color: K.am;
-        background: K.win;
+        // Opaque: it lies over the shelf.
+        background: K.solid-win;
         Text {
             x: 16px;
             width: parent.width - 32px;

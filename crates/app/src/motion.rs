@@ -8,15 +8,18 @@ pub struct Shape {
     pub h: f32,
     /// Radius of the bottom corners.
     pub r: f32,
-    /// 0 = the closed face (62 x 30), 1 = the panel face (84 x 40).
+    /// 0 = the closed face (52 x 25), 1 = the panel face (84 x 40).
     pub face: f32,
 }
 
-/// consts.ts SIZE.
-pub const CLOSED: Shape = Shape { w: 132.0, h: 40.0, r: 20.0, face: 0.0 };
+/// Board C of the approved design.
+pub const CLOSED: Shape = Shape { w: 70.0, h: 32.0, r: 16.0, face: 0.0 };
 
 /// The closed body as a strip: words, the face and a time (strip.css). STRIPS.md.
 pub const STRIP: Shape = Shape { w: crate::pet::strip::W, h: 44.0, r: 22.0, face: 0.0 };
+
+/// Closed while music plays: the face, the cover, the title and the bars (board C).
+pub const MUSIC: Shape = Shape { w: crate::pet::strip::MUSIC_W, h: CLOSED.h, r: CLOSED.r, face: 0.0 };
 
 /// The body of an open panel of this size (panels.list).
 pub const fn panel(w: f32, h: f32) -> Shape {
@@ -32,8 +35,8 @@ pub const CLOSED_CANVAS: (f32, f32) = (160.0, 56.0);
 
 /// The window that holds a shape at rest, with room for the shadow.
 pub fn canvas(s: Shape) -> (f32, f32) {
-    // The tucked line lives in the window of the closed pet.
-    if s.w <= CLOSED.w && s.h <= CLOSED.h { CLOSED_CANVAS } else { (s.w + 50.0, (s.h * 1.09 + 12.0).ceil()) }
+    // The tucked line lives in the window of the closed pet, though it is wider than her.
+    if s.w <= CLOSED_CANVAS.0 - 50.0 && s.h <= CLOSED.h { CLOSED_CANVAS } else { (s.w + 50.0, (s.h * 1.09 + 12.0).ceil()) }
 }
 
 /// Spring strength (rad/s) and damping ratio.
@@ -41,10 +44,10 @@ const GROW: (f64, f64) = (20.0, 0.74);
 const SHRINK: (f64, f64) = (20.0, 1.0);
 /// The squash before the pet opens: how long, and by how much (width, height).
 const SQUASH_SECS: f64 = 0.06;
-const SQUASH: (f32, f32) = (8.0, -5.0);
+const SQUASH: (f32, f32) = (8.0, -4.0);
 
 /// One value on its way to `to`, from the distance `d` and the speed `v` at its start.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Default)]
 struct Axis {
     d: f64,
     v: f64,
@@ -56,6 +59,12 @@ struct Axis {
 impl Axis {
     fn new(from: f64, v: f64, to: f64) -> Self {
         let (omega, zeta) = if to >= from { GROW } else { SHRINK };
+        Self { d: from - to, v, to, omega, zeta }
+    }
+
+    /// No overshoot, up or down.
+    fn calm(from: f64, v: f64, to: f64) -> Self {
+        let (omega, zeta) = SHRINK;
         Self { d: from - to, v, to, omega, zeta }
     }
 
@@ -77,6 +86,110 @@ impl Axis {
     /// The time after which the value stays within `near` of the target.
     fn settles(&self, near: f64) -> f64 {
         (0..200).rev().map(|i| f64::from(i) * 0.01).find(|&t| (self.at(t).0 - self.to).abs() > near).map_or(0.0, |t| t + 0.01)
+    }
+}
+
+/// Where the face sits in the selected slot of a section row (ui/shared/sections.slint, which owns the numbers): its
+/// centre from the middle and the top of the body, and the pill around it from there.
+#[derive(Clone, Copy, PartialEq, Debug, Default)]
+pub struct Seat {
+    pub x: f32,
+    pub y: f32,
+    pub left: f32,
+    pub top: f32,
+    pub w: f32,
+    pub h: f32,
+}
+
+/// The face and its pill now. The default is the face where the body alone puts it: in the middle, with no pill.
+#[derive(Clone, Copy, PartialEq, Debug, Default)]
+pub struct Perch {
+    pub seat: Seat,
+    /// 0 = the place and size of the body's face, 1 = in the seat.
+    pub on: f32,
+}
+
+impl Perch {
+    /// At rest in a seat, or in the middle.
+    pub fn rest(seat: Option<Seat>) -> Self {
+        seat.map_or_else(Self::default, |seat| Self { seat, on: 1.0 })
+    }
+}
+
+/// The seat that the face goes to; None: the middle. `shows`: an open panel has drawn. A page without a row gives a
+/// seat of no width.
+pub fn seat_for(shows: bool, ringing: bool, seat: Seat) -> Option<Seat> {
+    (shows && !ringing && seat.w > 0.0).then_some(seat)
+}
+
+/// The way of the face from seat to seat: place, size and width of the pill on springs that do not overshoot.
+#[derive(Clone, Copy, Default)]
+pub struct Slide {
+    to: Option<Seat>,
+    /// Place from the middle, how far in the seat, width of the pill.
+    axes: [Axis; 3],
+    from: Perch,
+    /// The height, the top and the other numbers that do not move: those of the last seat.
+    last: Seat,
+    start: f64,
+    end: f64,
+}
+
+impl Slide {
+    /// Place and speed of each value now.
+    fn state(&self, now: f64) -> [(f64, f64); 3] {
+        if now < self.start || now >= self.end {
+            let p = self.at(now);
+            return [p.seat.x, p.on, p.seat.w].map(|v| (f64::from(v), 0.0));
+        }
+        self.axes.map(|a| a.at(now - self.start))
+    }
+
+    /// The target, if it is a new one: springs from where the face is, at the speed it has.
+    pub fn aim(&mut self, to: Option<Seat>, now: f64) -> bool {
+        if to == self.to {
+            return false;
+        }
+        let mut states = self.state(now);
+        let (from, seen) = (self.at(now), states[1].0 > 0.0);
+        self.to = to;
+        self.last = to.unwrap_or(self.last);
+        // A pill that does not show yet has its width at once.
+        if !seen {
+            states[2] = (f64::from(self.last.w), 0.0);
+        }
+        let goal = [to.map_or(0.0, |s| s.x), if to.is_some() { 1.0 } else { 0.0 }, self.last.w].map(f64::from);
+        self.axes = std::array::from_fn(|i| Axis::calm(states[i].0, states[i].1, goal[i]));
+        (self.from, self.start) = (from, now);
+        let near = [0.3, 0.004, 0.3];
+        self.end = now + self.axes.iter().zip(near).map(|(a, near)| a.settles(near)).fold(0.0, f64::max);
+        true
+    }
+
+    /// Reduced motion: no slide; the face is there after `wait` s.
+    pub fn jump(&mut self, to: Option<Seat>, now: f64, wait: f64) -> bool {
+        if to == self.to {
+            return false;
+        }
+        (self.from, self.start, self.end) = (self.at(now), now + wait, now + wait);
+        self.to = to;
+        self.last = to.unwrap_or(self.last);
+        true
+    }
+
+    pub fn moving(&self, now: f64) -> bool {
+        now < self.end
+    }
+
+    pub fn at(&self, now: f64) -> Perch {
+        if now >= self.end {
+            return Perch::rest(self.to);
+        }
+        if now < self.start {
+            return self.from;
+        }
+        let [x, on, w] = self.axes.map(|a| a.at(now - self.start).0 as f32);
+        Perch { seat: Seat { x, w, ..self.last }, on: on.clamp(0.0, 1.0) }
     }
 }
 
@@ -275,7 +388,8 @@ mod tests {
             let mut last = m.at(0.0);
             for (t, s) in frames(&m, 0.0) {
                 assert!((s.h - last.h).abs() < 12.0 && (s.w - last.w).abs() < 14.0, "a jump {from:?} {to:?} at {t}: {last:?} {s:?}");
-                assert!(s.h >= TUCKED.h && s.w >= TUCKED.w && s.r >= TUCKED.r);
+                // The closed body is a little narrower than the line.
+                assert!(s.h >= TUCKED.h && s.w >= TUCKED.w.min(CLOSED.w) && s.r >= TUCKED.r);
                 let (cw, ch) = m.canvas(t);
                 assert!(!m.moving(t) || s.w + 12.0 <= cw && s.h + 8.0 <= ch, "{t} {s:?} in {cw}x{ch}");
                 last = s;
@@ -289,6 +403,59 @@ mod tests {
         let before = m.at(0.08);
         m.aim(CLOSED, 0.08);
         assert!((m.at(0.08).h - before.h).abs() < 0.01);
+    }
+
+    const FIRST: Seat = Seat { x: -190.0, y: 27.5, left: -29.0, top: -15.5, w: 110.0, h: 32.0 };
+    const LAST: Seat = Seat { x: 120.0, w: 128.0, ..FIRST };
+
+    #[test]
+    fn the_face_has_a_seat_on_a_shown_row_page_only() {
+        assert_eq!(seat_for(true, false, FIRST), Some(FIRST));
+        // A page without a row, the blank page under a card too.
+        assert_eq!(seat_for(true, false, Seat::default()), None, "no row");
+        // Closed, on a strip, or a panel that has not drawn: nothing shows yet.
+        assert_eq!(seat_for(false, false, FIRST), None, "closed");
+        assert_eq!(seat_for(true, true, FIRST), None, "an alarm rings");
+        assert_eq!(Slide::default().at(0.0), Perch::default());
+    }
+
+    #[test]
+    fn the_face_slides_without_a_jump_or_overshoot_and_the_slide_ends() {
+        let mut s = Slide::default();
+        assert!(s.aim(Some(FIRST), 0.0));
+        assert!(!s.aim(Some(FIRST), 0.1), "the same seat starts nothing");
+        assert_eq!(s.at(1.0), Perch { seat: FIRST, on: 1.0 });
+        assert!(!s.moving(1.0));
+        assert!(s.aim(Some(LAST), 1.0));
+        let mut last = s.at(1.0);
+        for i in 1..=600 {
+            let at = s.at(1.0 + f64::from(i) * 0.001);
+            assert!(at.seat.x >= last.seat.x - 0.001 && at.seat.x <= LAST.x && at.seat.x - last.seat.x < 12.0, "{last:?} {at:?}");
+            assert!(at.on == 1.0 && at.seat.w <= LAST.w);
+            last = at;
+        }
+        // A turn on the way keeps the place.
+        let mut s = Slide::default();
+        s.aim(Some(FIRST), 0.0);
+        let before = s.at(0.08);
+        assert!(s.moving(0.08) && before.seat.x < 0.0 && before.seat.x > FIRST.x && before.on > 0.0 && before.on < 1.0);
+        s.aim(None, 0.08);
+        assert!((s.at(0.08).seat.x - before.seat.x).abs() < 0.01 && (s.at(0.08).on - before.on).abs() < 0.001);
+        assert!(!s.moving(0.7));
+        assert_eq!(s.at(0.7), Perch::default(), "in the middle again, as if there had been no row");
+    }
+
+    #[test]
+    fn reduced_motion_puts_the_face_in_its_seat_in_one_step() {
+        let mut s = Slide::default();
+        assert!(s.jump(Some(FIRST), 0.0, 0.0));
+        assert_eq!((s.at(0.0), s.moving(0.0)), (Perch::rest(Some(FIRST)), false));
+        s.jump(Some(LAST), 1.0, 0.0);
+        assert_eq!((s.at(1.0), s.moving(1.0)), (Perch::rest(Some(LAST)), false));
+        // A close: the content fades first, the face moves with the body.
+        s.jump(None, 2.0, 0.1);
+        assert_eq!((s.at(2.05), s.at(2.11)), (Perch::rest(Some(LAST)), Perch::default()));
+        assert!(s.moving(2.05) && !s.moving(2.11));
     }
 
     #[test]

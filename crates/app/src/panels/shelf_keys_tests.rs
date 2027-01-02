@@ -2,8 +2,8 @@
 
 use crate::{Act, CardHostData, Nav, PanelWindow, ShelfData, ShelfNote, ShelfPic};
 use slint::platform::software_renderer::{MinimalSoftwareWindow, RepaintBufferType};
-use slint::platform::{Key, Platform, WindowAdapter, WindowEvent, update_timers_and_animations};
-use slint::{ComponentHandle, LogicalPosition, ModelRc, PhysicalSize, PlatformError, SharedString, VecModel};
+use slint::platform::{Key, Platform, PointerEventButton, WindowAdapter, WindowEvent, update_timers_and_animations};
+use slint::{ComponentHandle, LogicalPosition, Model, ModelRc, PhysicalSize, PlatformError, SharedString, VecModel};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -80,8 +80,19 @@ impl Rig {
         std::mem::take(&mut *self.acts.borrow_mut())
     }
 
+    fn click(&self, x: f32, y: f32) {
+        let position = LogicalPosition::new(x, y);
+        let button = PointerEventButton::Left;
+        self.ui.window().dispatch_event(WindowEvent::PointerMoved { position });
+        self.ui.window().dispatch_event(WindowEvent::PointerPressed { position, button });
+        self.ui.window().dispatch_event(WindowEvent::PointerReleased { position, button });
+        update_timers_and_animations();
+    }
+
     fn card(&self) {
-        self.ui.global::<CardHostData>().set_top(118.0);
+        let keys = self.ui.global::<CardHostData>().get_keys().row_count() > 0;
+        self.ui.global::<CardHostData>().set_top(crate::panels::shelf::card_top(keys).unwrap());
+        self.ui.global::<CardHostData>().set_over(true);
         self.ui.global::<CardHostData>().set_shown(true);
         update_timers_and_animations();
     }
@@ -135,23 +146,107 @@ fn rows_below_a_card_still_work_and_those_under_it_do_not() {
     update_timers_and_animations();
     rig.card();
     let did = rig.try_all();
-    assert!(!did.iter().any(|a| a.ends_with(" n1") || a.ends_with(" n2") || a.ends_with(" n3")), "{did:?}");
-    assert!(did.iter().any(|a| a == "del n5"), "{did:?}");
+    // The card is 114..162 px, the rows start at 100, 134, 168: only the first two are under it.
+    assert!(!did.iter().any(|a| a.ends_with(" n1") || a.ends_with(" n2")), "{did:?}");
+    assert!(did.iter().any(|a| a == "del n3"), "{did:?}");
+}
+
+#[test]
+fn a_card_with_keys_is_taller_and_hides_one_more_row() {
+    let rig = Rig::new(false);
+    let note = |i: i32| ShelfNote { id: format!("n{i}").into(), text: "note".into() };
+    rig.ui.global::<ShelfData>().set_notes(ModelRc::new(VecModel::from((1..=9).map(note).collect::<Vec<_>>())));
+    rig.ui.global::<CardHostData>().set_keys(ModelRc::new(VecModel::from(vec![SharedString::from("ok")])));
+    update_timers_and_animations();
+    rig.card();
+    // The card is 114..198 px, the fourth row starts at 202.
+    let did = rig.try_all();
+    assert!(!did.iter().any(|a| a.ends_with(" n3")), "{did:?}");
+    assert!(did.iter().any(|a| a == "del n4"), "{did:?}");
+}
+
+#[test]
+fn a_row_at_the_card_takes_a_click_at_its_top_and_a_near_miss_does_nothing() {
+    // (keys, wheel, the first row below the card, its top)
+    for (keys, wheel, id, top) in [(false, 0.0, "n3", 168.0), (false, -34.0, "n4", 168.0), (true, 0.0, "n4", 202.0), (true, -34.0, "n5", 202.0)] {
+        // The rig sets the Slint platform, and that is per thread.
+        std::thread::spawn(move || {
+            let rig = Rig::new(false);
+            let note = |i: i32| ShelfNote { id: format!("n{i}").into(), text: "note".into() };
+            rig.ui.global::<ShelfData>().set_notes(ModelRc::new(VecModel::from((1..=12).map(note).collect::<Vec<_>>())));
+            if keys {
+                rig.ui.global::<CardHostData>().set_keys(ModelRc::new(VecModel::from(vec![SharedString::from("ok")])));
+            }
+            let empty: Rc<Cell<u32>> = Rc::default();
+            let got = empty.clone();
+            rig.ui.global::<Act>().on_empty_click(move || got.set(got.get() + 1));
+            update_timers_and_animations();
+            rig.card();
+            let position = LogicalPosition::new(200.0, 300.0);
+            rig.ui.window().dispatch_event(WindowEvent::PointerScrolled { position, delta_x: 0.0, delta_y: wheel });
+            update_timers_and_animations();
+            // Between the card and the row, and beside the card.
+            rig.click(200.0, top - 1.0);
+            rig.click(8.0, top - 20.0);
+            assert_eq!((rig.take(), empty.get()), (Vec::<String>::new(), 0), "near miss, keys {keys}, wheel {wheel}");
+            // The Copy key starts 3 px under the top of its row.
+            rig.click(398.0, top + 4.0);
+            assert_eq!(rig.take(), vec![format!("copy {id}")], "keys {keys}, wheel {wheel}");
+        })
+        .join()
+        .unwrap();
+    }
+}
+
+#[test]
+fn a_near_miss_under_a_card_with_no_row_below_it_does_nothing() {
+    // (keys, notes, a point 8 px under the card)
+    for (keys, notes, y) in [(false, 0, 170.0), (false, 1, 170.0), (true, 0, 206.0), (true, 1, 206.0)] {
+        std::thread::spawn(move || {
+            let rig = Rig::new(false);
+            let note = |i: i32| ShelfNote { id: format!("n{i}").into(), text: "note".into() };
+            rig.ui.global::<ShelfData>().set_notes(ModelRc::new(VecModel::from((0..notes).map(note).collect::<Vec<_>>())));
+            if keys {
+                rig.ui.global::<CardHostData>().set_keys(ModelRc::new(VecModel::from(vec![SharedString::from("ok")])));
+            }
+            let empty: Rc<Cell<u32>> = Rc::default();
+            let got = empty.clone();
+            rig.ui.global::<Act>().on_empty_click(move || got.set(got.get() + 1));
+            update_timers_and_animations();
+            rig.card();
+            rig.click(200.0, y);
+            assert_eq!(empty.get(), 0, "keys {keys}, notes {notes}");
+        })
+        .join()
+        .unwrap();
+    }
+}
+
+#[test]
+fn tab_goes_through_all_rows_below_a_card() {
+    let rig = Rig::new(false);
+    let note = |i: i32| ShelfNote { id: format!("n{i}").into(), text: "note".into() };
+    rig.ui.global::<ShelfData>().set_notes(ModelRc::new(VecModel::from((1..=12).map(note).collect::<Vec<_>>())));
+    update_timers_and_animations();
+    rig.card();
+    // The list scrolls to each row, and rows without the focus go under the card on the way.
+    let did = rig.try_all();
+    assert!(did.iter().any(|a| a == "del n12"), "{did:?}");
 }
 
 #[test]
 fn a_row_wheeled_under_a_card_does_not_take_esc_with_it() {
     let rig = Rig::new(false);
     let note = |i: i32| ShelfNote { id: format!("n{i}").into(), text: "note".into() };
-    rig.ui.global::<ShelfData>().set_notes(ModelRc::new(VecModel::from((1..=9).map(note).collect::<Vec<_>>())));
+    rig.ui.global::<ShelfData>().set_notes(ModelRc::new(VecModel::from((1..=12).map(note).collect::<Vec<_>>())));
     update_timers_and_animations();
     rig.card();
-    rig.tab_to(Key::Return, "del n4");
+    rig.tab_to(Key::Return, "del n5");
     let position = LogicalPosition::new(200.0, 300.0);
-    rig.ui.window().dispatch_event(WindowEvent::PointerScrolled { position, delta_x: 0.0, delta_y: -60.0 });
+    rig.ui.window().dispatch_event(WindowEvent::PointerScrolled { position, delta_x: 0.0, delta_y: -80.0 });
     update_timers_and_animations();
     rig.down(Key::Return);
-    assert_eq!(rig.take(), Vec::<String>::new(), "n4 is under the card now");
+    assert_eq!(rig.take(), Vec::<String>::new(), "n5 is under the card now");
     rig.down(Key::Escape);
     assert_eq!(rig.escapes.get(), 1);
 }

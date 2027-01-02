@@ -2,7 +2,7 @@
 
 use super::{DRAW_WAIT_SECS, Island, shape_of};
 use crate::log::{self, note};
-use crate::pet::layered::Surface;
+use crate::pet::{Pose, layered::Surface};
 use crate::theme::THEMES;
 use crate::win;
 use slint::TimerMode;
@@ -29,12 +29,22 @@ impl Island {
             self.panel_ready();
         }
         let shape = self.motion.at(now);
-        let moving = self.motion.moving(now);
+        let moving = self.motion.moving(now) || self.slide.moving(now);
         if self.page.is_some() {
             self.pet.keep_awake(now);
         }
         self.pet.scale = self.layout.scale;
-        let pose = self.pet.pose(now, shape);
+        let mut pose = Pose { perch: self.slide.at(now), ..self.pet.pose(now, shape) };
+        let theme = &THEMES[self.theme];
+        let light = match theme.id {
+            "night" => Some(false),
+            "white" => Some(true),
+            _ => None,
+        };
+        // Calm, covered or tucked: nothing to watch.
+        self.tones.fade.aim(self.tones.wanted(), now, self.calm || self.host.covered || self.tuck.on || light.is_none());
+        pose.tint = self.tones.fade.tint(now, light, theme.am);
+        pose.tint.off = super::alarm_on() || mimi_core::alarms::RINGING.load(std::sync::atomic::Ordering::SeqCst);
         let layout = match win::place(self.offset, self.motion.canvas(now)) {
             Ok(l) => l,
             Err(_) => self.layout,
@@ -72,6 +82,7 @@ impl Island {
                 p.reveal(t, fade);
             }
             p.clip(shape);
+            p.face(pose.perch);
             p.ui.set_growing(!closing && (self.waiting.is_some() || self.motion.moving(now)));
             // On the way out it takes clicks on what is left of it only.
             if closing {
@@ -102,7 +113,7 @@ impl Island {
                 }
             }
         }
-        let animating = moving || self.pet.animating(now);
+        let animating = moving || self.pet.animating(now) || self.tones.fade.busy(now);
         self.running = animating;
         self.clock.run(animating);
         self.timer.stop();

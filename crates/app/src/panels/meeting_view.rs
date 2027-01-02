@@ -81,9 +81,9 @@ fn trouble(s: &State) -> Option<Msg> {
 
 fn height_of(s: &State, rows: usize) -> f32 {
     match s.view {
-        View::Form if s.result.is_some() => 290.0,
-        View::Form => 268.0,
-        View::List => rules::list_height(rows, connected(&s.status), trouble(s).is_some()),
+        View::Form if s.result.is_some() => 308.0,
+        View::Form => 290.0,
+        View::List => rules::list_height(rows, connected(&s.status)),
         View::Setup => 272.0,
         View::Pick => 224.0,
         View::Steps => 320.0,
@@ -100,6 +100,7 @@ pub(super) fn fill(ui: &PanelWindow, ctx: &Ctx) {
     let w = Words::of(ui, ctx.lang);
     let meetings = mimi_core::meeting::meetings_list();
     STATE.with_borrow_mut(|s| {
+        s.revive(mimi_core::alarms::now_ms());
         if d.get_view() != s.view as i32 {
             d.set_view(s.view as i32);
             // The focused control of the old view is gone: the keys go to the window again.

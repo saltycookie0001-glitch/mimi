@@ -1,0 +1,67 @@
+// The Windows volume: its level in dot digits, and a wide slider. The digits follow the slider while it moves.
+// The level and what sets it: panels/volume.rs.
+import { SectionRow, Sections } from "../shared/sections.slint";
+import { K, Slider } from "../shared/controls.slint";
+import { Fonts } from "../shared/fonts.slint";
+import { Reveal } from "../shared/reveal.slint";
+import { Act } from "../shared/act.slint";
+import { VolumeWords } from "volume.words.slint";
+
+export global VolumeData {
+    /// The Windows volume, 0 to 100; under 0: not known.
+    in-out property <float> level: -1;
+    callback set-volume(float);
+    public pure function text(level: float) -> string {
+        level < 0 ? "--" : round(level)
+    }
+}
+
+export component Volume inherits Rectangle {
+    width: 470px;
+    height: 142px;
+    TouchArea {
+        clicked => { Act.empty-click(); }
+        scroll-event(e) => {
+            if e.delta-y != 0 && VolumeData.level >= 0 {
+                VolumeData.level = clamp(VolumeData.level + (e.delta-y > 0 ? 2 : -2), 0, 100);
+                VolumeData.set-volume(VolumeData.level);
+                return accept;
+            }
+            reject
+        }
+        // Mimi's face is drawn under this window: a click on it pets her, not "an empty part".
+        TouchArea {
+            x: 235px + Sections.face-at - self.width / 2;
+            y: Sections.top + Sections.face-y - self.height / 2;
+            width: 52px;
+            height: 25px;
+            clicked => { Act.face-click(); }
+        }
+        SectionRow { x: 0; y: 0; page: "volume"; }
+        Text {
+            opacity: Reveal.at(1);
+            x: 24px;
+            y: 62px;
+            width: 140px;
+            height: 60px;
+            vertical-alignment: center;
+            text: VolumeData.text(VolumeData.level);
+            font-family: Fonts.led;
+            font-size: 56px;
+            font-weight: 900;
+            color: K.txt;
+            accessible-role: text;
+            accessible-label: VolumeWords.set-volume + ": " + self.text;
+        }
+        if VolumeData.level >= 0: Slider {
+            opacity: Reveal.at(1);
+            x: 180px;
+            y: 80px;
+            width: 266px;
+            by: 2;
+            label: VolumeWords.set-volume;
+            value <=> VolumeData.level;
+            released => { VolumeData.set-volume(self.value); }
+        }
+    }
+}

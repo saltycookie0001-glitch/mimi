@@ -7,13 +7,21 @@ use slint::{Image, Rgba8Pixel, SharedPixelBuffer};
 use std::cell::RefCell;
 
 /// The side of the image, logical px (update.slint).
-pub const SIDE: f32 = 160.0;
-const MID: f32 = SIDE / 2.0;
+pub const SIDE: f32 = 96.0;
+/// The bowl is drawn on a square of this side and shown smaller.
+const DRAWN: f32 = 160.0;
+const ZOOM: f32 = SIDE / DRAWN;
+const MID: f32 = DRAWN / 2.0;
 const OUTER: f32 = 74.0;
 const INNER: f32 = 63.0;
 
 /// Where the glaze stands for a level of 0 to 100, logical px from the top of the image. 100 covers the whole bowl.
 pub fn surface(level: i64) -> f32 {
+    stands(level) * ZOOM
+}
+
+/// The same on the drawn square.
+fn stands(level: i64) -> f32 {
     let (top, bottom) = (MID - INNER - 8.0, MID + INNER - 6.0);
     bottom - level.clamp(0, 100) as f32 / 100.0 * (bottom - top)
 }
@@ -61,18 +69,14 @@ fn bake(level: i64, red: bool, scale: f32, t: &Theme) -> Image {
     let mut buffer = SharedPixelBuffer::<Rgba8Pixel>::new(side, side);
     let (top, bottom) = if red { (mix(t.bad, 0xFFFF_FFFF, 0.22), t.bad) } else { (t.jelly_hi, t.jelly_lo) };
     let line = if red { 0x99FF_FFFF } else { t.am_hi };
-    let still = surface(level);
+    let still = stands(level);
+    let scale = scale * ZOOM;
     for (i, pixel) in buffer.make_mut_slice().iter_mut().enumerate() {
         let (x, y) = (((i as u32 % side) as f32 + 0.5) / scale, ((i as u32 / side) as f32 + 0.5) / scale);
         let mut p = [0.0; 4];
         let at = (MID, MID);
-        // The lip under the bowl, then the rim: lighter above, darker below.
-        over(&mut p, t.lip, disc(x, y, (MID, MID + 4.0), OUTER, scale));
-        let rim = disc(x, y, at, OUTER, scale);
-        let down = (y - (MID - OUTER)) / (2.0 * OUTER);
-        over(&mut p, mix(t.raised, t.clay, down), rim);
-        over(&mut p, t.inset_hi, rim * (1.0 - disc(x, y, (MID, MID + 2.0), OUTER, scale)));
-        over(&mut p, t.inset_shade, rim * (1.0 - disc(x, y, (MID, MID - 2.5), OUTER, scale)));
+        // A flat rim.
+        over(&mut p, t.raised, disc(x, y, at, OUTER, scale));
         // The hollow, with a shade under its upper edge.
         let inside = disc(x, y, at, INNER, scale);
         over(&mut p, t.lip, disc(x, y, at, INNER + 2.5, scale) * (1.0 - inside));
@@ -123,10 +127,10 @@ mod tests {
             (p.r, p.g, p.b, p.a)
         };
         assert_eq!(at(50, 0, 0).3, 0);
-        let empty = at(0, 80, 80);
-        assert_eq!(at(20, 80, 80), empty, "the middle is still empty");
-        assert!(at(80, 80, 80).0 > empty.0.saturating_add(80), "amber reaches the middle");
-        assert!(surface(0) > surface(50) && surface(100) < MID - INNER);
+        let empty = at(0, 48, 48);
+        assert_eq!(at(20, 48, 48), empty, "the middle is still empty");
+        assert!(at(80, 48, 48).0 > empty.0.saturating_add(80), "amber reaches the middle");
+        assert!(surface(0) > surface(50) && surface(100) < (MID - INNER) * ZOOM);
     }
 
     #[test]
@@ -134,7 +138,7 @@ mod tests {
         for t in &THEMES {
             for red in [false, true] {
                 let image = bake(68, red, 1.5, t);
-                assert_eq!(image.size().width, 240);
+                assert_eq!(image.size().width, 144);
                 assert!(image.to_rgba8_premultiplied().unwrap().as_slice().iter().all(|p| p.r <= p.a && p.g <= p.a && p.b <= p.a), "{}", t.id);
             }
         }

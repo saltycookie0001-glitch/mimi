@@ -1,159 +1,31 @@
 // The Spotify player (mimi-1.2 #spot): what Spotify plays now, on any device.
-import { Act } from "../shared/act.slint";
-import { K, Chip } from "../shared/controls.slint";
-import { Fonts } from "../shared/fonts.slint";
 import { Reveal } from "../shared/reveal.slint";
-import { Tr } from "../shared/i18n.slint";
 import { SpotifyWords as W } from "spotify.words.slint";
 import { SpotifyData as D } from "spotify-data.slint";
-import { MusicIcons, MusicKey, Cover, SeekBar, SourceChip } from "spotify-parts.slint";
-import { MusicClock, RoundTop, Like, Shuffle, Repeat, ListPanel } from "spotify-shared.slint";
+import { MusicIcons, MusicKey } from "spotify-parts.slint";
+import { Head, ExtraKeys, ListPanel } from "spotify-shared.slint";
 
 export component Player inherits Rectangle {
     width: 470px;
-    // The converter is not ported: say so for a moment, as Home does.
-    property <string> note;
-    property <string> said: D.message != "" ? D.message : root.note;
-    Timer {
-        interval: 2500ms;
-        running: root.note != "";
-        triggered => { root.note = ""; }
+    Head {
+        x: 0px;
+        y: 0px;
+        message-in-sub: true;
     }
-    SourceChip {
-        x: 56px;
-        y: 14px;
-        text: W.spotify;
-        spotify: true;
-    }
-    RoundTop {
-        x: 392px;
+    MusicKey {
+        x: 16px;
+        y: 170px;
+        size: 32px;
+        glyph: 16px;
         label: W.to-card;
         icon: MusicIcons.player;
+        opacity: Reveal.at(4);
         clicked => { D.to-card(); }
     }
-    RoundTop {
-        x: 426px;
-        label: W.convert;
-        icon: MusicIcons.convert;
-        clicked => {
-            if !Act.open("convert") {
-                root.note = Tr.not-ported;
-            }
-        }
-    }
-    Cover {
-        x: 16px;
-        y: 56px;
-        width: 64px;
-        height: 64px;
-        inset: 4px;
-        picture: D.cover;
-        has-picture: D.has-cover;
-        opacity: Reveal.at(2);
-    }
-    Text {
-        x: 92px;
-        y: 62px;
-        width: 210px;
-        height: 26px;
-        vertical-alignment: center;
-        text: D.title;
-        font-family: Fonts.serif;
-        font-size: 20px;
-        font-weight: 800;
-        color: K.txt;
-        overflow: elide;
-        opacity: Reveal.at(2);
-    }
-    // A message may take two lines; a long artist name is cut.
-    Text {
-        x: 92px;
-        y: 90px;
-        width: 210px;
-        height: root.said != "" ? 36px : 18px;
-        wrap: root.said != "" ? word-wrap : no-wrap;
-        text: root.said != "" ? root.said : D.sub;
-        font-size: root.said != "" ? 12px : 13px;
-        font-weight: 600;
-        color: root.said != "" ? K.am : K.dim;
-        overflow: elide;
-        opacity: Reveal.at(2);
-    }
-    MusicKey {
-        x: 314px;
-        y: 70px;
-        label: W.previous;
-        icon: MusicIcons.prev;
-        glyph: 16px;
-        solid: true;
-        opacity: Reveal.at(3);
-        clicked => { D.transport(-1); }
-    }
-    MusicKey {
-        x: 358px;
-        y: 66px;
-        size: 44px;
-        main: true;
-        label: W.play-pause;
-        icon: D.playing ? MusicIcons.pause : MusicIcons.play;
-        solid: true;
-        opacity: Reveal.at(3);
-        clicked => { D.transport(0); }
-    }
-    MusicKey {
-        x: 410px;
-        y: 70px;
-        label: W.next;
-        icon: MusicIcons.next;
-        glyph: 16px;
-        solid: true;
-        opacity: Reveal.at(3);
-        clicked => { D.transport(1); }
-    }
-    bar := SeekBar {
-        x: 62px;
-        y: 128px;
-        width: 346px;
-        label: W.seek;
-        value: D.pos-text;
-        progress: D.progress;
-        can: D.duration > 0;
-        track: D.track;
+    ExtraKeys {
+        x: 60px;
+        y: 170px;
         opacity: Reveal.at(4);
-        seek(to) => { D.seek(to); }
-        step(d) => { D.seek-step(d); }
     }
-    Text {
-        x: 16px;
-        y: 130px;
-        height: 16px;
-        text: bar.drag >= 0 ? MusicClock.clock(bar.drag * D.duration) : D.pos-text;
-        font-size: 12px;
-        font-weight: 600;
-        color: K.txt;
-    }
-    Text {
-        x: 414px;
-        y: 130px;
-        width: 40px;
-        height: 16px;
-        horizontal-alignment: right;
-        text: D.end-text;
-        font-size: 12px;
-        font-weight: 600;
-        color: K.dim;
-    }
-    Like { x: 16px; y: 154px; opacity: Reveal.at(4); }
-    Shuffle { x: 56px; y: 154px; size: 32px; glyph: 16px; opacity: Reveal.at(4); }
-    Repeat { x: 96px; y: 154px; size: 32px; glyph: 16px; opacity: Reveal.at(4); }
-    Chip {
-        x: 454px - self.width;
-        y: 156px;
-        height: 28px;
-        text: W.up-next;
-        label: W.more;
-        selected: D.list-open;
-        clicked => { D.more(); }
-    }
-    if D.list-open: ListPanel { x: 0px; y: 200px; }
+    if D.list-open: ListPanel { x: 0px; y: 218px; }
 }

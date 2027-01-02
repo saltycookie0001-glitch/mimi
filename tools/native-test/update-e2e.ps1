@@ -53,7 +53,8 @@ Send-Tray 6          # now one is offered: the panel opens
 Start-Sleep 2
 Save-Picture 1
 Check (-not (Test-Path "$dir\record.txt")) 'nothing is started before the tap'
-Send-Click 235 292   # Install (the only key)
+# Keys: 28 px high at y 150, right-aligned at x 454 (update.slint); widths are for --lang 1.
+Send-Click 418 164   # Install (the only key)
 if ($mode -eq 'ok') {
     $gone = $p.WaitForExit(30000)
     Check ($gone -and $p.ExitCode -eq 0) 'the app quits by itself after the tap'
@@ -63,7 +64,7 @@ if ($mode -eq 'ok') {
     Start-Sleep 1
     Send-Click 30 28      # Back to Home while the download runs
     Start-Sleep 1
-    Send-Click 235 160    # the Meeting tile
+    Send-Click 297 76     # Meeting on the More page
     Start-Sleep 1
     Send-Click 235 72     # the title field
     Start-Sleep -Milliseconds 300
@@ -77,9 +78,9 @@ if ($mode -eq 'ok') {
     Check (-not (Test-Path "$dir\record.txt")) 'no installer is started'
 } elseif ($mode -eq 'card') {
     Start-Sleep 2
-    Send-Click 30 28     # Back, then close: the cards must come when the round ends
+    Send-Click 64 178    # an empty part of the panel closes Mimi: the cards must come when the round ends
     Start-Sleep 1
-    Send-Click 30 28
+    Check (Select-String -Path "$dir\log.txt" -SimpleMatch 'close: empty click' -Quiet) 'Mimi is closed'
     Check (-not (Test-Path "$dir\record.txt")) 'a focus round holds the installer'
     Start-Sleep 9
     Save-Picture 2       # the card of the ended round is in front
@@ -94,8 +95,8 @@ if ($mode -eq 'ok') {
 } else {
     Start-Sleep 3
     Save-Picture 2
-    if ($mode -eq 'bad') { Send-Click 281 292; Start-Sleep 1; Save-Picture 3 }   # Download
-    if ($mode -eq 'focus') { Send-Click 235 292; Start-Sleep 2; Save-Picture 3 }  # "Restart now" while the round runs
+    if ($mode -eq 'bad') { Send-Click 406 164; Start-Sleep 1; Save-Picture 3 }   # Download
+    if ($mode -eq 'focus') { Send-Click 322 164; Start-Sleep 2; Save-Picture 3 }  # "Restart now" while the round runs
     Check (Select-String -Path "$dir\log.txt" -SimpleMatch 'update-got' -Quiet) 'the tap landed: the download ran'
     Check (-not (Test-Path "$dir\record.txt")) 'no installer is started'
 }

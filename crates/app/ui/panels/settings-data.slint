@@ -20,9 +20,6 @@ export global SettingsData {
     /// "Eyes notice new windows".
     in-out property <bool> glance;
     callback set-glance(bool);
-    /// The Windows volume, 0 to 100; under 0: not read yet.
-    in-out property <float> volume: -1;
-    callback set-volume(float);
     /// Spotify: connected or not; the key setup opens in the Spotify panel.
     in property <bool> spotify;
     callback spotify-key();

@@ -123,11 +123,12 @@ fn lyric(s: &State, pos: f64) -> (Option<&str>, Option<f64>) {
     (line, next)
 }
 
-const NAP: f32 = 100.0;
+// Card and Player count from the top of the panel, with the section row.
+const NAP: f32 = 110.0;
 // The host cuts 10 px off the bottom of a panel (rounded corners): every page keeps that much room under its last row.
-const CARD: f32 = 228.0;
-const LYRIC: f32 = 32.0;
-const PLAYER: f32 = 200.0;
+const CARD: f32 = 218.0;
+const LYRIC: f32 = 24.0;
+const PLAYER: f32 = 218.0;
 const LIST: f32 = 114.0;
 const STEPS: f32 = 272.0;
 
@@ -186,7 +187,7 @@ fn put(ui: &PanelWindow, ctx: &Ctx, s: &mut State) {
         let artist = media.map(|m| SharedString::from(&m.artist)).unwrap_or_default();
         let sub = if artist.is_empty() { name.clone().unwrap_or_default() } else { artist };
         let spotify = state::is_spotify_app(media);
-        // "12 up next" on the card's list key, only with real data: the chip beside the face has no room for it.
+        // "12 up next" names the queue key, only with real data.
         let count = (spotify && s.connected && s.queued > 0).then(|| w.with(W::QueueN, "{n}", &s.queued.to_string()));
         d.set_queue_count(count.unwrap_or_default());
         d.set_source(name.unwrap_or_else(|| w.get(W::Music)));
@@ -232,6 +233,9 @@ fn put(ui: &PanelWindow, ctx: &Ctx, s: &mut State) {
     d.set_shuffle(s.extras.shuffle);
     d.set_repeat(s.extras.repeat as i32);
     d.set_list_open(s.list_open && extras);
+    if std::mem::take(&mut s.unfocus) {
+        ui.invoke_blur();
+    }
     d.set_tab(s.tab as i32);
     d.set_loading(s.loading);
     d.set_list_error(s.list_fault.as_ref().map(|f| w.fault(f)).unwrap_or_default());

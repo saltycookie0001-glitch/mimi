@@ -6,7 +6,8 @@ This branch is a rewrite of Mimi in native Rust: Direct2D for the closed pet, [S
 
 ## Current state
 
-- Works from code and tests: eyes (follow, blink, sleep, window glance), tuck away, alarms and ring, Today and tasks, focus, Kiln, meeting and calendar link, shelf, file converter, system, music and Spotify, settings, colour picker, strips on closed Mimi (alarm countdown, focus timer, volume), 7 colour themes, EN/RU/AZ.
+- Works from code and tests: eyes (follow, blink, sleep, window glance), tuck away, alarms and ring, Today and tasks, focus, Kiln, meeting and calendar link, shelf, file converter, system, music and Spotify, volume, settings, colour picker, strips on closed Mimi (alarm countdown, focus timer, volume, music), 8 colour themes (Night is the default), EN/RU/AZ.
+- Closed Mimi is 70 x 32. She opens when the pointer rests on her, or on a click, and a panel that hover opened closes when the pointer leaves. A row of icons in the header picks the section (Music, Volume, Focus, Tasks, Files, More).
 - Many real clicks, hotkeys, tray, drag, DPI, second monitor, sound, logins and media are **not verified** by hand.
 - Ask Mimi is not connected to the UI. The core module is in `crates/core/src/ask`; the panel is not part of this branch.
 
@@ -18,7 +19,7 @@ Needed:
 - Rust stable with the MSVC toolchain. Tested with `rustc 1.100.1` (`x86_64-pc-windows-msvc`). The crates use edition 2024.
 - Visual Studio Build Tools with "Desktop development with C++" (MSVC and a Windows SDK).
 - Git. PowerShell 7 (`pwsh`) for the scripts.
-- Bun, only if you change words or themes. Tested with 1.4.5.
+- Bun, only if you change words. Tested with 1.4.5.
 
 ```powershell
 git clone -b rust-native https://github.com/saltycookie0001-glitch/mimi.git mimi-native
@@ -29,7 +30,7 @@ cargo build -p mimi-app --release --locked
 
 The first build downloads the crates and takes a long time (release uses LTO).
 
-- Mimi starts at the top of the screen, 500 px left of the centre, so that it does not cover the installed Mimi. Use `--x <px>` to move it and `--lang 1` (EN), `2` (RU) or `3` (AZ).
+- Mimi starts at the top of the screen, in the centre. Use `--x <px>` to move it and `--lang 1` (EN), `2` (RU) or `3` (AZ).
 - Quit it from its tray icon. Only one copy runs at a time.
 - Do not start your normal copy with test switches (`--open`, `--theme`, `--log-input` and so on) or with `MIMI_TEST_MUTE`: tray and hotkeys then become fake.
 - Beside an installed Mimi 1.2.0: hotkeys go to the one that started first; both show a tray icon; do not log in to Spotify in both at the same time (same port); the same alarm or calendar in both rings twice.
@@ -88,7 +89,7 @@ Picture, UI and testhooks runs need a debug or `--features mimi-core/testhooks` 
 - **EN, RU, AZ** for every word. Put words in the `.txt` files and generate; do not write text in `.slint` files.
 - **User files.** Only "not found" means empty. A locked or damaged file must never be saved over.
 
-### Words and themes
+### Words
 
 `ui/**/*.words.slint` come from the `.txt` files and the Tauri app's word tables. The generator reads them from a folder beside the repository:
 
@@ -98,11 +99,15 @@ cd crates\app
 bun gen-words.ts
 ```
 
-`src/themes.rs` comes from `gen-themes.ts` and `mockup/themes/themes.json`. That JSON file is **not in this repository**, so themes cannot be regenerated from here yet.
+### Themes
+
+`crates/app/src/themes.rs` is the source of the colour themes: edit it by hand. The first theme (Night) is the default for a user with no saved choice; a saved choice is kept by its `id`, so do not change or reuse an id. The tests in `theme.rs` check the text contrast.
+
+Night and White take a tint from the song's cover or, without one, from the desktop wallpaper (read on this PC only; `src/island/wall.rs`, `src/pet/tone.rs`). The six colour themes keep their own.
 
 ## Known gaps
 
-- No music strip on closed Mimi, no dance or happy eyes, no new-song pop.
+- The music strip has no time, previous/play/next or lyric line. No dance or happy eyes, no new-song pop.
 - Not built: PC moods, wake-up yawn, weather effects, seasonal looks and birthday, small sounds, eye colour, daily hello and recap, greeting voice, first-start tour, row animations, "use my location" for weather.
 - Network and headphone battery chips and notices: the core has them, the app does not call them.
 - Start with Windows: no default-on at first install and no repair of the Run value.
@@ -111,12 +116,12 @@ bun gen-words.ts
 
 ## Next steps
 
-1. Music strip on closed Mimi (title, time, previous/play/next). The rules of 1.2.0 are in `src/strip-util.ts` and `src/strip.ts` on `main`; the Rust side starts at `crates/app/src/strip.rs`.
+1. Add time and previous/play/next to the music strip. The rules of 1.2.0 are in `src/strip-util.ts` and `src/strip.ts` on `main`; the Rust side starts at `crates/app/src/strip.rs`.
 2. Before a release: wake the first copy on a second start (`single::claim`), `Autostart::at_start`, release names (data folder, credential names, mutex, window position), installer, icon, version and `UPDATES`, import of the other old choices, defaults of screenshot shelf and break reminder, gate or remove the `MIMI_*` test switches, choose the Slint licence.
 
 ## Licences
 
-- Fonts in `crates/app/assets` (Figtree, Fraunces, Nunito, Doto): SIL Open Font License, texts beside them.
+- Fonts in `crates/app/assets` (Figtree, Nunito, Doto): SIL Open Font License, texts beside them.
 - File converter: port of "converting-files" by Oskar Austegard, MIT, `crates/core/converter/LICENSE`.
 - `tray.png` is the default Tauri icon (a placeholder, also in the public app). Replace it before a release.
 - **Slint 1.19.1** is offered under GPL-3.0, the [Slint Royalty-free License 2.0](https://github.com/slint-ui/slint/blob/v1.19.1/LICENSES/LicenseRef-Slint-Royalty-free-2.0.md) or a paid licence. **No choice is made yet.** The royalty-free licence needs credit: the `AboutSlint` widget in an About screen, or the Slint badge on the public download page. Neither is in place. Do this before any binary is shared.

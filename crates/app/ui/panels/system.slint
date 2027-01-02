@@ -1,10 +1,9 @@
 // The System panel of mimi-1.2 (index.html #sysmon, sysmon.css): CPU with its last 60 s, memory, network, disk and GPU.
 // Numbers come ready from panels/system.rs; the units and names are words.
-import { Header } from "../shared/header.slint";
+import { SectionRow } from "../shared/sections.slint";
 import { K, FocusBox } from "../shared/controls.slint";
 import { Fonts } from "../shared/fonts.slint";
 import { Reveal } from "../shared/reveal.slint";
-import { Depth } from "../shared/skin.slint";
 import { SystemWords } from "system.words.slint";
 
 export global SystemData {
@@ -29,34 +28,28 @@ export global SystemData {
     in property <float> gpu-part: -1;
 }
 
+// A flat figure: a small label over its value, the text 4px in for the focus ring.
 component Figure inherits Rectangle {
     in property <string> name;
     in property <string> value;
     in property <float> part: -1;
-    width: 140px;
-    height: 56px;
-    border-radius: 14px;
-    background: K.clay;
-    drop-shadow-offset-y: 2px;
-    drop-shadow-blur: 0px;
-    drop-shadow-color: K.lip;
+    height: 36px;
     accessible-role: text;
     accessible-label: root.name + ": " + root.value;
-    Depth { radius: 14px; }
-    FocusBox { name: root.name; radius: 14px; }
+    FocusBox { name: root.name; radius: 8px; }
     Text {
-        x: 12px; y: 8px;
-        width: parent.width - 20px; height: 14px;
+        x: 4px; y: 0;
+        width: parent.width - 8px; height: 14px;
         text: root.name;
         font-size: 11px;
-        font-weight: 700;
+        font-weight: 600;
         color: K.dim;
         overflow: elide;
         accessible-role: none;
     }
     Text {
-        x: 12px; y: 24px;
-        width: parent.width - 20px; height: 18px;
+        x: 4px; y: 14px;
+        width: parent.width - 8px; height: 18px;
         vertical-alignment: center;
         text: root.value;
         // A terabyte of memory is a long line.
@@ -67,14 +60,14 @@ component Figure inherits Rectangle {
         accessible-role: none;
     }
     if root.part >= 0: Rectangle {
-        x: 12px; y: 45px;
-        width: parent.width - 24px; height: 5px;
-        border-radius: 2.5px;
+        x: 4px; y: 33px;
+        width: 96px; height: 3px;
+        border-radius: 1.5px;
         background: K.groove;
         Rectangle {
             x: 0;
-            width: max(5px, parent.width * clamp(root.part, 0, 1));
-            border-radius: 2.5px;
+            width: max(3px, parent.width * clamp(root.part, 0, 1));
+            border-radius: 1.5px;
             background: K.jelly;
         }
     }
@@ -82,141 +75,117 @@ component Figure inherits Rectangle {
 
 export component System inherits Rectangle {
     width: 470px;
-    height: 288px;
-    Header { x: 0; y: 0; title: SystemWords.home-system; }
-    // CPU: the figure on an LED screen, and its last minute beside it.
+    height: 224px;
+    SectionRow { x: 0; y: 0; page: "system"; }
+    // CPU: the figure in dot-matrix digits, and its last minute beside it.
     Rectangle {
         opacity: Reveal.at(1);
-        x: 16px;
-        y: 56px;
-        width: 438px;
-        height: 92px;
-        border-radius: 18px;
-        background: K.clay;
-        drop-shadow-offset-y: 2px;
-        drop-shadow-blur: 0px;
-        drop-shadow-color: K.lip;
-        Depth { radius: 18px; }
-        Rectangle {
-            x: 8px;
-            y: 8px;
-            width: 112px;
-            height: 76px;
-            border-radius: 12px;
-            background: K.win;
-            accessible-role: text;
-            accessible-label: SystemWords.sys-cpu + ": " + SystemData.cpu;
-            Depth { kind: 1; radius: 12px; }
-            FocusBox { name: SystemWords.sys-cpu; radius: 12px; }
-            Text {
-                y: 8px;
-                width: parent.width; height: 44px;
-                horizontal-alignment: center;
-                vertical-alignment: center;
-                text: SystemData.cpu;
-                font-family: Fonts.led;
-                font-size: 34px;
-                font-weight: 900;
-                color: K.led;
-                accessible-role: none;
-            }
-            Text {
-                y: 54px;
-                width: parent.width; height: 16px;
-                horizontal-alignment: center;
-                text: SystemWords.sys-cpu;
-                font-size: 11px;
-                font-weight: 800;
-                color: K.led;
-                accessible-role: none;
-            }
+        x: 12px;
+        y: 64px;
+        width: 150px;
+        height: 72px;
+        accessible-role: text;
+        accessible-label: SystemWords.sys-cpu + ": " + SystemData.cpu + (SystemData.cpu == "–" ? "" : "%");
+        FocusBox { name: SystemWords.sys-cpu; radius: 8px; }
+        cpu := Text {
+            x: 4px; y: 0;
+            height: 56px;
+            vertical-alignment: center;
+            text: SystemData.cpu;
+            font-family: Fonts.led;
+            // "100%" has to fit beside the graph.
+            font-size: SystemData.cpu.character-count > 2 ? 44px : 56px;
+            font-weight: 900;
+            color: K.txt;
+            accessible-role: none;
         }
+        // The sign in the normal font: as dot digits it reads as an X.
+        if SystemData.cpu != "–": Text {
+            x: cpu.x + cpu.preferred-width + 2px;
+            y: 26px;
+            text: "%";
+            font-size: 22px;
+            font-weight: 700;
+            color: K.txt;
+            accessible-role: none;
+        }
+        Text {
+            x: 4px; y: 56px;
+            width: parent.width - 8px; height: 14px;
+            text: SystemWords.sys-cpu;
+            font-size: 11px;
+            font-weight: 600;
+            color: K.dim;
+            accessible-role: none;
+        }
+    }
+    Rectangle {
+        opacity: Reveal.at(1);
+        x: 168px;
+        y: 64px;
+        width: 286px;
+        height: 66px;
+        accessible-role: image;
+        accessible-label: SystemWords.sys-chart-aria;
+        FocusBox { name: SystemWords.sys-chart-aria; radius: 8px; }
+        // The base line.
         Rectangle {
-            x: 128px;
-            y: 8px;
-            width: 302px;
-            height: 76px;
-            border-radius: 12px;
-            background: K.win;
-            accessible-role: image;
-            accessible-label: SystemWords.sys-chart-aria;
-            Depth { kind: 1; radius: 12px; }
-            FocusBox { name: SystemWords.sys-chart-aria; radius: 12px; }
-            // 25, 50 and 75 %.
-            for at in [0.25, 0.5, 0.75]: Rectangle {
-                x: 8px;
-                y: 6px + 64px * at;
-                width: parent.width - 16px;
-                height: 1px;
-                background: K.led.with-alpha(0.16);
-            }
-            Path {
-                x: 8px;
-                y: 6px;
-                width: 286px;
-                height: 64px;
-                viewbox-width: 286;
-                viewbox-height: 64;
-                commands: SystemData.area;
-                fill: K.led.with-alpha(0.18);
-                // The same stroke as the line: both paths get one fit.
-                stroke: transparent;
-                stroke-width: 2px;
-            }
-            Path {
-                x: 8px;
-                y: 6px;
-                width: 286px;
-                height: 64px;
-                viewbox-width: 286;
-                viewbox-height: 64;
-                commands: SystemData.line;
-                stroke: K.led;
-                stroke-width: 2px;
-                fill: transparent;
-            }
+            y: 65px;
+            height: 1px;
+            background: K.txt.with-alpha(0.12);
+        }
+        Path {
+            x: 0;
+            y: 0;
+            width: 286px;
+            height: 64px;
+            viewbox-width: 286;
+            viewbox-height: 64;
+            commands: SystemData.line;
+            stroke: K.txt;
+            stroke-width: 2px;
+            fill: transparent;
         }
     }
     Rectangle {
         opacity: Reveal.at(2);
-        x: 16px;
-        y: 156px;
-        width: 438px;
-        height: 56px;
+        x: 0;
+        y: 140px;
+        width: 470px;
+        height: 36px;
         Figure {
-            x: 0;
+            x: 12px; width: 150px;
             name: SystemWords.sys-memory;
             value: SystemData.ram == "–" ? "–" : SystemData.ram + " " + SystemWords.sys-gb;
             part: SystemData.ram-part;
         }
         Figure {
-            x: 149px;
+            x: 164px; width: 144px;
             name: SystemWords.sys-down;
             value: SystemData.down == "–" ? "–" : SystemData.down + " " + (SystemData.down-mb ? SystemWords.sys-mbs : SystemWords.sys-kbs);
         }
         Figure {
-            x: 298px;
+            x: 312px; width: 146px;
             name: SystemWords.sys-up;
             value: SystemData.up == "–" ? "–" : SystemData.up + " " + (SystemData.up-mb ? SystemWords.sys-mbs : SystemWords.sys-kbs);
         }
     }
     Rectangle {
         opacity: Reveal.at(3);
-        x: 16px;
-        y: 214px + 6px;
-        width: 438px;
-        height: 56px;
+        x: 0;
+        y: 180px;
+        width: 470px;
+        height: 36px;
         if SystemData.has-disk: Figure {
-            x: 0;
+            x: 12px; width: 150px;
             name: SystemWords.sys-disk;
             value: SystemData.disk;
-            part: SystemData.disk-part;
         }
         if SystemData.has-gpu: Figure {
-            x: SystemData.has-disk ? 149px : 0px;
+            x: SystemData.has-disk ? 164px : 12px;
+            width: 144px;
             name: SystemWords.sys-gpu;
             value: SystemData.gpu;
-            part: SystemData.gpu-part;
         }
     }
 }

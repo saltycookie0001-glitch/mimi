@@ -1,6 +1,7 @@
 // The music panel: one page at a time (SpotifyData.view). The wheel over it moves the Windows volume.
 import { Act } from "../shared/act.slint";
 import { RoundKey } from "../shared/controls.slint";
+import { Sections, SectionRow } from "../shared/sections.slint";
 import { Tr } from "../shared/i18n.slint";
 import { Reveal } from "../shared/reveal.slint";
 import { SpotifyData } from "spotify-data.slint";
@@ -14,6 +15,8 @@ export component Spotify inherits Rectangle {
     width: 470px;
     height: SpotifyData.tall;
     property <int> view: SpotifyData.view;
+    // Card and Player carry the section row over them. The setup views have Back.
+    property <bool> sectioned: SpotifyData.view <= 1;
     // The focused control went with its page: keep the keys.
     changed view => { sink.focus(); }
     sink := FocusScope {
@@ -38,13 +41,18 @@ export component Spotify inherits Rectangle {
         }
         // Mimi's face is drawn under this window: a click on it pets her, not "an empty part".
         TouchArea {
-            x: 193px;
-            y: 8px;
-            width: 84px;
-            height: 40px;
+            x: root.sectioned ? 235px + Sections.face-at - self.width / 2 : 193px;
+            y: root.sectioned ? Sections.top + Sections.face-y - self.height / 2 : 8px;
+            width: root.sectioned ? 52px : 84px;
+            height: root.sectioned ? 25px : 40px;
             clicked => { Act.face-click(); }
         }
-        RoundKey {
+        if root.sectioned: SectionRow {
+            x: 0px;
+            y: 0px;
+            page: "spotify";
+        }
+        if !root.sectioned: RoundKey {
             x: 16px;
             y: 12px;
             label: Tr.common-back-menu;

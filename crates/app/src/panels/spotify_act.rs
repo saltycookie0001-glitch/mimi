@@ -122,6 +122,8 @@ pub(super) fn toggle_list(s: &mut State) {
 }
 
 pub(super) fn pick_tab(s: &mut State, tab: usize) {
+    // The key of a list opens it.
+    s.list_open = true;
     s.tab = tab;
     load_tab(s);
 }
@@ -137,7 +139,7 @@ pub(super) fn pick_row(s: &mut State, row: usize) {
     io::api(Tag::Pick(playlist, name), "PUT", path.into(), Some(body));
 }
 
-/// "Open player" of the nap card and the Spotify source chip: the same rule as the Home tile.
+/// "Open player" of the nap card and the Spotify source chip: the player with a key login, else the choice.
 pub(super) fn open_player(s: &mut State) {
     if s.connected {
         go(s, View::Player);

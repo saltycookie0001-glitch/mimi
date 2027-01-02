@@ -1,166 +1,196 @@
-// The main menu of mimi-1.2 (index.html #home, home.css): 8 tiles in 4 columns, 470 x 224 logical px. With an alarm
-// ahead: the Next alarm card, 470 x 320; the Ask tile takes the place of the Alarm tile while Offer.ask-mimi is true.
-import { Act, Offer } from "../shared/act.slint";
-import { K, RoundKey } from "../shared/controls.slint";
-import { Fonts } from "../shared/fonts.slint";
-import { Tr } from "../shared/i18n.slint";
-import { Notice } from "../shared/header.slint";
+// More (the page "home"): what has no icon in the section row, as flat items. The next alarm, Meeting and Convert;
+// Kiln, System, Colour and Settings. 470 x 156 logical px, 184 with the foot line (weather, music of today).
+import { Act } from "../shared/act.slint";
+import { K, FocusBox, Trace } from "../shared/controls.slint";
 import { Icon, Icons } from "../shared/icons.slint";
-import { Tile } from "../shared/tile.slint";
 import { Reveal } from "../shared/reveal.slint";
-import { Depth } from "../shared/skin.slint";
+import { SectionRow } from "../shared/sections.slint";
 import { HomeWords } from "home.words.slint";
 import { Led } from "alarm-parts.slint";
-import { Trace, FocusBox } from "../shared/controls.slint";
 
 export global HomeData {
     in property <bool> has-weather;
     in property <int> temp;
     in property <int> sky;
-    in property <int> open-tasks;
-    in property <int> done-tasks;
-    /// "3 things", "" for an empty shelf.
-    in property <string> shelf-sub;
-    /// The Kiln tile: "2 of 8", or the time left of a running focus round.
-    in property <string> kiln-sub;
-    in property <bool> round;
     in property <bool> has-next;
     in property <string> next-name;
     in property <string> next-when;
+    in property <string> next-day;
     in property <string> next-led;
-    in property <bool> next-days;
-    // A media session is there: the Music tile joins (mimi-1.2 menu.ts), and nine tiles stand in three columns.
-    in property <bool> has-music;
-    in property <bool> music-playing;
-    // Nothing plays but there was music today: the tile stays and says how long (mimi-1.2 daily.tile).
-    in property <bool> has-media;
-    in property <int> listened; // minutes
-    in property <bool> spotify-connected;
+    in property <int> listened; // minutes of music today
     /// The name of the picker key: the tip and the last colours.
     in property <string> pick-label;
-    /// The mark on the gear: 0 none, 1 an update waits, 2 one runs, 3 it failed; its name then.
+    /// The mark on Settings: 0 none, 1 an update waits, 2 one runs, 3 it failed; its name then.
     in property <int> update-mark;
     in property <string> update-name;
-    /// Seconds left of the running focus round.
-    in property <int> focus-secs;
-    callback focus-start();
-    callback focus-stop();
     callback pick();
-    callback music();
     callback tick();
 }
 
+// An item on the body: nothing behind it until the pointer or the keys are there.
+component Item inherits Rectangle {
+    in property <string> label;
+    in property <string> description;
+    callback clicked();
+    height: 36px;
+    border-radius: 10px;
+    background: touch.pressed ? K.raised : touch.has-hover ? K.hover : transparent;
+    function fire() {
+        Trace.clicked(root.label);
+        root.clicked();
+    }
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-description: root.description;
+    accessible-action-default => { root.fire(); }
+    FocusBox {
+        name: root.label;
+        radius: 10px;
+        activate => { root.fire(); }
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.fire(); }
+        pointer-event(e) => { Trace.pointer(root.label, e.kind); }
+    }
+    @children
+}
+
+// An icon and a name; a column is 110 px wide.
+component Entry inherits Item {
+    in property <string> text: root.label;
+    in property <string> icon;
+    width: 110px;
+    Icon {
+        x: 8px;
+        y: 10px;
+        width: 16px;
+        height: 16px;
+        commands: root.icon;
+        stroke-width: 1.5px;
+    }
+    Text {
+        x: 31px;
+        width: parent.width - self.x - 2px;
+        height: 100%;
+        vertical-alignment: center;
+        text: root.text;
+        font-size: 13px;
+        font-weight: 700;
+        color: K.txt;
+        overflow: elide;
+        accessible-role: none;
+    }
+}
+
 export component Home inherits Rectangle {
+    property <bool> foot: HomeData.has-weather || HomeData.listened > 0;
     width: 470px;
-    height: HomeData.has-music ? (HomeData.has-next ? 376px : 280px) : HomeData.has-next ? 320px : 224px;
-    // The first row of tiles sits under the card.
-    property <length> first: HomeData.has-next ? 152px : 56px;
-    // With Ask on and an alarm ahead, Ask is the last tile of the first eight and the Alarm tile is gone.
-    property <bool> asks: Offer.ask-mimi && HomeData.has-next;
-    // Tile places: 4 columns, or 3 with the Music tile in the first place.
-    property <int> columns: HomeData.has-music ? 3 : 4;
-    property <int> skip: HomeData.has-music ? 1 : 0;
-    property <length> wide: HomeData.has-music ? 140.67px : 103.5px;
-    property <length> high: HomeData.has-music ? 64px : 72px;
-    pure function tile-x(i: int) -> length { return 16px + mod(i, root.columns) * (root.wide + 8px); }
-    pure function tile-y(i: int) -> length { return root.first + floor(i / root.columns) * (root.high + 8px); }
-    // A key opens the panel of its name; without a line in panels.list it says that it is not there yet.
-    function go(name: string) {
-        if !Act.open(name) {
-            greeting.say(Tr.not-ported);
-        }
-    }
-    greeting := Notice {
-        opacity: Reveal.at(0);
-        x: 16px;
-        y: 12px;
-        text: HomeWords.home-what-shall-we-do;
-    }
-    // Weather glance, right of the face; hidden without a saved place or data.
-    if HomeData.has-weather: Rectangle {
+    height: root.foot ? 184px : 156px;
+    SectionRow { x: 0; y: 0; page: "home"; }
+
+    if HomeData.has-next: Item {
         opacity: Reveal.at(1);
-        // The stop key of a running round needs room.
-        x: (HomeData.round ? 336px : 352px) - self.width;
-        y: 14px;
-        width: degrees.preferred-width + 38px;
-        height: 28px;
-        border-radius: 14px;
-        background: K.clay;
-        drop-shadow-offset-y: 2px;
-        drop-shadow-blur: 0px;
-        drop-shadow-color: K.lip;
-        Depth { radius: 14px; }
-        Icon {
+        x: 10px;
+        y: 56px;
+        width: 228px;
+        height: 40px;
+        label: HomeWords.alarm-next + ": " + HomeData.next-name + ", " + HomeData.next-when;
+        clicked => { Act.open("alarm"); }
+        led := Led {
             x: 8px;
-            y: 6px;
-            width: 16px;
-            height: 16px;
-            commands: Icons.sky[HomeData.sky];
-            stroke-width: 1.4px;
-            stroke: K.am;
+            y: 4px;
+            width: 86px;
+            height: 32px;
+            font-size: 24px;
+            well: transparent;
+            text: HomeData.next-led;
         }
-        degrees := Text {
-            x: 28px;
-            height: 100%;
-            vertical-alignment: center;
-            text: HomeData.temp + "°";
+        Text {
+            x: 102px; y: 4px;
+            width: parent.width - self.x - 4px; height: 16px;
+            text: HomeData.next-name;
             font-size: 13px;
             font-weight: 700;
             color: K.txt;
+            overflow: elide;
+            accessible-role: none;
+        }
+        Text {
+            x: 102px; y: 21px;
+            width: parent.width - self.x - 4px; height: 15px;
+            text: HomeData.next-day;
+            font-size: 11px;
+            font-weight: 600;
+            color: K.dim;
+            overflow: elide;
+            accessible-role: none;
         }
     }
-    RoundKey {
+    if !HomeData.has-next: Entry {
         opacity: Reveal.at(1);
-        x: HomeData.round ? 342px : 358px;
-        y: 14px;
-        size: 28px;
-        label: HomeWords.home-focus-timer-aria;
-        on: HomeData.round;
-        icon: "M 4.5 13.5 a 7.5 7.5 0 1 0 15 0 a 7.5 7.5 0 1 0 -15 0 M 12 9.5 v 4 l 2.5 1.5 M 9.5 2.5 h 5";
-        // mimi-1.2 focus.ts: it starts a round at once; during one it says how long is left.
-        property <string> left: HomeData.focus-secs >= 60
-            ? HomeWords.focus-left-m-pre + ceil(HomeData.focus-secs / 60) + HomeWords.focus-left-m-post
-            : HomeWords.focus-left-s-pre + HomeData.focus-secs + HomeWords.focus-left-s-post;
-        clicked => {
-            if HomeData.round {
-                greeting.say(HomeWords.focus-time-left + " " + self.left);
-            } else {
-                HomeData.focus-start();
-            }
-        }
+        x: 10px;
+        y: 58px;
+        width: 228px;
+        label: HomeWords.home-add-alarm;
+        icon: "M 4 13 a 8 8 0 1 0 16 0 a 8 8 0 1 0 -16 0 M 12 9 v 4 l 2.5 2 M 5 3 L 2 6 M 19 3 l 3 3";
+        clicked => { Act.open("alarm"); }
     }
-    if HomeData.round: RoundKey {
-        opacity: Reveal.at(1);
-        x: 371px;
-        y: 18px;
-        size: 20px;
-        label: HomeWords.home-stop-focus-aria;
-        icon: "M 6 6 L 18 18 M 18 6 L 6 18";
-        clicked => { HomeData.focus-stop(); }
-    }
-    RoundKey {
+    Entry {
         opacity: Reveal.at(2);
-        x: 392px;
-        y: 14px;
-        size: 28px;
+        x: 242px;
+        y: 58px;
+        label: HomeWords.home-meeting;
+        icon: "M 6 4 h 12 a 3 3 0 0 1 3 3 v 11 a 3 3 0 0 1 -3 3 H 6 a 3 3 0 0 1 -3 -3 V 7 a 3 3 0 0 1 3 -3 Z M 8 2 v 4 M 16 2 v 4 M 3 10 h 18 M 8 15 h 4";
+        clicked => { Act.open("meeting"); }
+    }
+    Entry {
+        opacity: Reveal.at(2);
+        x: 352px;
+        y: 58px;
+        label: HomeWords.home-convert;
+        icon: "M 4 8 h 13 l -3 -3 M 20 16 H 7 l 3 3";
+        clicked => { Act.open("convert"); }
+    }
+    Entry {
+        opacity: Reveal.at(3);
+        x: 10px;
+        y: 102px;
+        label: HomeWords.grow-title;
+        icon: "M 3 20 v -8 a 9 9 0 0 1 18 0 v 8 Z M 8.5 20 v -5 a 3.5 3.5 0 0 1 7 0 v 5 M 16 3.5 v 3";
+        clicked => { Act.open("kiln"); }
+    }
+    Entry {
+        opacity: Reveal.at(3);
+        x: 122px;
+        y: 102px;
+        label: HomeWords.home-system;
+        icon: "M 3 12 h 4 l 3 -7 l 4 14 l 3 -7 h 4";
+        clicked => { Act.open("system"); }
+    }
+    Entry {
+        opacity: Reveal.at(3);
+        x: 242px;
+        y: 102px;
         label: HomeData.pick-label != "" ? HomeData.pick-label : HomeWords.home-pick-colour-aria;
+        text: HomeWords.home-colour;
         icon: "M 2 22 L 3 21 H 6 L 15 12 M 3 21 V 18 L 12 9 M 15 6 L 18.4 2.6 A 2.1 2.1 0 1 1 21.4 5.6 L 18 9 L 18.4 9.4 A 2.1 2.1 0 1 1 15.4 12.4 L 11.6 8.6 A 2.1 2.1 0 1 1 14.6 5.6 Z";
         clicked => { HomeData.pick(); }
     }
-    RoundKey {
-        opacity: Reveal.at(2);
-        x: 426px;
-        y: 14px;
-        size: 28px;
+    Entry {
+        opacity: Reveal.at(3);
+        x: 352px;
+        y: 102px;
         label: HomeData.update-mark > 0 ? HomeData.update-name : HomeWords.common-settings;
+        text: HomeWords.common-settings;
         icon: "M 9 12 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 M 19.4 15 a 1.7 1.7 0 0 0 0.3 1.8 l 0.1 0.1 a 2 2 0 1 1 -2.8 2.8 l -0.1 -0.1 a 1.7 1.7 0 0 0 -1.8 -0.3 a 1.7 1.7 0 0 0 -1 1.5 V 21 a 2 2 0 1 1 -4 0 v -0.1 a 1.7 1.7 0 0 0 -1.1 -1.5 a 1.7 1.7 0 0 0 -1.8 0.3 l -0.1 0.1 a 2 2 0 1 1 -2.8 -2.8 l 0.1 -0.1 a 1.7 1.7 0 0 0 0.3 -1.8 a 1.7 1.7 0 0 0 -1.5 -1 H 3 a 2 2 0 1 1 0 -4 h 0.1 a 1.7 1.7 0 0 0 1.5 -1.1 a 1.7 1.7 0 0 0 -0.3 -1.8 l -0.1 -0.1 a 2 2 0 1 1 2.8 -2.8 l 0.1 0.1 a 1.7 1.7 0 0 0 1.8 0.3 H 9 a 1.7 1.7 0 0 0 1 -1.5 V 3 a 2 2 0 1 1 4 0 v 0.1 a 1.7 1.7 0 0 0 1 1.5 a 1.7 1.7 0 0 0 1.8 -0.3 l 0.1 -0.1 a 2 2 0 1 1 2.8 2.8 l -0.1 0.1 a 1.7 1.7 0 0 0 -0.3 1.8 V 9 a 1.7 1.7 0 0 0 1.5 1 H 21 a 2 2 0 1 1 0 4 h -0.1 a 1.7 1.7 0 0 0 -1.5 1 Z";
         clicked => { Act.open("settings"); }
     }
     // mimi-1.2: a dot for an update that waits, a ring while it runs, "!" after a failure.
     if HomeData.update-mark > 0: Rectangle {
-        opacity: Reveal.at(2);
-        x: 446px;
-        y: 10px;
+        opacity: Reveal.at(3);
+        x: 370px;
+        y: 106px;
         width: 12px;
         height: 12px;
         border-radius: 6px;
@@ -180,206 +210,43 @@ export component Home inherits Rectangle {
         }
     }
 
-    if HomeData.has-music: Tile {
-        x: root.tile-x(0); y: root.tile-y(0);
-        width: root.wide; height: root.high; compact: true;
-        order: 1;
-        title: HomeWords.home-music;
+    if HomeData.has-weather: Icon {
+        opacity: Reveal.at(4);
+        x: 18px;
+        y: 153px;
+        width: 14px;
+        height: 14px;
+        commands: Icons.sky[HomeData.sky];
+        stroke: K.dim;
+    }
+    if HomeData.has-weather: Text {
+        opacity: Reveal.at(4);
+        x: 37px;
+        y: 152px;
+        height: 16px;
+        vertical-alignment: center;
+        text: HomeData.temp + "°";
+        font-size: 11px;
+        font-weight: 700;
+        color: K.dim;
+    }
+    if HomeData.listened > 0: Text {
+        opacity: Reveal.at(4);
         property <string> mins: mod(HomeData.listened, 60) + HomeWords.dur-min;
         property <string> time: HomeData.listened < 60 ? self.mins
             : floor(HomeData.listened / 60) + HomeWords.dur-h + (mod(HomeData.listened, 60) == 0 ? "" : " " + self.mins);
-        sub: !HomeData.has-media ? HomeWords.daily-tile + self.time
-            : HomeData.music-playing ? HomeWords.home-now-playing : HomeWords.home-paused;
-        tint: K.am;
-        lamp: HomeData.has-media;
-        icon: "M 9 18 V 5 l 11 -2 v 13 M 3 18 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0 M 14 16 a 3 3 0 1 0 6 0 a 3 3 0 1 0 -6 0";
-        clicked => {
-            HomeData.music();
-            root.go("spotify");
-        }
-    }
-    Tile {
-        x: root.tile-x(root.skip + 0); y: root.tile-y(root.skip + 0);
-        width: root.wide; height: root.high; compact: HomeData.has-music;
-        order: 1;
-        title: HomeWords.home-spotify;
-        sub: HomeData.spotify-connected ? HomeWords.home-your-player : HomeWords.home-connect;
-        lamp: true;
-        icon: "";
-        clicked => { root.go("spotify"); }
-        // The Spotify logo keeps its own colours.
-        Rectangle {
-            x: 19px; y: HomeData.has-music ? 10px : 13px; width: HomeData.has-music ? 12px : 14px; height: self.width; border-radius: self.width / 2;
-            background: K.spotify;
-            Path {
-                viewbox-width: 24; viewbox-height: 24;
-                commands: "M 5 8.5 C 9.5 7.2 14.5 7.6 19 10 M 6 12.5 C 10 11.5 13.8 11.9 17.5 14 M 7 16.5 C 10 15.7 13 16 16 17.5";
-                stroke: K.spotify-ink;
-                stroke-width: 1.3px;
-                fill: transparent;
-            }
-        }
-    }
-    Tile {
-        x: root.tile-x(root.skip + 1); y: root.tile-y(root.skip + 1);
-        width: root.wide; height: root.high; compact: HomeData.has-music;
-        order: 2;
-        title: HomeWords.home-convert;
-        sub: HomeWords.home-any-file;
-        icon: "M 4 8 h 13 l -3 -3 M 20 16 H 7 l 3 3";
-        clicked => { root.go("convert"); }
-    }
-    if !root.asks: Tile {
-        x: root.tile-x(root.skip + 2); y: root.tile-y(root.skip + 2);
-        width: root.wide; height: root.high; compact: HomeData.has-music;
-        order: 3;
-        title: HomeWords.home-alarm;
-        sub: HomeWords.home-add-alarm;
-        tint: K.am;
-        lamp: true;
-        icon: "M 4 13 a 8 8 0 1 0 16 0 a 8 8 0 1 0 -16 0 M 12 9 v 4 l 2.5 2 M 5 3 L 2 6 M 19 3 l 3 3";
-        clicked => { root.go("alarm"); }
-    }
-    Tile {
-        x: root.tile-x(root.skip + (root.asks ? 2 : 3)); y: root.tile-y(root.skip + (root.asks ? 2 : 3));
-        width: root.wide; height: root.high; compact: HomeData.has-music;
-        order: 4;
-        title: HomeWords.home-meeting;
-        sub: HomeWords.home-meeting-sub;
-        icon: "M 6 4 h 12 a 3 3 0 0 1 3 3 v 11 a 3 3 0 0 1 -3 3 H 6 a 3 3 0 0 1 -3 -3 V 7 a 3 3 0 0 1 3 -3 Z M 8 2 v 4 M 16 2 v 4 M 3 10 h 18 M 8 15 h 4";
-        clicked => { root.go("meeting"); }
-    }
-    if root.asks: Tile {
-        x: root.tile-x(root.skip + 3); y: root.tile-y(root.skip + 3);
-        width: root.wide; height: root.high; compact: HomeData.has-music;
-        order: 5;
-        title: HomeWords.home-ask;
-        sub: HomeWords.home-anything;
-        icon: "M 21 12 a 8 8 0 0 1 -11.6 7.1 L 4 20 l 1 -4.6 A 8 8 0 1 1 21 12 Z";
-        clicked => { root.go("ask"); }
-    }
-    if HomeData.has-next: Rectangle {
-        opacity: Reveal.at(1);
-        x: 16px;
-        y: 56px;
-        width: 438px;
-        height: 88px;
-        border-radius: 16px;
-        background: card-touch.pressed ? K.tile-press : card-touch.has-hover ? K.tile-hover : K.clay;
-        drop-shadow-offset-y: card-touch.pressed ? 0px : 2px;
-        drop-shadow-blur: 0px;
-        drop-shadow-color: K.lip;
-        accessible-role: button;
-        accessible-label: HomeWords.alarm-next + ": " + HomeData.next-name + ", " + HomeData.next-when;
-        accessible-action-default => { self.fire(); }
-        function fire() {
-            Trace.clicked("next alarm card");
-            root.go("alarm");
-        }
-        Depth { kind: card-touch.pressed ? 1 : 0; radius: 16px; }
-        FocusBox {
-            name: HomeWords.alarm-next;
-            radius: 16px;
-            activate => { parent.fire(); }
-        }
-        Text {
-            x: 16px; y: 11px;
-            width: 260px; height: 16px;
-            text: HomeWords.alarm-next;
-            font-size: 11px;
-            font-weight: 700;
-            color: K.dim;
-            overflow: elide;
-            accessible-role: none;
-        }
-        Text {
-            x: 16px; y: 29px;
-            width: 270px; height: 30px;
-            vertical-alignment: center;
-            text: HomeData.next-name;
-            font-family: Fonts.serif;
-            font-size: 22px;
-            font-weight: 800;
-            color: K.txt;
-            overflow: elide;
-            accessible-role: none;
-        }
-        Text {
-            x: 16px; y: 62px;
-            width: 270px; height: 16px;
-            text: HomeData.next-when;
-            font-size: 12px;
-            font-weight: 600;
-            color: K.dim;
-            overflow: elide;
-            accessible-role: none;
-        }
-        Led {
-            x: 298px; y: 10px;
-            width: 128px; height: 48px;
-            font-size: 36px;
-            text: HomeData.next-led;
-        }
-        Text {
-            x: 292px; y: 63px;
-            width: 140px; height: 16px;
-            horizontal-alignment: center;
-            text: HomeData.next-days ? HomeWords.home-d-left : HomeWords.home-hm-left;
-            font-size: 11px;
-            font-weight: 600;
-            color: K.dim;
-            overflow: elide;
-            accessible-role: none;
-        }
-        card-touch := TouchArea {
-            mouse-cursor: pointer;
-            clicked => { parent.fire(); }
-            pointer-event(e) => { Trace.pointer("next alarm card", e.kind); }
-        }
+        x: HomeData.has-weather ? 80px : 18px;
+        y: 152px;
+        height: 16px;
+        vertical-alignment: center;
+        text: HomeWords.daily-tile + self.time;
+        font-size: 11px;
+        font-weight: 600;
+        color: K.dim;
     }
     Timer {
-        interval: HomeData.round ? 1s : 20s;
-        running: HomeData.has-next || HomeData.round;
+        interval: 20s;
+        running: HomeData.has-next;
         triggered => { HomeData.tick(); }
-    }
-    Tile {
-        x: root.tile-x(root.skip + 4); y: root.tile-y(root.skip + 4);
-        width: root.wide; height: root.high; compact: HomeData.has-music;
-        order: 2;
-        title: HomeWords.today-title;
-        sub: HomeData.open-tasks > 0 ? HomeWords.today-left-pre + HomeData.open-tasks + HomeWords.today-left-post
-            : HomeData.done-tasks > 0 ? HomeWords.today-sub-done : HomeWords.today-sub-none;
-        icon: "M 8 6 h 12 M 8 12 h 12 M 8 18 h 12 M 3.6 6 h 0.8 M 3.6 12 h 0.8 M 3.6 18 h 0.8";
-        clicked => { root.go("today"); }
-    }
-    Tile {
-        x: root.tile-x(root.skip + 5); y: root.tile-y(root.skip + 5);
-        width: root.wide; height: root.high; compact: HomeData.has-music;
-        order: 3;
-        title: HomeWords.home-shelf;
-        sub: HomeData.shelf-sub != "" ? HomeData.shelf-sub : HomeWords.home-empty;
-        drop-slot: true;
-        icon: "M 6 3 h 12 a 3 3 0 0 1 3 3 v 8 a 3 3 0 0 1 -3 3 H 6 a 3 3 0 0 1 -3 -3 V 6 a 3 3 0 0 1 3 -3 Z M 7.5 8.5 a 1.5 1.5 0 1 0 3 0 a 1.5 1.5 0 1 0 -3 0 M 4 15 l 5 -4 l 4 3 l 3 -2 l 4 3 M 3 21 h 18";
-        clicked => { root.go("shelf"); }
-    }
-    Tile {
-        x: root.tile-x(root.skip + 6); y: root.tile-y(root.skip + 6);
-        width: root.wide; height: root.high; compact: HomeData.has-music;
-        order: 4;
-        title: HomeWords.grow-title;
-        sub: HomeData.kiln-sub;
-        lamp: HomeData.round;
-        tint: HomeData.round ? K.am : K.txt;
-        icon: "M 3 20 v -8 a 9 9 0 0 1 18 0 v 8 Z M 8.5 20 v -5 a 3.5 3.5 0 0 1 7 0 v 5 M 16 3.5 v 3";
-        clicked => { root.go("kiln"); }
-    }
-    Tile {
-        x: root.tile-x(root.skip + 7); y: root.tile-y(root.skip + 7);
-        width: root.wide; height: root.high; compact: HomeData.has-music;
-        order: 5;
-        title: HomeWords.home-system;
-        sub: HomeWords.home-system-sub;
-        icon: "M 3 12 h 4 l 3 -7 l 4 14 l 3 -7 h 4";
-        clicked => { root.go("system"); }
     }
 }

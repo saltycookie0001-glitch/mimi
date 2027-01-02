@@ -47,8 +47,10 @@ export component TodayAll inherits Rectangle {
     property <int> left-at: -1;
     property <bool> typing: Nav.in-field;
     changed typing => {
-        if !root.typing {
+        // Noted on the way in: on the way out the control that Tab went to has counted already.
+        if root.typing {
             root.left-at = Nav.moved;
+        } else {
             take.running = true;
         }
     }
@@ -226,7 +228,7 @@ export component TodayAll inherits Rectangle {
             width: more.preferred-width + 20px;
             height: 20px;
             border-radius: 10px;
-            background: K.raised;
+            background: K.solid-raised;
             opacity: Reveal.at(3);
             more := Text {
                 width: 100%;

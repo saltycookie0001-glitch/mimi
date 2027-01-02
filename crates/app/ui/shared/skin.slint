@@ -1,9 +1,9 @@
-// The depth of a face, as an image from the app (src/skin.rs), made once for its size. Lay one over a flat colour:
-// Depth { radius: parent.border-radius; } for a raised face, kind: 1 for a sunk one, 2 for an amber key, 3 the lamp.
+// The glow of a lamp, as an image from the app (src/skin.rs), made once for its size: Depth { kind: 3; }. The other
+// kinds of mimi-1.2 (raised, sunk, amber key) draw nothing: the panels are flat.
 export global Skin {
     /// Counts the colour and scale changes: the faces are made again.
     in property <int> generation;
-    pure callback face(int, length, length, length, int) -> image;
+    pure callback lamp(length, length, int) -> image;
 }
 
 export component Depth inherits Image {
@@ -14,7 +14,7 @@ export component Depth inherits Image {
     y: 0;
     width: 100%;
     height: 100%;
-    source: self.width > 0 && self.height > 0 ? Skin.face(root.kind, self.width, self.height, root.radius, Skin.generation) : self.source-none;
+    source: root.kind == 3 && self.width > 0 && self.height > 0 ? Skin.lamp(self.width, self.height, Skin.generation) : self.source-none;
     accessible-role: none;
     property <image> source-none;
 }

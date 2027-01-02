@@ -23,6 +23,8 @@ pub enum Ev {
     Quit,
     /// One composed frame passed (the frame clock).
     Tick,
+    /// The level bars take their next step (20 a second while a song shows).
+    Level,
     /// The panel window is on screen with its first frame.
     PanelDrawn,
     Back,
@@ -42,6 +44,10 @@ pub enum Ev {
     Untuck,
     /// The cursor came onto the tucked line or left it.
     Hover(bool),
+    /// The pointer has rested on closed Mimi.
+    HoverRest,
+    /// The pointer has been off a panel that came by hover.
+    HoverAway,
     /// Esc in the panel; true: a text field has the focus.
     Esc(bool),
     EmptyClick,

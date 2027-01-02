@@ -1,3 +1,6 @@
+use super::super::State;
+use super::super::act::open_player;
+use super::super::load::{go, on_media, on_status, show};
 use super::*;
 use serde_json::json;
 
@@ -5,15 +8,71 @@ fn m(app: &str, playing: bool, title: &str) -> Media {
     Media { title: title.into(), artist: "A".into(), app: app.into(), playing, ..Media::default() }
 }
 
+// The titles are empty in the tests that turn pages: a page with a titled song asks the network for its lyrics.
+fn panel(view: View, connected: bool, media: Option<Media>) -> State {
+    State { shown: true, view, connected, media, ..State::default() }
+}
+
+/// The page that an opening shows.
+fn opened(connected: bool, media: Option<Media>) -> View {
+    let mut s = panel(View::Choice, connected, media);
+    show(&mut s);
+    s.view
+}
+
+fn song(artist: &str, playing: bool) -> Option<Media> {
+    Some(Media { artist: artist.into(), app: "msedge.exe".into(), playing, ..Media::default() })
+}
+
 #[test]
-fn the_tile_picks_the_player_the_card_or_the_choice() {
-    for media in [None, Some(m("Spotify.exe", true, "s")), Some(m("msedge.exe", true, "s"))] {
-        assert_eq!(tile_target(true, media.as_ref()), View::Player);
+fn the_panel_opens_on_the_card_or_with_a_key_on_the_player() {
+    for app in [None, Some("msedge.exe"), Some("spotifast.exe"), Some("Spotify.exe")] {
+        for playing in [false, true] {
+            let media = app.map(|app| m(app, playing, ""));
+            assert_eq!(opened(false, media.clone()), View::Card, "{app:?} {playing}");
+            assert_eq!(opened(true, media), View::Player, "{app:?} {playing}");
+        }
     }
-    assert_eq!(tile_target(false, None), View::Choice);
-    assert_eq!(tile_target(false, Some(&m("msedge.exe", true, "s"))), View::Choice);
-    assert_eq!(tile_target(false, Some(&m("Spotify.exe", false, "s"))), View::Choice);
-    assert_eq!(tile_target(false, Some(&m("Spotify.exe", true, "s"))), View::Card);
+}
+
+#[test]
+fn a_song_that_starts_leaves_the_choice_and_the_wait() {
+    for view in [View::Choice, View::Wait, View::Steps] {
+        let after = if view == View::Steps { View::Steps } else { View::Card };
+        for before in [None, song("a", false)] {
+            let mut s = panel(View::Card, false, before);
+            go(&mut s, view);
+            s.base = s.media.clone();
+            on_media(&mut s, song("a", true));
+            assert_eq!(s.view, after, "{view:?}");
+        }
+    }
+}
+
+#[test]
+fn the_choice_asked_for_over_a_playing_song_stays_until_another_song() {
+    let mut s = panel(View::Card, false, song("a", true));
+    open_player(&mut s);
+    on_media(&mut s, song("a", true));
+    assert_eq!(s.view, View::Choice);
+    on_media(&mut s, song("b", true));
+    assert_eq!(s.view, View::Card);
+
+    // Paused and started again is a start.
+    open_player(&mut s);
+    on_media(&mut s, song("b", false));
+    assert_eq!(s.view, View::Choice);
+    on_media(&mut s, song("b", true));
+    assert_eq!(s.view, View::Card);
+}
+
+#[test]
+fn a_disconnect_leaves_the_player_for_the_card() {
+    for media in [None, song("a", true)] {
+        let mut s = panel(View::Player, true, media);
+        on_status(&mut s, false);
+        assert_eq!(s.view, View::Card);
+    }
 }
 
 #[test]
@@ -44,6 +103,9 @@ fn the_source_chip_names_the_player() {
     assert_eq!(source("MSEdge"), Source::Browser);
     assert_eq!(source("vlc.EXE"), Source::Other("vlc".into()));
     assert_eq!(source(""), Source::Unknown);
+    for app in ["spotifast.exe", "SpotiFast"] {
+        assert_eq!(source(app), Source::Other("Spotifast".into()));
+    }
 }
 
 #[test]

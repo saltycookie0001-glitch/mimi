@@ -1,9 +1,10 @@
 //! Direct2D geometries, in logical px. The body is built for its size with (0, 0) at its top left;
-//! the face plate is relative to a 132 px wide body, so it is placed with a transform.
+//! the face plate is built 62 x 30 around (66, 20), and a transform places it.
 
 pub mod brushes;
 
 use super::maths::shadow_rings;
+use crate::motion::{CLOSED, TUCKED_HOVER};
 use windows::Win32::Graphics::Direct2D::Common::*;
 use windows::Win32::Graphics::Direct2D::*;
 use windows::core::{Interface, Result};
@@ -35,6 +36,7 @@ fn rings((x, y, w, h, r): (f32, f32, f32, f32, f32), alpha: f64, blur: f64) -> R
 
 pub struct Body {
     pub size: (f32, f32, f32),
+    /// With its shoulders; the other shapes keep to the body.
     pub body: ID2D1PathGeometry,
     pub drop: ID2D1PathGeometry,
     pub lip: ID2D1PathGeometry,
@@ -47,12 +49,17 @@ pub struct Body {
 impl Body {
     /// `shade` is the alpha of the soft shadow.
     pub fn new(factory: &ID2D1Factory, (w, h, r): (f32, f32, f32), shade: f64) -> Result<Self> {
-        let body = tab(factory, 0.0, 0.0, w, h, r)?;
+        let s = shoulder(h, r);
+        let body = tab(factory, 0.0, 0.0, w, h, r, s)?;
+        let plain = tab(factory, 0.0, 0.0, w, h, r, 0.0)?;
+        // The rims start under the shoulders: no line between a shoulder and the body.
+        let side = tab(factory, 0.0, s, w, h - s, r, 0.0)?;
         // CSS inset shadow without blur: the shape minus a shifted copy of itself.
-        let inset = |dx, dy| minus(factory, &body, dx, dy);
         // The top is far above the canvas.
         let shadow = rings((0.0, 4.0 - h, w, 2.0 * h, r), shade, 6.0);
-        Ok(Self { size: (w, h, r), drop: tab(factory, 0.0, 3.0, w, h, r)?, lip: inset(0.0, -3.0)?, rim_left: inset(1.0, 0.0)?, rim_right: inset(-1.0, 0.0)?, shadow, body })
+        let drop = tab(factory, 0.0, 3.0, w, h, r, 0.0)?;
+        let (lip, rim_left, rim_right) = (minus(factory, &plain, 0.0, -3.0)?, minus(factory, &side, 1.0, 0.0)?, minus(factory, &side, -1.0, 0.0)?);
+        Ok(Self { size: (w, h, r), drop, lip, rim_left, rim_right, shadow, body })
     }
 }
 
@@ -101,19 +108,39 @@ fn quarter(sink: &ID2D1GeometrySink, to: Vector2, r: f32) {
     unsafe { sink.AddArc(&arc) };
 }
 
-/// A rectangle with only the bottom corners round.
-fn tab(factory: &ID2D1Factory, x: f32, y: f32, w: f32, h: f32, r: f32) -> Result<ID2D1PathGeometry> {
+/// The radius of the concave corners where the body meets the top edge: none on the tucked line.
+pub fn shoulder(h: f32, r: f32) -> f32 {
+    let on = ((h - TUCKED_HOVER.h) / (CLOSED.h - 4.0 - TUCKED_HOVER.h)).clamp(0.0, 1.0);
+    (6.0 * on).min(h - r.clamp(0.0, h))
+}
+
+/// A rectangle with only the bottom corners round; `s` > 0 adds a concave corner outside it at each top corner.
+fn tab(factory: &ID2D1Factory, x: f32, y: f32, w: f32, h: f32, r: f32, s: f32) -> Result<ID2D1PathGeometry> {
     let (right, bottom, r) = (x + w, y + h, r.clamp(0.0, h));
-    build(factory, |s| {
+    build(factory, |sink| {
+        // A quarter the other way round: the corner is cut out.
+        let hollow = |to| {
+            let arc =
+                D2D1_ARC_SEGMENT { point: to, size: D2D_SIZE_F { width: s, height: s }, rotationAngle: 0.0, sweepDirection: D2D1_SWEEP_DIRECTION_COUNTER_CLOCKWISE, arcSize: D2D1_ARC_SIZE_SMALL };
+            // SAFETY: the sink is inside a figure.
+            unsafe { sink.AddArc(&arc) };
+        };
         // SAFETY: one closed figure.
         unsafe {
-            s.BeginFigure(pt(x, y), D2D1_FIGURE_BEGIN_FILLED);
-            s.AddLine(pt(right, y));
-            s.AddLine(pt(right, bottom - r));
-            quarter(s, pt(right - r, bottom), r);
-            s.AddLine(pt(x + r, bottom));
-            quarter(s, pt(x, bottom - r), r);
-            s.EndFigure(D2D1_FIGURE_END_CLOSED);
+            sink.BeginFigure(pt(x - s, y), D2D1_FIGURE_BEGIN_FILLED);
+            sink.AddLine(pt(right + s, y));
+            if s > 0.0 {
+                hollow(pt(right, y + s));
+            }
+            sink.AddLine(pt(right, bottom - r));
+            quarter(sink, pt(right - r, bottom), r);
+            sink.AddLine(pt(x + r, bottom));
+            quarter(sink, pt(x, bottom - r), r);
+            if s > 0.0 {
+                sink.AddLine(pt(x, y + s));
+                hollow(pt(x - s, y));
+            }
+            sink.EndFigure(D2D1_FIGURE_END_CLOSED);
         }
         Ok(())
     })

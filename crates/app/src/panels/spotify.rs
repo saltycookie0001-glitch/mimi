@@ -1,4 +1,4 @@
-//! The music panel that Home opens as "spotify": the music card (Windows media session), the Spotify player, the
+//! The music panel, "spotify": the music card (Windows media session), the Spotify player, the
 //! choice and the key setup (mimi-1.2: #card, #spot, #sp-setup). State lives here; spotify_fill.rs puts it into the
 //! window; spotify_io.rs is the only door to the outside; spotify_state.rs has the rules.
 
@@ -80,7 +80,7 @@ struct State {
     connected: bool,
     media: Option<Media>,
     media_at: Option<Instant>,
-    /// The media session that the wait started from.
+    /// The media session that the choice or the wait started from.
     base: Option<Media>,
     /// Mimi was closed while waiting: until when a player may still open it.
     waiting_closed: Option<Instant>,
@@ -94,6 +94,8 @@ struct State {
     web_from: View,
     extras: Extras,
     list_open: bool,
+    /// Esc closed the list: the next fill drops the focus.
+    unfocus: bool,
     tab: usize,
     items: Vec<Item>,
     loading: bool,
@@ -236,6 +238,12 @@ pub fn tray_toggle() {
 
 fn back() -> bool {
     with(|s| {
+        // An open list is closed first.
+        if s.list_open && has_extras(s) {
+            // The focus can be on one of its rows: the window takes the keys back, or no key arrives.
+            (s.list_open, s.unfocus) = (false, true);
+            return true;
+        }
         let inner = s.view == View::Wait || (s.view == View::Steps && s.from_choice);
         if inner {
             go(s, View::Choice);
@@ -280,7 +288,12 @@ pub fn glance() -> (bool, bool, bool) {
     with(|s| (s.media.is_some(), s.media.as_ref().is_some_and(|m| m.playing), s.connected))
 }
 
-/// Seconds of music today, for the Home music tile while nothing plays.
+/// For the music strip of closed Mimi: title, playing, cover address.
+pub fn media_now() -> Option<(String, bool, String)> {
+    with(|s| s.media.as_ref().map(|m| (m.title.clone(), m.playing, m.art.clone())))
+}
+
+/// Seconds of music today, for the foot line of More.
 pub fn listened_secs() -> u64 {
     match io::fake() {
         Some("listened") => 4320,
@@ -292,11 +305,6 @@ pub fn listened_secs() -> u64 {
 /// For Settings "Developer key": the next opening shows the three steps of the key setup.
 pub fn want_steps() {
     with(|s| s.next_view = Some(View::Steps));
-}
-
-/// For the Home music tile: the next opening shows the music card.
-pub fn want_card() {
-    with(|s| s.next_view = Some(View::Card));
 }
 
 fn say(s: &mut State, what: Say) {
@@ -328,6 +336,17 @@ mod tests {
         for (view, held) in [(View::Steps, true), (View::Card, false), (View::Choice, false), (View::Wait, false)] {
             with(|s| s.view = view);
             assert_eq!((DEF.hold)(), held);
+        }
+    }
+
+    #[test]
+    fn back_closes_an_open_list_first() {
+        let media = Some(Media { app: "Spotify.exe".into(), ..Media::default() });
+        for view in [View::Card, View::Player] {
+            with(|s| *s = State { view, connected: true, list_open: true, media: media.clone(), ..State::default() });
+            assert!((DEF.back)(), "{view:?}");
+            with(|s| assert!(!s.list_open && s.view == view, "{view:?}"));
+            assert!(!(DEF.back)(), "{view:?}");
         }
     }
 

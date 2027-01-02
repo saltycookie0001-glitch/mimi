@@ -25,16 +25,16 @@ mod rules;
 
 pub const DEF: Def = Def { start, wire, fill, event, closed, card, answer, height, ..Def::NONE };
 
-/// The body heights: the drop box, the wide Install key, the working line and the ticket.
-const H_EMPTY: f32 = 180.0;
-const H_TOOLS: f32 = 180.0;
+/// The body heights: the drop row, the wide Install key, the working line and the ticket.
+const H_EMPTY: f32 = 136.0;
+const H_TOOLS: f32 = 172.0;
 const H_BUSY: f32 = 164.0;
-const H_DONE: f32 = 200.0;
+const H_DONE: f32 = 178.0;
 
 /// The body with this many format keys, three in a row.
 fn h_pick(tiles: usize) -> f32 {
     // A type with no route has the file card only.
-    124.0 + tiles.div_ceil(3) as f32 * 60.0
+    120.0 + tiles.div_ceil(3) as f32 * 48.0
 }
 
 fn height() -> Option<f32> {
@@ -177,7 +177,10 @@ fn browse() {
     let Some(emit) = emit() else { return };
     // The dialog is owned by the panel window: it stays above it, and a click in it is a click on Mimi.
     let owner = crate::panel::hwnd().map(|h| h.0 as isize);
-    let fake = testing().then(|| std::env::var("MIMI_CONVERT_PICK").ok());
+    // A test run opens no dialog. MIMI_CONVERT_DIALOG (ring-all.ps1) shows the real one for "Another file", and only on
+    // a desktop that nobody sees.
+    let real = test_var("MIMI_CONVERT_DIALOG").is_some() && with(|s| s.file.is_some()) && crate::host::desktop() != "Default";
+    let fake = (testing() && !real).then(|| std::env::var("MIMI_CONVERT_PICK").ok());
     std::thread::spawn(move || {
         let path = match fake {
             Some(path) => path,
@@ -411,16 +414,20 @@ fn wire(ui: &PanelWindow) {
 }
 
 fn closed() {
-    with(|s| {
-        s.open = false;
-        s.hot = false;
-        // mimi-1.2 leftPick: a half-done pick is dropped. A job goes on, and its ticket comes as a card.
-        s.done = None;
-        if s.work.is_none() && !s.browsing {
-            (s.file, s.more) = (None, false);
-            s.install_error.clear();
-        }
-    });
+    with(|s| leave(s, super::alarm::ringing()));
+}
+
+/// The page goes away.
+fn leave(s: &mut State, ringing: bool) {
+    s.open = false;
+    s.hot = false;
+    // mimi-1.2 leftPick: a half-done pick is dropped. A job goes on, and its ticket comes as a card. A ring takes the
+    // page without the owner's word: the chosen file stays.
+    s.done = None;
+    if s.work.is_none() && !s.browsing && !ringing {
+        (s.file, s.more) = (None, false);
+        s.install_error.clear();
+    }
 }
 
 /// The words with a name or a number in them, in the order of ConvertData.words.
@@ -582,6 +589,15 @@ mod tests {
     }
 
     #[test]
+    fn a_ring_keeps_the_chosen_file() {
+        let mut s = State { open: true, file: Some("a.png".into()), ..State::default() };
+        leave(&mut s, true);
+        assert_eq!(s.file.as_deref(), Some("a.png"));
+        leave(&mut s, false);
+        assert_eq!(s.file, None, "left by the owner, a half-done pick is dropped");
+    }
+
+    #[test]
     fn a_dropped_file_is_picked_unless_the_shelf_is_open_or_a_job_runs() {
         let paths = vec![String::new(), r"C:\a\Şəkil.png".to_owned()];
         assert!(!drag(&Drag::Drop(paths.clone()), true), "the shelf keeps it");
@@ -627,6 +643,6 @@ mod tests {
 
     #[test]
     fn the_body_has_room_for_its_keys() {
-        assert_eq!([h_pick(0), h_pick(1), h_pick(6), h_pick(9)], [124.0, 184.0, 244.0, 304.0]);
+        assert_eq!([h_pick(0), h_pick(1), h_pick(6), h_pick(9)], [120.0, 168.0, 216.0, 264.0]);
     }
 }

@@ -39,9 +39,9 @@ grow.fires.few
 grow.fires.many
 grow.fires.other
 grow.quiet_sub.one
-grow.quiet_sub.few
-grow.quiet_sub.many
-grow.quiet_sub.other
+= grow-quiet-sub-few | Your {n} pieces are here. | Твои фигурки ({n}) на месте. | {n} parçanız burada.
+= grow-quiet-sub-many | Your {n} pieces are here. | Твои фигурки ({n}) на месте. | {n} parçanız burada.
+= grow-quiet-sub-other | Your {n} pieces are here. | Твои фигурки ({n}) на месте. | {n} parçanız burada.
 grow.welcome.one
 grow.welcome.few
 grow.welcome.many

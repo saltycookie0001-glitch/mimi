@@ -98,6 +98,12 @@ pub fn job(work: impl FnOnce(&Ctx) + 'static) {
 
 include!(concat!(env!("OUT_DIR"), "/pages.rs"));
 
+/// The body height of the page in this row: what its data asks for, at most the tallest row, which the window takes.
+pub fn page_height(page: usize) -> f32 {
+    let p = &PANELS[page];
+    (p.def.height)().unwrap_or(p.h).min(PANELS.iter().fold(0.0, |m, p| p.h.max(m)))
+}
+
 /// The row of this name.
 pub fn index(name: &str) -> Option<usize> {
     PANELS.iter().position(|p| p.name == name)

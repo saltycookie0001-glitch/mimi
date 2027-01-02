@@ -178,7 +178,7 @@ pub fn forget() {
     super::time::forget();
 }
 
-/// Builds the patterns before the first typed letter: run on a thread of its own when the field shows.
+/// Builds the patterns before the first typed letter: run on a thread of its own when a field gets the focus.
 pub fn warm() {
     let round = FORGOTTEN.load(Ordering::SeqCst);
     const SAMPLES: [&str; 12] = [

@@ -254,17 +254,9 @@ fn current() -> Grow {
     serde_json::to_value(grow::grow_status()).ok().and_then(|v| Grow::read(&v)).unwrap_or_default()
 }
 
-/// A piece was earned and its scene was not seen: Mimi opens on the Kiln instead of Home (mimi-1.2 rewardDue).
+/// A piece was earned and its scene was not seen: a click opens Mimi on the Kiln (mimi-1.2 rewardDue).
 pub fn reward_due() -> bool {
     !rules::unseen(&rules::table(), &current()).is_empty()
-}
-
-/// The line of the Kiln tile on Home: the time left of a running round, else "2 of 8". True: a round runs.
-pub fn home_sub(ui: &PanelWindow) -> (String, bool) {
-    match focus::snapshot().end_at {
-        Some(end) => (focus::rules::clock(end - focus::now_ms()), true),
-        None => (view::count_line(ui, rules::earned(&rules::table(), current().sessions), rules::table().len()), false),
-    }
 }
 
 /// The Kiln has just said "Time for a break" itself.

@@ -24,7 +24,8 @@ pub struct Brushes {
     pub body: ID2D1LinearGradientBrush,
     pub sheen: ID2D1RadialGradientBrush,
     pub lip: ID2D1SolidColorBrush,
-    pub rim: ID2D1SolidColorBrush,
+    /// The draw sets where it starts: under the shoulder.
+    pub rim: ID2D1LinearGradientBrush,
     /// The edge around the face on light clay; fully clear on dark.
     pub face_ring: ID2D1SolidColorBrush,
     pub drop: ID2D1SolidColorBrush,
@@ -42,6 +43,8 @@ pub struct Brushes {
     pub lamp: ID2D1SolidColorBrush,
     /// The progress of a focus round (mimi-1.2: the accent).
     pub line: ID2D1SolidColorBrush,
+    /// The selected slot of a section row, under the face.
+    pub pill: ID2D1SolidColorBrush,
     /// Opaque: each ring of a soft shadow sets its own opacity.
     pub body_shadow: ID2D1SolidColorBrush,
     pub face_shadow: ID2D1SolidColorBrush,
@@ -76,7 +79,8 @@ impl Brushes {
             body: linear(0.0, 56.0, &[(0.0, argb(t.band)), (1.0, argb(t.ink))])?,
             sheen: radial(26.4, 0.0, 92.4, 20.0, &glow(t.sheen, alpha(t.sheen), 0.7))?,
             lip: solid(argb(t.body_lip))?,
-            rim: solid(argb(t.rim))?,
+            // On White the light rim fades in; on the other themes it is one colour.
+            rim: linear(0.0, 1.0, &[(0.0, if t.id == "white" { rgb(t.rim, 0.0) } else { argb(t.rim) }), (1.0, argb(t.rim))])?,
             face_ring: solid(argb(t.face_ring))?,
             drop: solid(argb(t.lip))?,
             face_drop: solid(argb(t.face_drop))?,
@@ -93,6 +97,7 @@ impl Brushes {
             glint_small: solid(rgb(0xFFFFFF, 0.8))?,
             lamp: solid(rgb(t.lamp, 0.9))?,
             line: solid(argb(t.am))?,
+            pill: solid(argb(t.pill))?,
             body_shadow: solid(rgb(t.body_shadow, 1.0))?,
             face_shadow: solid(rgb(t.face_shadow, 1.0))?,
         })

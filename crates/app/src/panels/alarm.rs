@@ -29,7 +29,7 @@ pub const DEF: Def = Def { start, wire, fill, event, height: || Some(height()), 
 
 const NAME: &str = "alarm";
 /// A form that was left open comes back within this time (mimi-1.2: Ctrl+Alt+T parks it).
-const PARKED_MS: i64 = 10 * 60_000;
+pub(super) const PARKED_MS: i64 = 10 * 60_000;
 /// The list shows 2 rows, "More" 3, then it scrolls.
 const FOLD: usize = 2;
 const ROWS: usize = 3;
@@ -95,7 +95,7 @@ fn now_ms() -> i64 {
 
 /// The core's alarm thread and the volume thread behind it, in this app's own data folder. Audio first (HOST-DUTIES).
 fn start(backend: &Backend) {
-    // Nothing here shows the sound level: the volume thread may sleep.
+    // The volume thread may sleep until the level bars ask for the sound level (island/strip.rs).
     audio::meter(false);
     audio::spawn(&backend.dir, backend.emit.clone());
     alarms::spawn(&backend.dir, &backend.emit);
@@ -110,6 +110,12 @@ pub fn stop_sounds() {
 /// An alarm form is open, or waits to come back.
 pub fn typed() -> bool {
     STATE.with_borrow(|s| s.draft.is_some() && s.parked.is_none_or(|at| now_ms() - at <= PARKED_MS))
+}
+
+/// A new form, or none, for the tests of island/hover.rs.
+#[cfg(test)]
+pub fn test_form(open: bool) {
+    STATE.with_borrow_mut(|s| (s.draft, s.parked) = (open.then(|| Draft::new(None, Local::now())), None));
 }
 
 pub fn ringing() -> bool {
@@ -141,15 +147,16 @@ fn rows_shown(list: &[Alarm], expanded: bool) -> (usize, usize) {
 
 /// The height of the list view; the places are those of alarm-list.slint. `lines`: the warnings under the rows.
 fn list_height(list: &[Alarm], expanded: bool, lines: usize) -> f32 {
-    let (rest, shown) = rows_shown(list, expanded);
+    let (_, shown) = rows_shown(list, expanded);
     let top = if alarm_text::pick_next(list).is_some() {
-        140
+        134
     } else if list.is_empty() {
-        136
+        102
     } else {
-        56
+        62
     };
-    (top + shown * 48 + if rest > FOLD { 32 } else { 0 } + lines * 36 + 12) as f32
+    // 36: the "+ New alarm" line, with the fold key at its right.
+    (top + shown * 40 + 36 + lines * 36 + 12) as f32
 }
 
 fn height_of(s: &State, view: View, list: &[Alarm]) -> f32 {
@@ -221,18 +228,24 @@ pub(crate) fn whole_clock(at: i64, lang: i32) -> String {
     if ap.is_empty() { hm } else { format!("{hm} {ap}") }
 }
 
-/// What the Home card shows: (name, "Today · 15:25", the LED text, the LED counts days).
-pub fn home_card(ui: &PanelWindow, lang: i32) -> Option<(String, String, String, bool)> {
+/// What the card on More shows: "Today · 15:25" for a screen reader, the day under the name, the clock for the digits.
+pub fn home_card(ui: &PanelWindow, lang: i32) -> Option<(String, String, String, String)> {
     let list = cmd::alarms_list();
     let next = alarm_text::pick_next(&list)?;
-    let w = words(ui);
-    let when = alarm_text::when_text(&next.days, next.at, Local::now(), &w);
-    let (led, days) = alarm_text::home_countdown(alarm_text::minutes_left(next.at, now_ms()));
-    Some((next.label.clone(), format!("{when} · {}", whole_clock(next.at, lang)), led, days))
+    let (when, day, time) = card_lines(next, clock(next.at, lang), Local::now(), &words(ui));
+    Some((next.label.clone(), when, day, time))
 }
 
-pub fn has_next() -> bool {
-    alarm_text::pick_next(&cmd::alarms_list()).is_some()
+/// (when, day, time). The digits have no AM/PM: it goes after the day.
+fn card_lines(next: &Alarm, (hm, ap): (String, String), now: chrono::DateTime<Local>, w: &Words) -> (String, String, String) {
+    let when = alarm_text::when_text(&next.days, next.at, now, w);
+    let mut day = alarm_text::day_label(alarm_text::local(next.at).date_naive(), now.date_naive(), w);
+    let mut all = format!("{when} · {hm}");
+    if !ap.is_empty() {
+        day = format!("{day} · {ap}");
+        all = format!("{all} {ap}");
+    }
+    (all, day, hm)
 }
 
 fn row(a: &Alarm, lang: i32, w: &Words, calendar: &str) -> AlarmRow {

@@ -1,4 +1,4 @@
-//! Settings: the language, the volume, "Start with Windows", the shelf watcher, the weather place, the focus timer, the
+//! Settings: the language, the volume call of the Volume panel, "Start with Windows", the shelf watcher, the weather place, the focus timer, the
 //! colour and the break reminder. The calendar rows belong to the meeting panel. The other rows say that they are not available.
 
 use super::shelf::testing;
@@ -31,9 +31,6 @@ const BREAK: &str = "break";
 thread_local! {
     /// The rows of the last city search.
     static FOUND: RefCell<Value> = const { RefCell::new(Value::Null) };
-    /// The volume was asked for since the panel showed; the answer not yet put into the window.
-    static ASKED: Cell<bool> = const { Cell::new(false) };
-    static VOLUME: Cell<Option<f32>> = const { Cell::new(None) };
     static CITY_OPEN: Cell<bool> = const { Cell::new(false) };
 }
 
@@ -47,7 +44,6 @@ fn start(backend: &Backend) {
 
 fn closed() {
     CITY_OPEN.set(false);
-    ASKED.set(false);
 }
 
 /// The core says a break is due and Mimi is closed: the card, and the count starts again.
@@ -83,7 +79,7 @@ pub fn set_autostart(backend: &Backend, on: bool) {
 }
 
 /// 0 to 100 on its own thread; the answer arrives as the event "set-volume".
-fn volume(set: Option<f32>) {
+pub(super) fn volume(set: Option<f32>) {
     if testing() {
         note!("test: volume {set:?}");
         let level = set.unwrap_or(42.0);
@@ -102,7 +98,6 @@ fn volume(set: Option<f32>) {
 
 fn wire(ui: &PanelWindow) {
     FOUND.take();
-    ASKED.set(false);
     CITY_OPEN.set(false);
     let data = ui.global::<SettingsData>();
     data.on_lang(|choice| events::push(Ev::Lang(choice)));
@@ -131,7 +126,6 @@ fn wire(ui: &PanelWindow) {
             ctx.backend.save_breaks(on);
         });
     });
-    data.on_set_volume(|v| volume(Some(v)));
     data.on_spotify_key(|| {
         spotify::want_steps();
         events::push(Ev::Open("spotify".into()));
@@ -155,14 +149,6 @@ fn fill(ui: &PanelWindow, ctx: &Ctx) {
     data.set_breaks(ctx.backend.saved_breaks());
     data.set_glance(ctx.backend.saved_glance());
     data.set_spotify(spotify::glance().2);
-    // Every panel is filled, open or not: the volume is asked for only while Settings shows.
-    let shows = crate::panels::index("settings").is_some_and(|i| i as i32 == ui.get_page());
-    if shows && !ASKED.replace(true) {
-        volume(None);
-    }
-    if let Some(v) = VOLUME.take() {
-        data.set_volume(v);
-    }
     data.set_version(format!("Mimi {}", crate::backend::VERSION).into());
     let row = update::line(ui);
     data.set_update_sub(row.sub.into());
@@ -180,10 +166,8 @@ fn fill(ui: &PanelWindow, ctx: &Ctx) {
 }
 
 fn event(name: &str, value: &Value) {
-    match name {
-        "found" => FOUND.set(value.clone()),
-        "set-volume" => VOLUME.set(value.as_f64().map(|v| v as f32)),
-        _ => {}
+    if name == "found" {
+        FOUND.set(value.clone());
     }
 }
 

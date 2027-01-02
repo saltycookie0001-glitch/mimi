@@ -7,7 +7,6 @@ import "../assets/Nunito-500.ttf";
 import "../assets/Nunito-600.ttf";
 import "../assets/Nunito-700.ttf";
 import "../assets/Nunito-800.ttf";
-import "../assets/Fraunces-800.ttf";
 import "../assets/Doto-900.ttf";
 import { Act } from "shared/act.slint";
 import { K, Nav, Trace } from "shared/controls.slint";
@@ -17,9 +16,11 @@ import { Fonts } from "shared/fonts.slint";
 import { Reveal } from "shared/reveal.slint";
 import { Skin } from "shared/skin.slint";
 import { Pages, PanelSizes } from "pages.slint";
+import { Sections, Row, Seat, SlotName } from "shared/sections.slint";
 import { NoticeCard, CardHostData } from "panels/card-host.slint";
+import { ShelfData } from "panels/shelf-data.slint";
 export * from "data.slint";
-export { Tr, Nav, Trace, Act, K, Reveal, Skin }
+export { Tr, Nav, Trace, Act, K, Reveal, Skin, Sections, Seat }
 
 export component PanelWindow inherits Window {
     /// The row of panels.list.
@@ -27,12 +28,19 @@ export component PanelWindow inherits Window {
     /// The row of a page that a ring set aside; -1: none.
     in property <int> kept: -1;
     /// The body as it is now: the content is cut to it.
-    in property <length> clip-w: 132px;
-    in property <length> clip-h: 40px;
+    in property <length> clip-w: 70px;
+    in property <length> clip-h: 32px;
     /// The panel is on its way out: any click on it turns it back.
     in property <bool> closing;
     /// The body is on its way to a panel.
     in property <bool> growing: true;
+    property <Row> section-row: Sections.row(PanelSizes.names[root.page]);
+    row-name := SlotName {
+        visible: false;
+        text: Sections.name(root.section-row);
+    }
+    /// Where Mimi's face sits on this page, for Rust; w 0: the page has no section row.
+    out property <Seat> seat: Sections.seat(root.section-row, row-name.preferred-width);
     // A page takes its focused control with it: the keys come back to the window.
     changed page => {
         Nav.in-field = false;
@@ -47,7 +55,8 @@ export component PanelWindow inherits Window {
     always-on-top: true;
     background: transparent;
     width: 470px;
-    height: PanelSizes.tallest;
+    // The tallest page, and below it a card with keys (notice.rs).
+    height: PanelSizes.tallest + 96px;
     default-font-family: Fonts.sans;
     default-font-weight: 500;
 
@@ -79,51 +88,52 @@ export component PanelWindow inherits Window {
                 x: -parent.x;
                 y: 0;
                 width: 470px;
-                height: PanelSizes.tallest;
+                height: PanelSizes.tallest + 96px;
                 opacity: Reveal.t < 0 ? 0 : Reveal.fade;
                 // Behind everything: a click on an empty part.
                 TouchArea {
                     clicked => { Act.empty-click(); }
                 }
-                // The face is drawn under this window; a click on it pets Mimi.
+                // The face is drawn under this window; a click on it pets Mimi. On a section row it sits, small, in
+                // the selected slot.
                 TouchArea {
-                    x: 193px;
-                    y: 8px;
-                    width: 84px;
-                    height: 40px;
+                    property <bool> seated: root.seat.w > 0;
+                    x: self.seated ? 235px + root.seat.x - 26px : 193px;
+                    y: self.seated ? root.seat.y - 12.5px : 8px;
+                    width: self.seated ? 52px : 84px;
+                    height: self.seated ? 25px : 40px;
                     clicked => { Act.face-click(); }
                     pointer-event(e) => { Trace.pointer("face", e.kind); }
                 }
-                Pages {
+                // A card at the foot: the page ends where it starts, as it does without a card.
+                Rectangle {
                     x: 0;
                     y: 0;
                     width: 470px;
-                    height: PanelSizes.tallest;
-                    page: root.page;
-                    kept: root.kept;
+                    height: CardHostData.shown && !CardHostData.over ? CardHostData.top : PanelSizes.tallest;
+                    clip: true;
+                    Pages {
+                        x: 0;
+                        y: 0;
+                        width: 470px;
+                        height: PanelSizes.tallest;
+                        page: root.page;
+                        kept: root.kept;
+                    }
                 }
                 if CardHostData.shown: Rectangle {
-                    x: CardHostData.left - 16px;
-                    y: CardHostData.top - 6px;
-                    width: 486px - CardHostData.left;
-                    // The cut around the body keeps the fade off its rounded foot.
-                    height: card.height + 46px;
-                    // No half line of the panel shows around the card: its ground, then a fade below it.
-                    Rectangle {
-                        y: 0;
-                        height: card.height + 18px;
-                        background: K.ink;
-                        // What it hides takes no click.
-                        TouchArea { }
-                    }
-                    Rectangle {
-                        y: card.height + 18px;
-                        height: 28px;
-                        background: @linear-gradient(180deg, K.ink 0%, K.ink.with-alpha(0) 100%);
-                    }
+                    x: 0;
+                    y: CardHostData.top;
+                    width: 470px;
+                    // Where a note row shows below it (a Shelf with no pictures and enough notes), it ends where the row
+                    // may start (clear in shelf.slint): any further, and the top of the row takes no click.
+                    property <bool> row-below: CardHostData.over && ShelfData.pics.length == 0 && ShelfData.notes.length > (CardHostData.keys.length > 0 ? 3 : 2);
+                    height: card.height + (!self.row-below ? 12px : CardHostData.keys.length > 0 ? 4px : 6px);
+                    // A near miss beside the card does not close Mimi.
+                    TouchArea { }
                     card := NoticeCard {
                         x: 16px;
-                        y: 6px;
+                        y: 0;
                     }
                 }
             }

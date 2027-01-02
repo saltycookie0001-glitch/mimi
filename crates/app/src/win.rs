@@ -17,7 +17,9 @@ use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::Controls::WM_MOUSELEAVE;
 use windows::Win32::UI::HiDpi::{GetDpiForMonitor, GetDpiForWindow, MDT_EFFECTIVE_DPI};
-use windows::Win32::UI::Input::KeyboardAndMouse::{ReleaseCapture, SetCapture, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent};
+use windows::Win32::UI::Input::KeyboardAndMouse::{
+    GetAsyncKeyState, IsWindowEnabled, ReleaseCapture, SetCapture, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent, VK_LBUTTON, VK_MBUTTON, VK_RBUTTON, VK_XBUTTON1, VK_XBUTTON2,
+};
 use windows::Win32::UI::Input::{
     GetRawInputData, GetRegisteredRawInputDevices, HRAWINPUT, RAWINPUT, RAWINPUTDEVICE, RAWINPUTHEADER, RID_INPUT, RIDEV_INPUTSINK, RIM_TYPEMOUSE, RegisterRawInputDevices,
 };
@@ -241,6 +243,16 @@ pub fn monitor() -> Result<(i32, i32, i32, f32)> {
     }
 }
 
+/// The height of the primary monitor, logical px; infinite when it cannot be read.
+pub fn screen_height() -> f32 {
+    // SAFETY: a plain query.
+    let px = unsafe { GetSystemMetrics(SM_CYSCREEN) };
+    match monitor() {
+        Ok((.., scale)) if px > 0 => px as f32 / scale,
+        _ => f32::INFINITY,
+    }
+}
+
 /// Where a canvas of this logical size goes: the top edge of the primary monitor, its centre `offset` logical px
 /// right of the screen centre.
 pub fn place(offset: f32, canvas: (f32, f32)) -> Result<Layout> {
@@ -278,6 +290,23 @@ pub fn file_view_at((x, y): (i32, i32)) -> bool {
 
 fn file_view(class: &str) -> bool {
     matches!(class, "CabinetWClass" | "ExploreWClass" | "Progman" | "WorkerW")
+}
+
+/// A mouse button is down now.
+pub fn button_held() -> bool {
+    // SAFETY: plain queries.
+    any_held(|key| unsafe { GetAsyncKeyState(key) })
+}
+
+/// `state`: as GetAsyncKeyState, negative while the key is down.
+fn any_held(state: impl Fn(i32) -> i16) -> bool {
+    [VK_LBUTTON, VK_RBUTTON, VK_MBUTTON, VK_XBUTTON1, VK_XBUTTON2].iter().any(|k| state(i32::from(k.0)) < 0)
+}
+
+/// A modal dialog of this window is open (the converter's Browse): Windows disables the owner.
+pub fn under_dialog(hwnd: HWND) -> bool {
+    // SAFETY: a plain query.
+    !unsafe { IsWindowEnabled(hwnd) }.as_bool()
 }
 
 /// None on the secure desktop.
@@ -353,7 +382,11 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
             }
             return LRESULT(0);
         }
-        WM_MOUSEMOVE => moved(hwnd, point(lparam)),
+        WM_MOUSEMOVE => {
+            // The cursor has moved by now; at WM_INPUT it may not have yet (island/hover.rs).
+            push(Ev::Mouse);
+            moved(hwnd, point(lparam));
+        }
         WM_MOUSELEAVE => {
             OVER.set(false);
             push(Ev::Hover(false));
@@ -400,6 +433,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
         }
         // One of the two windows is enough: the change is for the whole system.
         WM_SETTINGCHANGE if wparam.0 as u32 == SPI_SETCLIENTAREAANIMATION.0 => push(Ev::SystemChanged),
+        WM_SETTINGCHANGE if wparam.0 as u32 == SPI_SETDESKWALLPAPER.0 => push(Ev::Core("wallpaper-check".into(), serde_json::Value::Null)),
         WM_DPICHANGED | WM_DISPLAYCHANGE => {
             push(Ev::Relayout);
             return LRESULT(0);
@@ -433,6 +467,17 @@ mod tests {
         let send = |msg| unsafe { super::wndproc(HWND::default(), msg, WPARAM(0), LPARAM(0)) }.0;
         assert_eq!(send(WM_QUERYENDSESSION), 1);
         assert_eq!(send(WM_ENDSESSION), 0);
+    }
+
+    #[test]
+    fn a_button_is_held_when_one_of_the_five_is_down_now() {
+        // 1, 2, 4, 5, 6: left, right, middle and the two side buttons.
+        for down in [1, 2, 4, 5, 6] {
+            assert!(super::any_held(|key| if key == down { i16::MIN } else { 0 }), "{down}");
+        }
+        // "Pressed since the last call" (bit 0) is not held; neither is a key of the keyboard.
+        assert!(!super::any_held(|_| 1));
+        assert!(!super::any_held(|key| if key == 0x20 { i16::MIN } else { 0 }));
     }
 
     #[test]

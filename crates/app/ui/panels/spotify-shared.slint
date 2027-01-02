@@ -1,10 +1,11 @@
-// What the music card and the Spotify player both use: the top keys, like, shuffle, repeat and the list.
-import { K, RoundKey, Chip } from "../shared/controls.slint";
+// What the music card and the Spotify player both use: the head with the song, the keys of the second row and the list.
+import { K } from "../shared/controls.slint";
 import { List } from "../shared/list.slint";
 import { Reveal } from "../shared/reveal.slint";
+import { Fonts } from "../shared/fonts.slint";
 import { SpotifyWords as W } from "spotify.words.slint";
 import { SpotifyData as D } from "spotify-data.slint";
-import { MusicIcons, MusicKey, ListRow } from "spotify-parts.slint";
+import { MusicIcons, MusicKey, Cover, SeekBar, ListRow } from "spotify-parts.slint";
 
 // The time under the pointer while dragging.
 export global MusicClock {
@@ -13,47 +14,213 @@ export global MusicClock {
 }
 }
 
-export component RoundTop inherits RoundKey {
-    y: 14px;
-    size: 28px;
-    opacity: Reveal.at(1);
+/// Cover, title, artist, the three player keys, the seek bar and its times: y 56 to 166.
+export component Head inherits Rectangle {
+    // A message takes the place of the artist (the player); else it stands between the two times.
+    in property <bool> message-in-sub;
+    property <bool> told: root.message-in-sub && D.message != "";
+    width: 470px;
+    height: 166px;
+    Cover {
+        x: 16px;
+        y: 62px;
+        width: 64px;
+        height: 64px;
+        picture: D.cover;
+        has-picture: D.has-cover;
+        opacity: Reveal.at(2);
+    }
+    Text {
+        x: 94px;
+        y: 70px;
+        width: 224px;
+        height: 24px;
+        vertical-alignment: center;
+        text: D.title;
+        font-family: Fonts.serif;
+        font-size: 18px;
+        font-weight: 800;
+        color: K.txt;
+        overflow: elide;
+        opacity: Reveal.at(2);
+    }
+    // A message may take two lines; a long artist name is cut.
+    Text {
+        x: 94px;
+        y: 96px;
+        width: 224px;
+        height: root.told ? 34px : 20px;
+        wrap: root.told ? word-wrap : no-wrap;
+        text: root.told ? D.message : D.sub;
+        font-size: root.told ? 12px : 14px;
+        font-weight: 600;
+        color: root.told ? K.am : K.dim;
+        overflow: elide;
+        opacity: Reveal.at(2);
+    }
+    MusicKey {
+        x: 326px;
+        y: 76px;
+        label: W.previous;
+        icon: MusicIcons.prev;
+        solid: true;
+        opacity: Reveal.at(3);
+        clicked => { D.transport(-1); }
+    }
+    MusicKey {
+        x: 366px;
+        y: 70px;
+        size: 48px;
+        glyph: 20px;
+        main: true;
+        label: W.play-pause;
+        icon: D.playing ? MusicIcons.pause : MusicIcons.play;
+        solid: true;
+        opacity: Reveal.at(3);
+        clicked => { D.transport(0); }
+    }
+    MusicKey {
+        x: 418px;
+        y: 76px;
+        label: W.next;
+        icon: MusicIcons.next;
+        solid: true;
+        opacity: Reveal.at(3);
+        clicked => { D.transport(1); }
+    }
+    bar := SeekBar {
+        x: 16px;
+        y: 134px;
+        width: 438px;
+        label: W.seek;
+        value: D.pos-text;
+        progress: D.progress;
+        can: D.duration > 0;
+        track: D.track;
+        opacity: Reveal.at(4);
+        seek(to) => { D.seek(to); }
+        step(d) => { D.seek-step(d); }
+    }
+    Text {
+        x: 16px;
+        y: 150px;
+        height: 16px;
+        text: bar.drag >= 0 ? MusicClock.clock(bar.drag * D.duration) : D.pos-text;
+        font-size: 11px;
+        font-weight: 600;
+        color: K.dim;
+        opacity: Reveal.at(4);
+    }
+    Text {
+        x: 374px;
+        y: 150px;
+        width: 80px;
+        height: 16px;
+        horizontal-alignment: right;
+        // The card counts down, the player shows the length.
+        text: bar.drag >= 0 && !root.message-in-sub ? "-" + MusicClock.clock((1 - bar.drag) * D.duration) : D.end-text;
+        font-size: 11px;
+        font-weight: 600;
+        color: K.dim;
+        opacity: Reveal.at(4);
+    }
+    // A click beside a message is not a click on an empty part: it must not close the panel.
+    if !root.message-in-sub && D.message != "": TouchArea {
+        x: 70px;
+        y: 154px;
+        width: 300px;
+        height: 16px;
+    }
+    if !root.message-in-sub && D.message != "": Text {
+        x: 70px;
+        y: 150px;
+        width: 300px;
+        height: 16px;
+        horizontal-alignment: center;
+        text: D.message;
+        font-size: 12px;
+        font-weight: 600;
+        color: K.am;
+        overflow: elide;
+    }
 }
 
-/// Like, shuffle and repeat keys; on the card they stand around the player keys.
-export component Like inherits MusicKey {
+component SmallKey inherits MusicKey {
     size: 32px;
     glyph: 16px;
-    toggle: true;
-    on: D.liked;
-    solid: D.liked;
-    label: W.like;
-    icon: MusicIcons.heart;
-    clicked => { D.like(); }
 }
 
-export component Shuffle inherits MusicKey {
+/// A key of one list: it opens the list on that tab, and closes it when that tab shows.
+component ListKey inherits SmallKey {
+    in property <int> tab;
     toggle: true;
-    on: D.shuffle;
-    label: W.shuffle;
-    icon: MusicIcons.shuffle;
-    clicked => { D.shuffle-key(); }
+    on: D.list-open && D.tab == root.tab;
+    clicked => {
+        if root.on {
+            D.more();
+        } else {
+            D.pick-tab(root.tab);
+        }
+    }
 }
 
-export component Repeat inherits MusicKey {
-    toggle: true;
-    on: D.repeat != 0;
-    label: W.repeat;
-    icon: MusicIcons.repeat;
-    clicked => { D.repeat-key(); }
-    // Repeat of one song.
-    if D.repeat == 2: Text {
-        x: parent.width - 11px;
-        y: 2px;
-        text: "1";
-        font-size: 10px;
-        font-weight: 800;
-        color: K.am;
-        accessible-role: none;
+/// Like, shuffle, repeat and the lists, 32 px each. Spotify only.
+export component ExtraKeys inherits Rectangle {
+    width: 212px;
+    height: 32px;
+    SmallKey {
+        x: 0px;
+        toggle: true;
+        on: D.liked;
+        solid: D.liked;
+        label: W.like;
+        icon: MusicIcons.heart;
+        clicked => { D.like(); }
+    }
+    SmallKey {
+        x: 36px;
+        toggle: true;
+        on: D.shuffle;
+        label: W.shuffle;
+        icon: MusicIcons.shuffle;
+        clicked => { D.shuffle-key(); }
+    }
+    SmallKey {
+        x: 72px;
+        toggle: true;
+        on: D.repeat != 0;
+        label: W.repeat;
+        icon: MusicIcons.repeat;
+        clicked => { D.repeat-key(); }
+        // Repeat of one song.
+        if D.repeat == 2: Text {
+            x: parent.width - 11px;
+            y: 2px;
+            text: "1";
+            font-size: 10px;
+            font-weight: 800;
+            color: K.am;
+            accessible-role: none;
+        }
+    }
+    ListKey {
+        x: 108px;
+        tab: 0;
+        // "12 up next" when the count is known.
+        label: D.queue-count != "" ? D.queue-count : W.up-next;
+        icon: MusicIcons.list;
+    }
+    ListKey {
+        x: 144px;
+        tab: 1;
+        label: W.playlists;
+        icon: MusicIcons.note;
+    }
+    ListKey {
+        x: 180px;
+        tab: 2;
+        label: W.devices;
+        icon: MusicIcons.speaker;
     }
 }
 
@@ -63,19 +230,24 @@ export component ListPanel inherits Rectangle {
     opacity: Reveal.at(5);
     // A click beside a key or on a row that cannot play is not a click on an empty part: the panel stays.
     TouchArea { }
-    for tab[i] in [W.up-next, W.playlists, W.devices]: Chip {
-        x: 16px + i * 148px;
+    // The keys above open and switch the lists; they are icons, so this line names the open one.
+    Text {
+        x: 20px;
         y: 0px;
-        width: 142px;
-        text: tab;
-        selected: D.tab == i;
-        clicked => { D.pick-tab(i); }
+        width: 430px;
+        height: 18px;
+        vertical-alignment: center;
+        text: D.tab == 0 ? W.up-next : D.tab == 1 ? W.playlists : W.devices;
+        font-size: 12px;
+        font-weight: 700;
+        color: K.dim;
+        overflow: elide;
     }
     if !D.loading && D.list-error == "" && D.rows.length > 0: List {
         x: 16px;
-        y: 32px;
+        y: 20px;
         width: 434px;
-        height: 72px;
+        height: 84px;
         for row[i] in D.rows: ListRow {
             title: row.title;
             sub: row.sub;
@@ -89,9 +261,9 @@ export component ListPanel inherits Rectangle {
     }
     if D.loading || D.list-error != "" || D.rows.length == 0: Text {
         x: 24px;
-        y: 32px;
+        y: 20px;
         width: 422px;
-        height: 72px;
+        height: 84px;
         horizontal-alignment: center;
         vertical-alignment: center;
         wrap: word-wrap;

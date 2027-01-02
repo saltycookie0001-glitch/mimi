@@ -10,6 +10,8 @@ fn main() {
     println!("cargo:rerun-if-changed=panels.list");
 
     let (mut imports, mut exports, mut cases, mut mods, mut table) = (String::new(), Vec::new(), String::new(), String::new(), String::new());
+    // The names by row: app.slint finds the section row of the page that shows.
+    let mut names = String::new();
     let mut tallest = 0.0f32;
     let lines = list.lines().map(|l| l.split('#').next().unwrap_or_default().split_whitespace().collect::<Vec<_>>());
     for (i, line) in lines.filter(|f| !f.is_empty()).enumerate() {
@@ -21,6 +23,7 @@ fn main() {
         let size = |v: &str| v.parse::<f32>().expect("panels.list: a size in px");
         let (w, h) = (size(w), size(h));
         tallest = tallest.max(h);
+        let _ = write!(names, "{name:?}, ");
         // "focus-timer" is the component FocusTimer and the module focus_timer.
         let component: String = name.split('-').map(|p| p[..1].to_uppercase() + &p[1..]).collect();
         let module = name.replace('-', "_");
@@ -34,7 +37,7 @@ fn main() {
     }
     let head = "// Made by build.rs from panels.list.";
     let pages = format!(
-        "{head}\n{imports}export global PanelSizes {{\n    out property <length> tallest: {tallest}px;\n}}\nexport component Pages inherits Rectangle {{\n    in property <int> page;\n    in property <int> kept: -1;\n{cases}}}\n"
+        "{head}\n{imports}export global PanelSizes {{\n    out property <length> tallest: {tallest}px;\n    out property <[string]> names: [{names}];\n}}\nexport component Pages inherits Rectangle {{\n    in property <int> page;\n    in property <int> kept: -1;\n{cases}}}\n"
     );
     put(&out.join("pages.slint"), &pages);
     // Apart from pages.slint, so that the app can re-export the globals without the components.

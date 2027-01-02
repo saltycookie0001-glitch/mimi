@@ -99,6 +99,7 @@ impl Island {
             self.pet.pat(now);
         }
         self.settle();
+        self.dwell_closed();
         // The cards that waited.
         events::push(Ev::Cards);
     }

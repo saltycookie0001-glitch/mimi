@@ -89,18 +89,12 @@ pub fn is_spotify_app(m: Option<&Media>) -> bool {
     m.is_some_and(|m| m.app.to_lowercase().contains("spotify"))
 }
 
-/// What the Spotify tile shows: the player with a key connection; the music card when Spotify itself plays; else the choice.
-pub fn tile_target(connected: bool, media: Option<&Media>) -> View {
-    if connected {
-        View::Player
-    } else if media.is_some_and(|m| m.playing) && is_spotify_app(media) {
-        View::Card
-    } else {
-        View::Choice
-    }
+/// What the panel opens on: the player with a key connection, else the music card. The choice shows only on request.
+pub fn tile_target(connected: bool) -> View {
+    if connected { View::Player } else { View::Card }
 }
 
-/// While waiting: did a session start to play since the tap? A new song or app also counts.
+/// On the choice and while waiting: did a session start to play since the page opened? A new song or app also counts.
 fn arrived(base: Option<&Media>, now: &Media) -> bool {
     now.playing && base.is_none_or(|b| !b.playing || b.title != now.title || b.artist != now.artist || b.app != now.app)
 }
@@ -136,6 +130,10 @@ pub fn source(app: &str) -> Source {
     let low = app.to_lowercase();
     if low.contains("spotify") {
         return Source::Spotify;
+    }
+    // Another client: it is not the Spotify app.
+    if low.contains("spotifast") {
+        return Source::Other("Spotifast".to_owned());
     }
     if ["chrome", "msedge", "firefox", "opera"].iter().any(|b| low.contains(b)) {
         return Source::Browser;
