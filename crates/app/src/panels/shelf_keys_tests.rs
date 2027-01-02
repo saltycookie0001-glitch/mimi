@@ -136,20 +136,47 @@ fn rows_below_a_card_still_work_and_those_under_it_do_not() {
     update_timers_and_animations();
     rig.card();
     let did = rig.try_all();
-    assert!(!did.iter().any(|a| a.ends_with(" n1") || a.ends_with(" n2") || a.ends_with(" n3")), "{did:?}");
-    assert!(did.iter().any(|a| a == "del n5"), "{did:?}");
+    // The card is 118..166 px, the rows start at 100, 134, 168: only the first two are under it.
+    assert!(!did.iter().any(|a| a.ends_with(" n1") || a.ends_with(" n2")), "{did:?}");
+    assert!(did.iter().any(|a| a == "del n3"), "{did:?}");
+}
+
+#[test]
+fn a_card_with_keys_is_taller_and_hides_one_more_row() {
+    let rig = Rig::new(false);
+    let note = |i: i32| ShelfNote { id: format!("n{i}").into(), text: "note".into() };
+    rig.ui.global::<ShelfData>().set_notes(ModelRc::new(VecModel::from((1..=9).map(note).collect::<Vec<_>>())));
+    rig.ui.global::<CardHostData>().set_keys(ModelRc::new(VecModel::from(vec![SharedString::from("ok")])));
+    update_timers_and_animations();
+    rig.card();
+    // The card is 118..202 px, the fourth row starts at 202.
+    let did = rig.try_all();
+    assert!(!did.iter().any(|a| a.ends_with(" n3")), "{did:?}");
+    assert!(did.iter().any(|a| a == "del n4"), "{did:?}");
+}
+
+#[test]
+fn tab_goes_through_all_rows_below_a_card() {
+    let rig = Rig::new(false);
+    let note = |i: i32| ShelfNote { id: format!("n{i}").into(), text: "note".into() };
+    rig.ui.global::<ShelfData>().set_notes(ModelRc::new(VecModel::from((1..=12).map(note).collect::<Vec<_>>())));
+    update_timers_and_animations();
+    rig.card();
+    // The list scrolls to each row, and rows without the focus go under the card on the way.
+    let did = rig.try_all();
+    assert!(did.iter().any(|a| a == "del n12"), "{did:?}");
 }
 
 #[test]
 fn a_row_wheeled_under_a_card_does_not_take_esc_with_it() {
     let rig = Rig::new(false);
     let note = |i: i32| ShelfNote { id: format!("n{i}").into(), text: "note".into() };
-    rig.ui.global::<ShelfData>().set_notes(ModelRc::new(VecModel::from((1..=9).map(note).collect::<Vec<_>>())));
+    rig.ui.global::<ShelfData>().set_notes(ModelRc::new(VecModel::from((1..=12).map(note).collect::<Vec<_>>())));
     update_timers_and_animations();
     rig.card();
     rig.tab_to(Key::Return, "del n5");
     let position = LogicalPosition::new(200.0, 300.0);
-    rig.ui.window().dispatch_event(WindowEvent::PointerScrolled { position, delta_x: 0.0, delta_y: -60.0 });
+    rig.ui.window().dispatch_event(WindowEvent::PointerScrolled { position, delta_x: 0.0, delta_y: -80.0 });
     update_timers_and_animations();
     rig.down(Key::Return);
     assert_eq!(rig.take(), Vec::<String>::new(), "n5 is under the card now");

@@ -131,7 +131,7 @@ export component Shelf inherits Rectangle {
     // not removed: the row keeps its place, and a hidden control takes no click, key or focus.
     property <bool> covered: CardHostData.shown;
     // With no pictures, the first y that the card leaves clear.
-    property <length> clear: 118px + (CardHostData.keys.length > 0 ? 84px : 48px) + 40px;
+    property <length> clear: CardHostData.top + (CardHostData.keys.length > 0 ? 84px : 48px);
     // Slint takes the focus from a hidden control, and then no key reaches the window, also not Esc.
     park := FocusScope {
         // Under the face: inside the cut also while the body grows.
@@ -249,7 +249,9 @@ export component Shelf inherits Rectangle {
                 property <bool> under: root.covered && !root.pics && self.absolute-position.y < root.clear;
                 visible: !self.under;
                 // The wheel, or a taller card, can hide the row that has the focus: as below, Esc must go on.
-                changed under => { if self.under && !Nav.in-field { park.focus(); } }
+                // Only for the focused row (Nav.focused names its key): the list scrolls under the card to follow Tab.
+                property <bool> held: Nav.focused == ShelfWords.shelf-copy + " " + self.at || Nav.focused == ShelfWords.shelf-delete-note + " " + self.at;
+                changed under => { if self.under && self.held && !Nav.in-field { park.focus(); } }
                 note: note;
                 at: i + 1;
             }
