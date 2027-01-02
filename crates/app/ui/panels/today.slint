@@ -420,14 +420,15 @@ export component Today inherits Rectangle {
             }
         }
         bar := Bar {
-            y: TodayData.tall - 50px;
+            // The focus ring ends above the round cut of the body (panel.rs clip: 10 px on this panel).
+            y: TodayData.tall - 52px;
             flat: true;
             tail: end.preferred-width > 0px ? end.preferred-width + 4px : 0px;
         }
         // At the right end of the input line: the save mark, and See all or nothing when there is nothing to see.
         end := HorizontalLayout {
             x: 454px - self.width;
-            y: TodayData.tall - 45px;
+            y: TodayData.tall - 47px;
             width: self.preferred-width;
             height: 32px;
             spacing: 4px;
