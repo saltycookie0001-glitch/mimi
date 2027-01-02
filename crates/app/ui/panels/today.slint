@@ -166,6 +166,8 @@ export component Today inherits Rectangle {
                     color: K.txt;
                 }
                 for line in [TodayWords.today-all-done2, TodayWords.today-with-mimi-pre + TodayData.done + TodayWords.today-with-mimi-post]: Text {
+                    // The preview of a typed line lies where these are.
+                    visible: TodayData.preview == "" && TodayData.problem == "" && TodayData.when == "";
                     text: line;
                     overflow: elide;
                     font-size: 12px;
