@@ -106,6 +106,7 @@ pub mod audio;
 pub mod boost;
 pub mod breaks;
 pub mod calendar;
+pub mod clipboard;
 pub mod convert;
 pub mod convert_setup;
 mod datafile;

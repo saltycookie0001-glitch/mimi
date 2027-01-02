@@ -12,6 +12,8 @@ The host is the program that uses `mimi-core`. Do these tasks.
 7. Call the other `spawn` functions: activity (`spawn_return`), ask, breaks, calendar, focus, pcstate, stats, status, todo, weather.
 
 ## While Mimi runs
+- Clipboard history: call `clipboard::start` once at start, but never in a test run (it reads the user's clipboard). Without it
+  `set_on` does nothing. On the event `clipboard` read `items` and `is_on` again. Call `clipboard::copy` off the UI thread.
 - One thread calls the event callback, in send order. Return fast. A panic there is logged and that event is lost.
 - While `alarms::RINGING` is true, show Mimi, also over full-screen apps.
 - When a full-screen app hides Mimi, call `calendar::watch::pause`.
