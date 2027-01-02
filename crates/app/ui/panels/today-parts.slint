@@ -642,15 +642,17 @@ export component Bar inherits Rectangle {
     // The main page: a flat line, the Add key once something is typed, and room at the right end for the keys there.
     in property <bool> flat;
     in property <length> tail;
+    // The empty list: its example chips end 36px above the bar, so the preview is lower and shorter.
+    in property <bool> low;
     width: 470px;
     height: 42px;
     opacity: Reveal.at(3);
     // Preview of what will be saved.
     if TodayData.toast == "" && (TodayData.preview != "" || TodayData.problem != "" || TodayData.when != ""): Rectangle {
         x: 16px;
-        y: -36px;
+        y: root.low ? -30px : -36px;
         width: 438px;
-        height: 32px;
+        height: root.low ? 26px : 32px;
         border-radius: 14px;
         background: K.ink;
         border-width: 1px;

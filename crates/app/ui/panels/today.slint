@@ -425,6 +425,7 @@ export component Today inherits Rectangle {
             // The focus ring ends above the round cut of the body (panel.rs clip: 10 px on this panel).
             y: TodayData.tall - 52px;
             flat: true;
+            low: TodayData.phase == 0 && TodayData.done == 0 && TodayData.why == "";
             tail: end.preferred-width > 0px ? end.preferred-width + 4px : 0px;
         }
         // At the right end of the input line: the save mark, and See all or nothing when there is nothing to see.
