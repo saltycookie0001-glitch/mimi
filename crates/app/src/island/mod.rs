@@ -2,6 +2,7 @@
 //! `Ev`; `step` takes the events, then draws what changed. No frame is drawn when nothing changed.
 
 mod content;
+mod esc;
 mod frame;
 mod host;
 mod hover;
@@ -347,8 +348,12 @@ impl Island {
                 rules::Esc::Back => {
                     if self.page.is_some_and(|p| (PANELS[p].def.back)()) {
                         self.fill();
-                    } else if let Some(page) = self.parent().filter(|_| !self.pinned()) {
-                        self.goto(page);
+                    } else if !self.pinned() {
+                        let own_icon = self.panel.as_ref().zip(self.page).is_some_and(|(p, page)| esc::has_icon(&p.ui, page));
+                        match esc::esc_up(self.page, self.parked, own_icon) {
+                            Some(page) => self.goto(page),
+                            None => self.close("esc"),
+                        }
                     }
                 }
                 rules::Esc::Close => self.close("esc"),

@@ -2,7 +2,8 @@
 
 One panel = its own files plus one line. Below, `timer` is the example name (for two words use `focus-timer`).
 
-1. `panels.list`: add `timer 470 224 home` = name, width, height (logical px), panel that Back and Esc go to (optional).
+1. `panels.list`: add `timer 470 224 home` = name, width, height (logical px), panel that Back goes to (optional).
+   Esc goes there too, except from a page with an icon in the section row: Esc closes it.
    The first line stays `home`: the page name of More. Width up to 470. The window takes the tallest height.
    A new name needs a way in. The section row opens `spotify volume focus today shelf home`. More has fixed items for
    `alarm meeting convert kiln system settings`. Add an item in `home.slint`, or see "Section row" below.
@@ -48,7 +49,7 @@ One panel = its own files plus one line. Below, `timer` is the example name (for
 
 - The row of icons is in the header: Music, Volume, Focus, Tasks, Files, More. Her face slides to the selected slot.
 - To show it, add a case in `Sections.row` and put `SectionRow { x: 0; y: 0; page: "timer"; }` in the panel. It is 56 px high.
-- Pages under More set `back: true` and show a Back key. Section pages have none (Esc goes to More).
+- Pages under More set `back: true` and show a Back key. Section pages have none (Esc closes them).
 - No row while an alarm rings. The alarm form, the setup and link views, the Kiln views after the first, the shelf beam
   and the all-tasks page have none.
 - A panel without the row usually uses `Header` (Back key and title).
